@@ -20,7 +20,7 @@
 .search-strip-wrapper {
   background: #ffffff;
   color: #0f172a;
-  padding: 0.85rem 0 0.75rem;
+  padding: 0.6rem 0 0.55rem;
   border-bottom: 1px solid #e2e8f0;
   box-shadow: 0 1px 7px rgba(0, 0, 0, 0.06);
   position: relative;
@@ -29,7 +29,7 @@
   // Interactive Tiles Grid Row (EACH BOX AS AN INDIVIDUAL SEPARATE TILE)
   .search-tiles-row {
     display: grid;
-    grid-template-columns: 125px 1.15fr 44px 1.15fr 0.95fr 0.95fr 1.05fr 125px;
+    grid-template-columns: 125px 1.15fr 42px 1.15fr 0.95fr 0.95fr 1.05fr 125px;
     gap: 8px;
     align-items: stretch;
     background: transparent;
@@ -41,7 +41,7 @@
 
     // 1. Trip Type Select Dropdown Tile (Separate Box)
     .trip-type-tile {
-      padding: 7px 10px;
+      padding: 4px 10px;
 
       .trip-type-select-wrap {
         position: relative;
@@ -104,7 +104,7 @@
 
     // Individual Box Tile Styling
     .strip-tile {
-      padding: 7px 12px;
+      padding: 4px 12px;
       cursor: pointer;
       position: relative;
       background: #ffffff;
@@ -135,7 +135,7 @@
         letter-spacing: 0.5px;
         color: #64748b;
         text-transform: uppercase;
-        margin-bottom: 2px;
+        margin-bottom: 1px;
         display: block;
       }
 
@@ -175,8 +175,8 @@
     // 3. Separate Swap Box Tile
     .swap-tile,
     .swap-btn-box {
-      width: 44px;
-      min-width: 44px;
+      width: 42px;
+      min-width: 42px;
       height: 100%;
       padding: 0;
       position: relative;
@@ -211,8 +211,8 @@
       }
 
       .btn-swap-airports {
-        width: 30px;
-        height: 30px;
+        width: 28px;
+        height: 28px;
         border-radius: 50%;
         background: #f0f7ff;
         color: #0084ff;
@@ -225,8 +225,8 @@
         transition: transform 0.25s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 
         .swap-icon {
-          width: 15px;
-          height: 15px;
+          width: 14px;
+          height: 14px;
         }
       }
     }
@@ -259,7 +259,7 @@
       ::ng-deep .date-tile-trigger {
         min-height: unset !important;
         height: 100% !important;
-        padding: 7px 12px !important;
+        padding: 4px 12px !important;
         background: transparent !important;
         border: none !important;
         border-radius: 8px !important;
@@ -278,7 +278,7 @@
           font-size: 10px !important;
           font-weight: 800 !important;
           color: #64748b !important;
-          margin-bottom: 2px !important;
+          margin-bottom: 1px !important;
           letter-spacing: 0.5px !important;
         }
 
@@ -336,7 +336,7 @@
       .btn-search-flights {
         width: 100%;
         height: 100%;
-        min-height: 48px;
+        min-height: 42px;
         background: linear-gradient(93deg, #53b2fe, #065af3);
         color: #ffffff;
         border: none;
