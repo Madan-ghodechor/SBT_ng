@@ -31,5 +31,9 @@ export class FlightService {
   getAirports(): Observable<ApiResponse<Airport[]>> {
     return this.apiService.get<ApiResponse<Airport[]>>(API_ENDPOINTS.FLIGHTS.AIRPORTS);
   }
+
+  getAllAirportsFromApi(): Observable<any[]> {
+    return this.apiService.get<any[]>('https://trialapp.in/sbt/api/all_airports');
+  }
 }
 

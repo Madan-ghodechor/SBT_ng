@@ -41,7 +41,7 @@
               <app-search-autocomplete
                 [placeholder]="'From: Type departure city or airport...'"
                 [sectionTitle]="'POPULAR DEPARTURE CITIES'"
-                [items]="popularAirports"
+                [items]="airports()"
                 [selectedCode]="origin().code"
                 (itemSelected)="selectOrigin($event)"
                 (closed)="closeAllPickers()"
@@ -80,7 +80,7 @@
               <app-search-autocomplete
                 [placeholder]="'To: Type destination city or airport...'"
                 [sectionTitle]="'POPULAR DESTINATION CITIES'"
-                [items]="popularAirports"
+                [items]="airports()"
                 [selectedCode]="destination().code"
                 (itemSelected)="selectDestination($event)"
                 (closed)="closeAllPickers()"

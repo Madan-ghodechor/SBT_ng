@@ -39,7 +39,7 @@
 
   <!-- Airport / City Items List -->
   <div #itemsList class="airport-items-list" role="listbox">
-    @for (item of filteredItems(); track item.code; let i = $index) {
+    @for (item of filteredItems(); track item.id || (item.code + '-' + $index); let i = $index) {
       <div
         class="airport-item"
         [class.item-selected]="item.code === selectedCode"

@@ -14,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { ClickOutsideDirective } from '../../directives/click-outside.directive';
 
 export interface AutocompleteOption {
+  id?: number | string;
   code: string;
   city?: string;
   airport?: string;
@@ -53,21 +54,29 @@ export class SearchAutocompleteComponent implements OnInit {
   readonly filteredItems = computed(() => {
     const query = this.searchQuery().toLowerCase().trim();
     const list = this.items || [];
-    if (!query) return list;
+    if (!query) {
+      // Display first 50 popular items by default for fast, lag-free DOM rendering
+      return list.slice(0, 50);
+    }
 
-    return list.filter((item) => {
+    const results: AutocompleteOption[] = [];
+    for (const item of list) {
       const code = (item.code || '').toLowerCase();
       const city = (item.city || item.name || '').toLowerCase();
       const airport = (item.airport || '').toLowerCase();
       const country = (item.country || item.state || '').toLowerCase();
 
-      return (
+      if (
         code.includes(query) ||
         city.includes(query) ||
         airport.includes(query) ||
         country.includes(query)
-      );
-    });
+      ) {
+        results.push(item);
+        if (results.length >= 80) break; // Cap search results to top 80 for silky smooth scrolling
+      }
+    }
+    return results;
   });
 
   ngOnInit(): void {

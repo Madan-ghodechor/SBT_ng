@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { FlightService } from '../services/flight.service';
@@ -13,6 +13,7 @@ export type SpecialFareType = 'REGULAR' | 'ARMED_FORCES' | 'STUDENT' | 'SENIOR_C
 export type OfferCategory = 'ALL' | 'FLIGHTS' | 'HOTELS' | 'BANK';
 
 export interface AirportOption {
+  id?: number | string;
   code: string;
   city: string;
   airport: string;
@@ -52,7 +53,7 @@ export interface PopularDestination {
   templateUrl: './flight-search.component.html',
   styleUrl: './flight-search.component.scss'
 })
-export class FlightSearchComponent {
+export class FlightSearchComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
@@ -184,10 +185,66 @@ export class FlightSearchComponent {
     { code: 'JFK', city: 'New York', airport: 'John F Kennedy International', country: 'United States' }
   ];
 
+  // Dynamic airports signal passed to child autocomplete, initialized with popular airports as fallback
+  readonly airports = signal<AirportOption[]>(this.popularAirports);
+  readonly isLoadingAirports = signal<boolean>(false);
+
+  ngOnInit(): void {
+    this.fetchAirportsFromApi();
+  }
+
+  private fetchAirportsFromApi(): void {
+    this.isLoadingAirports.set(true);
+    this.flightService.getAllAirportsFromApi().subscribe({
+      next: (data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const popularHubs = ['DEL', 'BOM', 'BLR', 'HYD', 'GOI', 'CCU', 'MAA', 'DXB', 'SIN', 'BKK', 'LHR', 'JFK'];
+
+          const mapped: AirportOption[] = data
+            .filter((item: any) => item.airport_iata_code && item.airport_iata_code.trim().length === 3)
+            .map((item: any) => ({
+              id: item.id,
+              code: item.airport_iata_code.trim().toUpperCase(),
+              city: item.airport_municipality || item.airport_name || 'City',
+              airport: item.airport_name || item.airport_municipality || '',
+              country: item.country_name || ''
+            }));
+
+          // Deduplicate by IATA code
+          const seen = new Set<string>();
+          const uniqueAirports: AirportOption[] = [];
+          for (const ap of mapped) {
+            if (!seen.has(ap.code)) {
+              seen.add(ap.code);
+              uniqueAirports.push(ap);
+            }
+          }
+
+          // Sort so popular hubs appear first at the top of the dropdown
+          uniqueAirports.sort((a, b) => {
+            const indexA = popularHubs.indexOf(a.code);
+            const indexB = popularHubs.indexOf(b.code);
+            if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+            if (indexA !== -1) return -1;
+            if (indexB !== -1) return 1;
+            return a.city.localeCompare(b.city);
+          });
+
+          this.airports.set(uniqueAirports);
+        }
+        this.isLoadingAirports.set(false);
+      },
+      error: (err) => {
+        console.warn('Could not load airports from trialapp API, falling back to static list:', err);
+        this.isLoadingAirports.set(false);
+      }
+    });
+  }
+
   readonly filteredOriginAirports = computed(() => {
     const q = this.originSearchQuery().toLowerCase().trim();
-    if (!q) return this.popularAirports;
-    return this.popularAirports.filter((a) =>
+    if (!q) return this.airports();
+    return this.airports().filter((a) =>
       a.city.toLowerCase().includes(q) ||
       a.code.toLowerCase().includes(q) ||
       a.airport.toLowerCase().includes(q)
@@ -196,8 +253,8 @@ export class FlightSearchComponent {
 
   readonly filteredDestAirports = computed(() => {
     const q = this.destSearchQuery().toLowerCase().trim();
-    if (!q) return this.popularAirports;
-    return this.popularAirports.filter((a) =>
+    if (!q) return this.airports();
+    return this.airports().filter((a) =>
       a.city.toLowerCase().includes(q) ||
       a.code.toLowerCase().includes(q) ||
       a.airport.toLowerCase().includes(q)
