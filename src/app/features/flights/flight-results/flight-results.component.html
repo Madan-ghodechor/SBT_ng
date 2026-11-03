@@ -105,9 +105,10 @@
           }
         </div>
 
-        <!-- DEPARTURE DATE TILE -->
+        <!-- 5. DEPARTURE DATE TILE -->
         <app-date-picker
           class="strip-date-tile departure-tile"
+          [class.active-date-tile]="activeTile() === 'departure'"
           label="DEPART"
           [selectedDate]="departureDate()"
           [minDate]="todayIso"
@@ -117,9 +118,10 @@
           (closed)="closeAllPickers()"
         />
 
-        <!-- RETURN DATE TILE -->
+        <!-- 6. RETURN DATE TILE -->
         <app-date-picker
           class="strip-date-tile return-tile"
+          [class.active-date-tile]="activeTile() === 'return'"
           label="RETURN"
           [selectedDate]="returnDate()"
           [minDate]="departureDate()"
