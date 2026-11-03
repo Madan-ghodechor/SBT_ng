@@ -1,4 +1,4 @@
-import { Component, HostListener, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -17,7 +17,7 @@ export interface StickyServiceTab {
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss'
 })
-export class NavbarComponent {
+export class NavbarComponent implements OnInit {
   protected readonly authService = inject(AuthService);
   protected readonly themeService = inject(ThemeService);
   protected readonly router = inject(Router);
@@ -31,10 +31,18 @@ export class NavbarComponent {
     { id: 'buses', name: 'Buses', route: '/offers', icon: 'assets/icons/buses.svg' }
   ];
 
+  ngOnInit(): void {
+    this.checkScrollPosition();
+  }
+
   @HostListener('window:scroll')
   onWindowScroll(): void {
-    const scrollPos = window.scrollY || document.documentElement.scrollTop || 0;
-    this.isScrolled.set(scrollPos > 180);
+    this.checkScrollPosition();
+  }
+
+  private checkScrollPosition(): void {
+    const scrollPos = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+    this.isScrolled.set(scrollPos > 120);
   }
 
   isActiveTab(route: string): boolean {

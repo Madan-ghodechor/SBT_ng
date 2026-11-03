@@ -4,9 +4,16 @@
   min-height: 100vh;
   background-color: #f2f5f8;
 
+  app-navbar {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    width: 100%;
+  }
+
   .customer-main-content {
     flex: 1 0 auto;
     width: 100%;
   }
 }
-
