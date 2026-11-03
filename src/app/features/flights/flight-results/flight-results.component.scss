@@ -20,17 +20,22 @@
 .search-strip-wrapper {
   background: #ffffff;
   color: #0f172a;
-  padding: 0.6rem 0 0.55rem;
+  padding: 4px 0;
   border-bottom: 1px solid #e2e8f0;
   box-shadow: 0 1px 7px rgba(0, 0, 0, 0.06);
   position: relative;
   z-index: 40;
 
-  // Interactive Tiles Grid Row (EACH BOX AS AN INDIVIDUAL SEPARATE TILE)
+  .container {
+    max-width: 100%;
+    padding: 0 5px;
+  }
+
+  // Interactive Tiles Grid Row (EACH BOX AS AN INDIVIDUAL SEPARATE TILE - EDGE TO EDGE <= 5px)
   .search-tiles-row {
     display: grid;
-    grid-template-columns: 125px 1.15fr 42px 1.15fr 0.95fr 0.95fr 1.05fr 125px;
-    gap: 8px;
+    grid-template-columns: 110px 1.15fr 34px 1.15fr 0.9fr 0.9fr 1.05fr 115px;
+    gap: 4px;
     align-items: stretch;
     background: transparent;
     border: none;
@@ -41,7 +46,8 @@
 
     // 1. Trip Type Select Dropdown Tile (Separate Box)
     .trip-type-tile {
-      padding: 4px 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
 
       .trip-type-select-wrap {
         position: relative;
@@ -53,7 +59,7 @@
         .trip-type-select {
           width: 100%;
           font-family: inherit;
-          font-size: 15px;
+          font-size: 13px;
           font-weight: 800;
           color: #0f172a;
           background: transparent;
@@ -63,8 +69,8 @@
           appearance: none;
           -webkit-appearance: none;
           -moz-appearance: none;
-          padding-right: 18px;
-          line-height: 1.2;
+          padding-right: 14px;
+          line-height: 1.15;
           z-index: 2;
 
           option {
@@ -72,7 +78,7 @@
             font-weight: 600;
             color: #0f172a;
             background: #ffffff;
-            padding: 6px 10px;
+            padding: 4px 8px;
           }
 
           &:focus {
@@ -82,11 +88,11 @@
 
         .select-chevron {
           position: absolute;
-          right: 2px;
+          right: 1px;
           top: 50%;
           transform: translateY(-50%);
-          width: 13px;
-          height: 13px;
+          width: 11px;
+          height: 11px;
           color: #0084ff;
           pointer-events: none;
           transition: transform $transition-fast;
@@ -104,13 +110,13 @@
 
     // Individual Box Tile Styling
     .strip-tile {
-      padding: 4px 12px;
+      padding: 2px 7px;
       cursor: pointer;
       position: relative;
       background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      border-radius: 5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
       transition: all $transition-fast;
       display: flex;
       flex-direction: column;
@@ -119,7 +125,7 @@
       &:hover {
         background: #f8fafc;
         border-color: #0084ff;
-        box-shadow: 0 2px 8px rgba(0, 132, 255, 0.15);
+        box-shadow: 0 2px 6px rgba(0, 132, 255, 0.15);
       }
 
       &.active-tile {
@@ -130,23 +136,24 @@
       }
 
       .tile-label {
-        font-size: 10px;
+        font-size: 9px;
         font-weight: 800;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.4px;
         color: #64748b;
         text-transform: uppercase;
-        margin-bottom: 1px;
+        margin-bottom: 0;
+        line-height: 1;
         display: block;
       }
 
       .tile-main-text {
         display: flex;
         align-items: baseline;
-        gap: 6px;
-        line-height: 1.2;
+        gap: 4px;
+        line-height: 1.15;
 
         .city-name {
-          font-size: 16px;
+          font-size: 14px;
           font-weight: 800;
           color: #0f172a;
           white-space: nowrap;
@@ -155,15 +162,18 @@
         }
 
         .airport-code {
-          font-size: 12px;
+          font-size: 11px;
           font-weight: 700;
           color: #0084ff;
         }
 
         .traveller-count {
-          font-size: 15px;
+          font-size: 13px;
           font-weight: 800;
           color: #0f172a;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
       }
 
@@ -175,8 +185,8 @@
     // 3. Separate Swap Box Tile
     .swap-tile,
     .swap-btn-box {
-      width: 42px;
-      min-width: 42px;
+      width: 34px;
+      min-width: 34px;
       height: 100%;
       padding: 0;
       position: relative;
@@ -185,8 +195,8 @@
       justify-content: center;
       background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      border-radius: 5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
       cursor: pointer;
       user-select: none;
       transition: all $transition-fast;
@@ -195,14 +205,14 @@
       &:hover {
         background: #f0f7ff;
         border-color: #0084ff;
-        box-shadow: 0 2px 8px rgba(0, 132, 255, 0.15);
+        box-shadow: 0 2px 6px rgba(0, 132, 255, 0.15);
 
         .btn-swap-airports {
           background: #0084ff;
           color: #ffffff;
           border-color: #0084ff;
           transform: rotate(180deg);
-          box-shadow: 0 2px 8px rgba(0, 132, 255, 0.35);
+          box-shadow: 0 2px 6px rgba(0, 132, 255, 0.35);
         }
       }
 
@@ -211,8 +221,8 @@
       }
 
       .btn-swap-airports {
-        width: 28px;
-        height: 28px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
         background: #f0f7ff;
         color: #0084ff;
@@ -221,12 +231,12 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
         transition: transform 0.25s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 
         .swap-icon {
-          width: 14px;
-          height: 14px;
+          width: 12px;
+          height: 12px;
         }
       }
     }
@@ -236,8 +246,8 @@
       display: block;
       background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      border-radius: 5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
       height: 100%;
       transition: all $transition-fast;
       position: relative;
@@ -245,7 +255,7 @@
       &:hover {
         background: #f8fafc;
         border-color: #0084ff;
-        box-shadow: 0 2px 8px rgba(0, 132, 255, 0.15);
+        box-shadow: 0 2px 6px rgba(0, 132, 255, 0.15);
       }
 
       &.active-date-tile,
@@ -259,10 +269,10 @@
       ::ng-deep .date-tile-trigger {
         min-height: unset !important;
         height: 100% !important;
-        padding: 4px 12px !important;
+        padding: 2px 7px !important;
         background: transparent !important;
         border: none !important;
-        border-radius: 8px !important;
+        border-radius: 5px !important;
         outline: none !important;
 
         &:hover {
@@ -275,28 +285,29 @@
         }
 
         .tile-label {
-          font-size: 10px !important;
+          font-size: 9px !important;
           font-weight: 800 !important;
           color: #64748b !important;
-          margin-bottom: 1px !important;
-          letter-spacing: 0.5px !important;
+          margin-bottom: 0 !important;
+          letter-spacing: 0.4px !important;
+          line-height: 1 !important;
         }
 
         .tile-date-display {
           display: flex !important;
           align-items: baseline !important;
-          gap: 4px !important;
-          line-height: 1.2 !important;
+          gap: 3px !important;
+          line-height: 1.15 !important;
 
           .day-number {
-            font-size: 16px !important;
+            font-size: 14px !important;
             font-weight: 800 !important;
             color: #0f172a !important;
           }
 
           .month-name,
           .year-num {
-            font-size: 14px !important;
+            font-size: 12px !important;
             font-weight: 700 !important;
             color: #0f172a !important;
           }
@@ -308,12 +319,13 @@
 
         .tile-empty-placeholder {
           .tile-main-prompt {
-            font-size: 13px !important;
+            font-size: 12px !important;
             font-weight: 700 !important;
             color: #0084ff !important;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            line-height: 1.15 !important;
           }
 
           .tile-subtext {
@@ -331,21 +343,21 @@
       padding: 0;
       background: transparent;
       border: none;
-      border-radius: 8px;
+      border-radius: 5px;
 
       .btn-search-flights {
         width: 100%;
         height: 100%;
-        min-height: 42px;
+        min-height: 34px;
         background: linear-gradient(93deg, #53b2fe, #065af3);
         color: #ffffff;
         border: none;
-        border-radius: 8px;
-        font-size: 14px;
+        border-radius: 5px;
+        font-size: 13px;
         font-weight: 800;
         letter-spacing: 0.6px;
         cursor: pointer;
-        box-shadow: 0 2px 8px rgba(6, 90, 243, 0.35);
+        box-shadow: 0 2px 6px rgba(6, 90, 243, 0.35);
         transition: all $transition-fast;
         display: flex;
         align-items: center;
@@ -1605,8 +1617,8 @@
 @media (max-width: 1080px) {
   .search-strip-wrapper {
     .search-tiles-row {
-      grid-template-columns: 110px 1.05fr 40px 1.05fr 0.9fr 0.9fr 1fr 115px;
-      gap: 6px;
+      grid-template-columns: 105px 1.05fr 34px 1.05fr 0.9fr 0.9fr 1fr 110px;
+      gap: 4px;
     }
   }
 
@@ -1634,7 +1646,7 @@
     .search-tiles-row {
       grid-template-columns: 1fr 1fr;
       grid-template-rows: auto;
-      gap: 8px;
+      gap: 4px;
 
       .trip-type-tile {
         grid-column: span 2;
@@ -1660,7 +1672,7 @@
   .search-strip-wrapper {
     .search-tiles-row {
       grid-template-columns: 1fr;
-      gap: 8px;
+      gap: 4px;
 
       .trip-type-tile {
         grid-column: span 1;
