@@ -27,8 +27,9 @@
   z-index: 40;
 
   .container {
-    max-width: 100%;
-    padding: 0 5px;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 6px;
   }
 
   // Interactive Tiles Grid Row (EACH BOX AS AN INDIVIDUAL SEPARATE TILE - EDGE TO EDGE <= 5px)
@@ -249,6 +250,7 @@
       border-radius: 5px;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
       height: 100%;
+      min-height: 0;
       transition: all $transition-fast;
       position: relative;
 
@@ -264,16 +266,57 @@
         border-color: #0084ff;
         outline: 2px solid #0084ff;
         outline-offset: -1px;
+        z-index: 250 !important;
+
+        ::ng-deep .tile-label {
+          color: #0084ff !important;
+
+          .label-arrow {
+            color: #0084ff !important;
+            transform: rotate(180deg) !important;
+          }
+        }
+      }
+
+      // Safe positioning so 620px dual calendar popup never clips outside the viewport
+      &.departure-tile {
+        ::ng-deep .date-picker-dropdown {
+          left: 0;
+          right: auto;
+          max-width: min(620px, calc(100vw - 20px));
+
+          @media (max-width: 1280px) {
+            left: auto;
+            right: -140px;
+          }
+
+          @media (max-width: 1024px) {
+            left: auto;
+            right: -200px;
+          }
+        }
+      }
+
+      &.return-tile {
+        ::ng-deep .date-picker-dropdown {
+          left: auto;
+          right: 0;
+          max-width: min(620px, calc(100vw - 20px));
+        }
       }
 
       ::ng-deep .date-tile-trigger {
-        min-height: unset !important;
+        min-height: 0 !important;
         height: 100% !important;
         padding: 2px 7px !important;
         background: transparent !important;
         border: none !important;
         border-radius: 5px !important;
         outline: none !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        overflow: visible !important;
 
         &:hover {
           background: transparent !important;
@@ -288,21 +331,55 @@
           font-size: 9px !important;
           font-weight: 800 !important;
           color: #64748b !important;
-          margin-bottom: 0 !important;
+          margin-bottom: 1px !important;
           letter-spacing: 0.4px !important;
           line-height: 1 !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: space-between !important;
+
+          .label-text-wrapper {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 3px !important;
+
+            .label-arrow {
+              font-size: 7px !important;
+              color: #94a3b8 !important;
+              transition: transform 0.2s !important;
+            }
+          }
+
+          .btn-remove-date {
+            width: 13px !important;
+            height: 13px !important;
+            font-size: 8px !important;
+            line-height: 1 !important;
+            padding: 0 !important;
+            margin: 0 0 0 auto !important;
+            border-radius: 50% !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+          }
         }
 
         .tile-date-display {
           display: flex !important;
           align-items: baseline !important;
           gap: 3px !important;
+          height: auto !important;
+          min-height: 0 !important;
           line-height: 1.15 !important;
+          margin: 0 !important;
+          padding: 0 !important;
 
           .day-number {
             font-size: 14px !important;
             font-weight: 800 !important;
             color: #0f172a !important;
+            line-height: 1.15 !important;
+            margin: 0 !important;
           }
 
           .month-name,
@@ -310,6 +387,8 @@
             font-size: 12px !important;
             font-weight: 700 !important;
             color: #0f172a !important;
+            line-height: 1.15 !important;
+            margin: 0 !important;
           }
         }
 
@@ -318,14 +397,24 @@
         }
 
         .tile-empty-placeholder {
+          height: auto !important;
+          min-height: 0 !important;
+          display: flex !important;
+          flex-direction: column !important;
+          justify-content: center !important;
+          margin: 0 !important;
+          padding: 0 !important;
+
           .tile-main-prompt {
             font-size: 12px !important;
             font-weight: 700 !important;
             color: #0084ff !important;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
             line-height: 1.15 !important;
+            margin: 0 !important;
+            padding: 0 !important;
           }
 
           .tile-subtext {
