@@ -1,10 +1,12 @@
+@use 'variables' as *;
+
 :host {
   display: block;
   position: relative;
   width: 100%;
   height: 100%;
   min-width: 0;
-  font-family: 'Lato', sans-serif;
+  font-family: $font-family;
 
   &.is-open {
     z-index: 120;
@@ -20,28 +22,28 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  border-right: 1px solid #e7e7e7;
+  border-right: 1px solid $border-default;
   cursor: pointer;
   position: relative;
-  background: #ffffff;
-  transition: background-color 0.15s ease;
+  background: $bg-card;
+  transition: background-color $transition-fast;
   overflow: visible;
 
   &:hover {
-    background-color: #f7f9fd;
+    background-color: $bg-card-hover;
   }
 
   &.active-tile {
-    background-color: #eaf5ff;
-    outline: 2px solid #0084ff;
+    background-color: $bg-active;
+    outline: 2px solid $primary;
     outline-offset: -2px;
     z-index: 25;
 
     .tile-label {
-      color: #0084ff;
+      color: $primary;
 
       .label-arrow {
-        color: #0084ff;
+        color: $primary;
         transform: rotate(180deg);
       }
     }
@@ -50,7 +52,7 @@
   .tile-label {
     font-size: 13px;
     font-weight: 700;
-    color: #4a4a4a;
+    color: $text-sub;
     text-transform: uppercase;
     letter-spacing: 0.3px;
     margin-bottom: 4px;
@@ -65,18 +67,18 @@
 
       .label-arrow {
         font-size: 8px;
-        color: #9b9b9b;
+        color: $text-light;
         transition: transform 0.2s;
       }
     }
 
     .btn-remove-date {
-      background: #f1f5f9;
+      background: $border-subtle;
       border: none;
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      color: #64748b;
+      color: $text-muted;
       font-size: 10px;
       display: inline-flex;
       align-items: center;
@@ -89,7 +91,7 @@
 
       &:hover {
         background: #fee2e2;
-        color: #ef4444;
+        color: $color-danger;
       }
     }
   }
@@ -107,7 +109,7 @@
     .day-number {
       font-size: 30px;
       font-weight: 900;
-      color: #000000;
+      color: $text-title;
       line-height: 1.15;
       letter-spacing: -0.5px;
       margin-right: 6px;
@@ -117,7 +119,7 @@
     .month-name {
       font-size: 20px;
       font-weight: 900;
-      color: #000000;
+      color: $text-title;
       line-height: 1.15;
       margin-right: 3px;
       flex-shrink: 0;
@@ -126,7 +128,7 @@
     .year-num {
       font-size: 14px;
       font-weight: 700;
-      color: #000000;
+      color: $text-title;
       line-height: 1.15;
       flex-shrink: 0;
     }
@@ -135,7 +137,7 @@
   .tile-subtext {
     font-size: 12px;
     font-weight: 500;
-    color: #555555;
+    color: $text-muted;
     margin-top: 4px;
     white-space: nowrap;
     overflow: hidden;

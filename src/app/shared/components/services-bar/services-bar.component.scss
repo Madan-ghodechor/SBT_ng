@@ -1,3 +1,5 @@
+@use 'variables' as *;
+
 :host {
   display: block;
 }
@@ -7,13 +9,13 @@
   justify-content: center;
 
   .services-card-tabs {
-    font-family: 'Lato', sans-serif;
-    background: #ffffff;
+    font-family: $font-family;
+    background: $bg-card;
     border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    box-shadow: $shadow-md;
     display: inline-flex;
     align-items: stretch;
-    border: 1px solid #e2e8f0;
+    border: 1px solid $border-light;
     overflow: hidden;
 
     .service-tab-item {
@@ -23,18 +25,18 @@
       justify-content: center;
       min-width: 112px;
       padding: 9px 26px 8px;
-      color: #4a4a4a;
+      color: $text-sub;
       text-decoration: none;
       cursor: pointer;
       position: relative;
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: all $transition-normal;
       white-space: nowrap;
       border-bottom: 3px solid transparent;
       user-select: none;
-      background: #ffffff;
+      background: $bg-card;
 
       &:not(:last-child) {
-        border-right: 1px solid #f1f5f9;
+        border-right: 1px solid $border-subtle;
       }
 
       .tab-icon {
@@ -52,7 +54,7 @@
           display: block;
           overflow: visible;
           filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.1));
-          transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+          transition: transform $transition-spring, filter 0.22s ease;
         }
 
         svg:not(.icon-3d) {
@@ -67,25 +69,25 @@
         font-weight: 700;
         letter-spacing: 0.15px;
         line-height: 1.2;
-        color: #4a4a4a;
-        transition: color 0.18s ease;
+        color: $text-sub;
+        transition: color $transition-fast;
       }
 
       &:hover {
-        background: #f7f9fd;
+        background: $bg-card-hover;
 
         .tab-icon .icon-3d {
           transform: translateY(-4px) scale(1.08);
           filter: drop-shadow(0 8px 14px rgba(0, 132, 255, 0.26));
         }
         .tab-label {
-          color: #0084ff;
+          color: $primary;
         }
       }
 
       &.active {
-        border-bottom: 3px solid #0084ff;
-        background: #ffffff;
+        border-bottom: 3px solid $primary;
+        background: $bg-card;
 
         .tab-icon .icon-3d {
           transform: translateY(-2px) scale(1.04);
@@ -93,7 +95,7 @@
         }
 
         .tab-label {
-          color: #0084ff;
+          color: $primary;
           font-weight: 800;
         }
       }

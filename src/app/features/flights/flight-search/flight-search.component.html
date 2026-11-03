@@ -120,18 +120,18 @@
             (addReturnClicked)="setTripType('ROUND_TRIP'); openTile('return')"
           />
 
-          <!-- TRAVELLERS & CLASS TILE -->
+          <!-- TRAVELLERS TILE -->
           <div
             class="search-tile travellers-tile"
             [class.active-tile]="activeTile() === 'travellers'"
             (click)="toggleTile('travellers')"
           >
-            <span class="tile-label">Travellers & Class <span class="label-arrow">▼</span></span>
+            <span class="tile-label">Travellers <span class="label-arrow">▼</span></span>
             <div class="tile-main-city">
               {{ totalTravellers() }}
               <span class="traveller-word">Traveller{{ totalTravellers() > 1 ? 's' : '' }}</span>
             </div>
-            <div class="tile-subtext">{{ cabinClass() }}</div>
+            <div class="tile-subtext" [title]="travellersSummary()">{{ travellersSummary() }}</div>
 
             <!-- Travellers Popup Modal -->
             @if (showTravellerPicker()) {
@@ -142,7 +142,7 @@
                 (click)="$event.stopPropagation()"
               >
                 <div class="popup-title-row">
-                  <span class="popup-title">SELECT TRAVELLERS & CABIN CLASS</span>
+                  <span class="popup-title">SELECT TRAVELLERS</span>
                   <button type="button" class="btn-popup-close" (click)="closeAllPickers()">✕</button>
                 </div>
 
@@ -206,29 +206,61 @@
                   </div>
                 </div>
 
-                <!-- Cabin Class Pills -->
-                <div class="counter-section cabin-section">
-                  <div class="counter-label">
-                    <strong>CHOOSE TRAVEL CLASS</strong>
-                  </div>
-                  <div class="class-pills-row">
-                    @for (c of ['Economy', 'Premium Economy', 'Business', 'First Class']; track c) {
-                      <button
-                        type="button"
-                        class="class-pill"
-                        [class.selected]="cabinClass() === c"
-                        (click)="setCabinClass($any(c))"
-                      >
-                        {{ c }}
-                      </button>
-                    }
-                  </div>
-                </div>
-
                 <!-- Info footer & Apply Button -->
                 <div class="popup-footer">
                   <div class="traveller-hint">You can book up to 9 travellers per ticket</div>
                   <button type="button" class="btn-apply-travellers" (click)="applyTravellers()">
+                    APPLY
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- CABIN CLASS TILE -->
+          <div
+            class="search-tile class-tile"
+            [class.active-tile]="activeTile() === 'class'"
+            (click)="toggleTile('class')"
+          >
+            <span class="tile-label">Class <span class="label-arrow">▼</span></span>
+            <div class="tile-main-city class-name">{{ cabinClass() }}</div>
+            <div class="tile-subtext" title="Cabin Preference">Cabin Preference</div>
+
+            <!-- Cabin Class Popup Modal -->
+            @if (showClassPicker()) {
+              <div
+                class="class-popup-menu"
+                appClickOutside
+                (clickOutside)="closeAllPickers()"
+                (click)="$event.stopPropagation()"
+              >
+                <div class="popup-title-row">
+                  <span class="popup-title">CHOOSE TRAVEL CLASS</span>
+                  <button type="button" class="btn-popup-close" (click)="closeAllPickers()">✕</button>
+                </div>
+
+                <div class="class-options-list">
+                  @for (c of classOptions; track c.name) {
+                    <div
+                      class="class-option-card"
+                      [class.selected]="cabinClass() === c.name"
+                      (click)="selectCabinClass(c.name)"
+                    >
+                      <div class="option-radio-indicator">
+                        <span class="radio-dot"></span>
+                      </div>
+                      <div class="option-text">
+                        <div class="option-name">{{ c.name }}</div>
+                        <div class="option-desc">{{ c.desc }}</div>
+                      </div>
+                    </div>
+                  }
+                </div>
+
+                <div class="popup-footer">
+                  <div class="traveller-hint">Selected: <strong>{{ cabinClass() }}</strong></div>
+                  <button type="button" class="btn-apply-class" (click)="applyClass()">
                     APPLY
                   </button>
                 </div>

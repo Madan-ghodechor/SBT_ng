@@ -60,10 +60,11 @@ export class FlightSearchComponent {
   readonly todayIso = new Date().toISOString().split('T')[0];
 
   // Active Tile Focus & Dropdowns
-  readonly activeTile = signal<'from' | 'to' | 'departure' | 'return' | 'travellers' | null>(null);
+  readonly activeTile = signal<'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class' | null>(null);
   readonly showOriginPicker = signal<boolean>(false);
   readonly showDestPicker = signal<boolean>(false);
   readonly showTravellerPicker = signal<boolean>(false);
+  readonly showClassPicker = signal<boolean>(false);
 
   // Search input queries inside the airport pickers
   readonly originSearchQuery = signal<string>('');
@@ -96,6 +97,26 @@ export class FlightSearchComponent {
   readonly cabinClass = signal<'Economy' | 'Premium Economy' | 'Business' | 'First Class'>('Economy');
 
   readonly totalTravellers = computed(() => this.adults() + this.children() + this.infants());
+
+  readonly travellersSummary = computed(() => {
+    const parts: string[] = [];
+    const a = this.adults();
+    const c = this.children();
+    const i = this.infants();
+
+    parts.push(`${a} Adult${a > 1 ? 's' : ''}`);
+    if (c > 0) parts.push(`${c} Child${c > 1 ? 'ren' : ''}`);
+    if (i > 0) parts.push(`${i} Infant${i > 1 ? 's' : ''}`);
+
+    return parts.join(', ');
+  });
+
+  readonly classOptions = [
+    { name: 'Economy' as const, desc: 'Great value fares & standard seats' },
+    { name: 'Premium Economy' as const, desc: 'Extra legroom, early boarding & dedicated check-in' },
+    { name: 'Business' as const, desc: 'Lie-flat seats, gourmet meals & lounge access' },
+    { name: 'First Class' as const, desc: 'Ultimate luxury suites, champagne & VIP service' }
+  ];
 
   // Date formatted display computations (MakeMyTrip signature large date format)
   readonly departureDayNumber = computed(() => {
@@ -247,7 +268,7 @@ export class FlightSearchComponent {
     validators: AppValidators.returnDateAfterDepartureDate('departureDate', 'returnDate')
   });
 
-  toggleTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers'): void {
+  toggleTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class'): void {
     if (this.activeTile() === tile) {
       this.closeAllPickers();
     } else {
@@ -255,11 +276,12 @@ export class FlightSearchComponent {
     }
   }
 
-  openTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers'): void {
+  openTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class'): void {
     this.activeTile.set(tile);
     this.showOriginPicker.set(tile === 'from');
     this.showDestPicker.set(tile === 'to');
     this.showTravellerPicker.set(tile === 'travellers');
+    this.showClassPicker.set(tile === 'class');
     this.originSearchQuery.set('');
     this.destSearchQuery.set('');
   }
@@ -269,6 +291,7 @@ export class FlightSearchComponent {
     this.showOriginPicker.set(false);
     this.showDestPicker.set(false);
     this.showTravellerPicker.set(false);
+    this.showClassPicker.set(false);
   }
 
   setDepartureDate(val: string): void {
@@ -354,6 +377,15 @@ export class FlightSearchComponent {
 
   setCabinClass(cls: 'Economy' | 'Premium Economy' | 'Business' | 'First Class'): void {
     this.cabinClass.set(cls);
+  }
+
+  selectCabinClass(cls: 'Economy' | 'Premium Economy' | 'Business' | 'First Class'): void {
+    this.cabinClass.set(cls);
+  }
+
+  applyClass(): void {
+    this.showClassPicker.set(false);
+    this.activeTile.set(null);
   }
 
   applyTravellers(): void {

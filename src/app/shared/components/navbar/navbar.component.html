@@ -29,8 +29,19 @@
         </a>
       </nav>
 
-      <!-- Right Actions: Currency, My Trips, Login -->
+      <!-- Right Actions: Theme Toggle, Currency, My Trips, Login -->
       <div class="user-actions">
+        <!-- Dynamic Theme Toggle -->
+        <button
+          type="button"
+          class="theme-toggle-btn"
+          (click)="themeService.toggleTheme()"
+          [title]="themeService.currentTheme() === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'"
+          [attr.aria-label]="themeService.currentTheme() === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'"
+        >
+          {{ themeService.currentTheme() === 'dark' ? '☀️' : '🌙' }}
+        </button>
+
         <div class="currency-badge">
           <span class="flag">🇮🇳</span>
           <span>INR | ₹</span>

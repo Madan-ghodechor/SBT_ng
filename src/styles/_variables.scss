@@ -1,0 +1,56 @@
+// =============================================================================
+// MAKE MY TRIP DESIGN SYSTEM - SCSS VARIABLES & DYNAMIC THEME TOKENS
+// =============================================================================
+// These SCSS variables map directly to dynamic CSS custom properties, enabling
+// full runtime theming (Light / Dark / Custom themes) without Sass recompile.
+// =============================================================================
+
+// 1. Brand & Accent Palette
+$primary: var(--color-primary);
+$primary-dark: var(--color-primary-dark);
+$primary-light: var(--color-primary-light);
+$primary-subtle: var(--color-primary-subtle);
+$primary-gradient: var(--primary-gradient);
+$accent: var(--color-accent);
+
+// 2. Backgrounds & Surfaces
+$bg-main: var(--bg-main);
+$bg-card: var(--bg-card);
+$bg-card-hover: var(--bg-card-hover);
+$bg-subtle: var(--bg-subtle);
+$bg-active: var(--bg-active);
+$bg-hero-start: var(--bg-hero-start);
+$bg-hero-end: var(--bg-hero-end);
+$bg-hero-gradient: var(--bg-hero-gradient);
+
+// 3. Typography & Text Colors
+$text-main: var(--text-main);
+$text-title: var(--text-title);
+$text-sub: var(--text-sub);
+$text-muted: var(--text-muted);
+$text-light: var(--text-light);
+$text-white: #ffffff;
+$font-family: var(--font-family-base);
+
+// 4. Borders & Seams
+$border-default: var(--border-color);
+$border-subtle: var(--border-subtle);
+$border-light: var(--border-light);
+
+// 5. Functional & Status Colors
+$color-success: var(--color-success);
+$color-danger: var(--color-danger);
+$color-warning: var(--color-warning);
+$color-info: var(--color-info);
+
+// 6. Elevation & Shadows
+$shadow-sm: var(--shadow-sm);
+$shadow-md: var(--shadow-md);
+$shadow-lg: var(--shadow-lg);
+$shadow-dropdown: var(--shadow-dropdown);
+$shadow-hover: var(--shadow-hover);
+
+// 7. Transitions & Animations
+$transition-fast: 0.15s ease;
+$transition-normal: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+$transition-spring: 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
