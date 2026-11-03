@@ -29,7 +29,7 @@
   // Interactive Tiles Grid Row (WHITE INPUT BOXES LIKE MMT)
   .search-tiles-row {
     display: grid;
-    grid-template-columns: 130px 1.15fr 0px 1.15fr 0.95fr 0.95fr 1.05fr 130px;
+    grid-template-columns: 125px 1.15fr 46px 1.15fr 0.95fr 0.95fr 1.05fr 130px;
     align-items: stretch;
     background: #ffffff;
     border: 1px solid #cbd5e1;
@@ -174,40 +174,57 @@
       }
     }
 
-    // Swap Button
+    // 3. Separate Swap Box Tile
+    .swap-tile,
     .swap-btn-box {
+      width: 100%;
+      height: 100%;
+      min-width: 44px;
+      padding: 0;
       position: relative;
-      width: 0;
-      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      cursor: pointer;
+      user-select: none;
+      transition: background $transition-fast;
+      z-index: 10;
+
+      &:hover {
+        background: #f8fafc;
+
+        .btn-swap-airports {
+          background: #0084ff;
+          color: #ffffff;
+          border-color: #0084ff;
+          transform: rotate(180deg);
+          box-shadow: 0 2px 8px rgba(0, 132, 255, 0.35);
+        }
+      }
+
+      &:active .btn-swap-airports {
+        transform: rotate(180deg) scale(0.95);
+      }
 
       .btn-swap-airports {
-        position: absolute;
-        top: 50%;
-        left: 0;
-        transform: translate(-50%, -50%);
-        width: 28px;
-        height: 28px;
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
-        background: #ffffff;
+        background: #f0f7ff;
         color: #0084ff;
         border: 1px solid #cbd5e1;
         display: flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-        transition: transform 0.25s ease, background 0.2s ease, border-color 0.2s ease;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+        transition: transform 0.25s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 
         .swap-icon {
-          width: 14px;
-          height: 14px;
-        }
-
-        &:hover {
-          background: #0084ff;
-          color: #ffffff;
-          border-color: #0084ff;
-          transform: translate(-50%, -50%) rotate(180deg);
+          width: 15px;
+          height: 15px;
         }
       }
     }
@@ -1567,7 +1584,7 @@
 @media (max-width: 1080px) {
   .search-strip-wrapper {
     .search-tiles-row {
-      grid-template-columns: 110px 1.05fr 0px 1.05fr 0.9fr 0.9fr 1fr 115px;
+      grid-template-columns: 110px 1.05fr 40px 1.05fr 0.9fr 0.9fr 1fr 115px;
     }
   }
 
@@ -1602,6 +1619,7 @@
         border-bottom: 1px solid #e2e8f0;
       }
 
+      .swap-tile,
       .swap-btn-box {
         display: none;
       }
