@@ -1,0 +1,86 @@
+<div class="payments-container">
+  <h2>Select Payment Method</h2>
+  <div class="payment-layout">
+    <div class="payment-tabs-column">
+      <button
+        type="button"
+        class="mode-btn"
+        [class.active]="selectedPaymentMode() === 'UPI'"
+        (click)="selectMode('UPI')">
+        📱 UPI (GPay, PhonePe, Paytm)
+      </button>
+      <button
+        type="button"
+        class="mode-btn"
+        [class.active]="selectedPaymentMode() === 'CARD'"
+        (click)="selectMode('CARD')">
+        💳 Credit / Debit Cards
+      </button>
+      <button
+        type="button"
+        class="mode-btn"
+        [class.active]="selectedPaymentMode() === 'NET_BANKING'"
+        (click)="selectMode('NET_BANKING')">
+        🏦 Net Banking
+      </button>
+    </div>
+
+    <div class="payment-form-column">
+      @if (selectedPaymentMode() === 'UPI') {
+        <div class="form-panel">
+          <h3>Pay via Virtual Payment Address (UPI ID)</h3>
+          <form [formGroup]="upiForm" (ngSubmit)="processPayment()">
+            <div class="form-group">
+              <label for="upiId">Enter UPI ID</label>
+              <input id="upiId" type="text" formControlName="upiId" placeholder="e.g. username@okhdfcbank" />
+            </div>
+            <button type="submit" class="btn-pay" [disabled]="upiForm.invalid">
+              PAY {{ totalPayable() | currencyFormat }}
+            </button>
+          </form>
+        </div>
+      } @else if (selectedPaymentMode() === 'CARD') {
+        <div class="form-panel">
+          <h3>Enter Card Details</h3>
+          <form [formGroup]="cardForm" (ngSubmit)="processPayment()">
+            <div class="form-group">
+              <label for="cardNumber">Card Number</label>
+              <input id="cardNumber" type="text" formControlName="cardNumber" placeholder="16 digit card number" />
+            </div>
+            <div class="form-group">
+              <label for="cardHolder">Name on Card</label>
+              <input id="cardHolder" type="text" formControlName="cardHolder" placeholder="Cardholder Name" />
+            </div>
+            <div class="row">
+              <div class="form-group">
+                <label for="expiry">Expiry (MM/YY)</label>
+                <input id="expiry" type="text" formControlName="expiry" placeholder="MM/YY" />
+              </div>
+              <div class="form-group">
+                <label for="cvv">CVV</label>
+                <input id="cvv" type="password" formControlName="cvv" placeholder="3 digits" />
+              </div>
+            </div>
+            <button type="submit" class="btn-pay" [disabled]="cardForm.invalid">
+              PAY {{ totalPayable() | currencyFormat }}
+            </button>
+          </form>
+        </div>
+      } @else {
+        <div class="form-panel">
+          <h3>Select Your Bank</h3>
+          <div class="banks-grid">
+            <button type="button" class="bank-pill">HDFC Bank</button>
+            <button type="button" class="bank-pill">ICICI Bank</button>
+            <button type="button" class="bank-pill">SBI</button>
+            <button type="button" class="bank-pill">Axis Bank</button>
+          </div>
+          <button type="button" (click)="processPayment()" class="btn-pay">
+            PAY {{ totalPayable() | currencyFormat }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>
+

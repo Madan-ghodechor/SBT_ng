@@ -1,0 +1,163 @@
+<div
+  class="date-tile-trigger"
+  [class.active-tile]="isOpen"
+  [class.empty-state]="!selectedDate"
+  (click)="toggleCalendar($event)"
+>
+  <!-- Label with optional arrow and remove button -->
+  <span class="tile-label">
+    <span class="label-text-wrapper">
+      {{ label }}
+      <span class="label-arrow">▼</span>
+    </span>
+    @if (showRemoveBtn && selectedDate) {
+      <button
+        type="button"
+        class="btn-remove-date"
+        (click)="onRemoveClick($event)"
+        title="Remove {{ label }}"
+        aria-label="Remove {{ label }}"
+      >
+        ✕
+      </button>
+    }
+  </span>
+
+  <!-- Date Display (When date selected - MMT Signature Typography) -->
+  @if (selectedDate) {
+    <div class="tile-date-display">
+      <span class="day-number">{{ dayNumber() }}</span>
+      <span class="month-name">{{ monthName() }}</span>
+      <span class="year-num">{{ yearShort() }}</span>
+    </div>
+    <div class="tile-subtext" [title]="subtext || weekday()">{{ subtext || weekday() }}</div>
+  } @else {
+    <!-- Empty / Placeholder State (MakeMyTrip Signature) -->
+    <div class="tile-empty-placeholder">
+      <div class="tile-main-prompt" [title]="displayEmptyPrompt()">{{ displayEmptyPrompt() }}</div>
+      <div class="tile-subtext" [title]="displayEmptySubtext()">{{ displayEmptySubtext() }}</div>
+    </div>
+  }
+
+  <!-- Dual-Month Interactive Calendar Dropdown -->
+  @if (isOpen) {
+    <div
+      class="date-picker-dropdown"
+      [class.align-right]="alignRight"
+      appClickOutside
+      (clickOutside)="onClickOutside($event)"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Calendar Top Navigation Bar -->
+      <div class="calendar-top-bar">
+        <div class="month-nav-group left-group">
+          <button
+            type="button"
+            class="nav-btn prev-btn"
+            [disabled]="!canGoPrev()"
+            (click)="prevMonth($event)"
+            title="Previous Month"
+            aria-label="Previous Month"
+          >
+            ‹
+          </button>
+          <span class="month-title">{{ monthOne().title }}</span>
+        </div>
+
+        <div class="month-nav-group right-group">
+          <span class="month-title">{{ monthTwo().title }}</span>
+          <button
+            type="button"
+            class="nav-btn next-btn"
+            [disabled]="!canGoNext()"
+            (click)="nextMonth($event)"
+            title="Next Month"
+            aria-label="Next Month"
+          >
+            ›
+          </button>
+        </div>
+      </div>
+
+      <!-- Dual Months Side-by-Side View -->
+      <div class="dual-months-container">
+        <!-- Month 1 (Primary / Current View) -->
+        <div class="month-column">
+          <div class="weekdays-row">
+            @for (w of weekDays; track w) {
+              <span class="weekday-cell" [class.weekend]="w === 'Su' || w === 'Sa'">{{ w }}</span>
+            }
+          </div>
+
+          <div class="days-grid">
+            @for (day of monthOne().days; track $index) {
+              @if (day) {
+                <button
+                  type="button"
+                  class="day-cell"
+                  [class.today]="day.isToday"
+                  [class.selected]="day.isSelected"
+                  [class.in-range]="day.isInRange"
+                  [class.range-start]="day.isRangeStart"
+                  [class.range-end]="day.isRangeEnd"
+                  [class.disabled]="day.isDisabled"
+                  [disabled]="day.isDisabled"
+                  (click)="selectDay(day, $event)"
+                  [title]="day.dateString"
+                >
+                  <span class="day-num">{{ day.dayNumber }}</span>
+                </button>
+              } @else {
+                <span class="day-cell-empty"></span>
+              }
+            }
+          </div>
+        </div>
+
+        <!-- Month 2 (Next Month) -->
+        <div class="month-column">
+          <div class="weekdays-row">
+            @for (w of weekDays; track w) {
+              <span class="weekday-cell" [class.weekend]="w === 'Su' || w === 'Sa'">{{ w }}</span>
+            }
+          </div>
+
+          <div class="days-grid">
+            @for (day of monthTwo().days; track $index) {
+              @if (day) {
+                <button
+                  type="button"
+                  class="day-cell"
+                  [class.today]="day.isToday"
+                  [class.selected]="day.isSelected"
+                  [class.in-range]="day.isInRange"
+                  [class.range-start]="day.isRangeStart"
+                  [class.range-end]="day.isRangeEnd"
+                  [class.disabled]="day.isDisabled"
+                  [disabled]="day.isDisabled"
+                  (click)="selectDay(day, $event)"
+                  [title]="day.dateString"
+                >
+                  <span class="day-num">{{ day.dayNumber }}</span>
+                </button>
+              } @else {
+                <span class="day-cell-empty"></span>
+              }
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Calendar Footer -->
+      <div class="calendar-footer-bar">
+        <div class="legend-note">
+          <span class="legend-item"><span class="legend-dot selected-dot"></span> Selected</span>
+          @if (rangeStartDate || rangeEndDate) {
+            <span class="legend-item"><span class="legend-dot in-range-dot"></span> Trip Duration</span>
+          }
+        </div>
+        <button type="button" class="btn-close-calendar" (click)="closeCalendar()">Done</button>
+      </div>
+    </div>
+  }
+</div>

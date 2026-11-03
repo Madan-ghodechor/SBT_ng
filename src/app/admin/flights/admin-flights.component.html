@@ -1,0 +1,40 @@
+<div class="admin-flights-page">
+  <div class="page-header">
+    <h2>Flight Schedules & Routes Management</h2>
+    <button class="btn-primary" type="button">+ Add Airline Route</button>
+  </div>
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Route ID</th>
+          <th>Airline</th>
+          <th>Flight No</th>
+          <th>Origin</th>
+          <th>Destination</th>
+          <th>Daily Frequency</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of flightRoutes(); track item.id) {
+          <tr>
+            <td>{{ item.id }}</td>
+            <td><strong>{{ item.airline }}</strong></td>
+            <td>{{ item.flightNumber }}</td>
+            <td>{{ item.origin }}</td>
+            <td>{{ item.destination }}</td>
+            <td>{{ item.dailyFrequency }} Flights / Day</td>
+            <td>
+              <span class="status-badge" [class.active]="item.active">
+                {{ item.active ? 'Operational' : 'Suspended' }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+

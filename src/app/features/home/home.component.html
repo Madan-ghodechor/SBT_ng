@@ -1,0 +1,62 @@
+<section class="hero-section">
+  <div class="hero-container">
+    <div class="search-widget-card">
+      <div class="tab-switcher">
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'flights'"
+          (click)="selectTab('flights')">
+          ✈️ Flights
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="activeTab() === 'hotels'"
+          (click)="selectTab('hotels')">
+          🏨 Hotels
+        </button>
+      </div>
+
+      <div class="tab-content">
+        @if (activeTab() === 'flights') {
+          <div class="quick-cta">
+            <h2>Book Domestic & International Flights</h2>
+            <p>Compare fares, select your preferred airline and enjoy exclusive cashback.</p>
+            <a routerLink="/flights" class="btn btn-search">Search Flights</a>
+          </div>
+        } @else {
+          <div class="quick-cta">
+            <h2>Book Hotels & Homestays</h2>
+            <p>From luxury resorts to budget hotels, find the best stays at guaranteed best prices.</p>
+            <a routerLink="/hotels" class="btn btn-search">Search Hotels</a>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="promos-section">
+  <div class="container">
+    <h3>Why Book With MakeMyTrip Clone?</h3>
+    <div class="features-grid">
+      <div class="feature-item">
+        <div class="icon">🚀</div>
+        <h4>Instant Confirmation</h4>
+        <p>Real-time PNR and booking confirmation with instant SMS and email alerts.</p>
+      </div>
+      <div class="feature-item">
+        <div class="icon">💳</div>
+        <h4>Secure Payments</h4>
+        <p>Multiple payment options: UPI, Cards, NetBanking, and No-Cost EMI.</p>
+      </div>
+      <div class="feature-item">
+        <div class="icon">🛡️</div>
+        <h4>24x7 Customer Support</h4>
+        <p>Dedicated round-the-clock support for hassle-free trip changes and refunds.</p>
+      </div>
+    </div>
+  </div>
+</section>
+

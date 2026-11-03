@@ -1,0 +1,35 @@
+<div class="dashboard-page">
+  <div class="page-title">
+    <h2>Operations & Analytics Overview</h2>
+    <p>Real-time booking and revenue metrics across flight and hotel partners</p>
+  </div>
+
+  @if (stats(); as s) {
+    <div class="stats-cards-grid">
+      <div class="stat-card">
+        <span class="label">Gross Revenue</span>
+        <div class="value highlight">{{ s.totalRevenue | currencyFormat }}</div>
+        <span class="trend positive">↑ 14.8% vs last month</span>
+      </div>
+
+      <div class="stat-card">
+        <span class="label">Total Bookings</span>
+        <div class="value">{{ s.totalBookings }}</div>
+        <span class="sub">Flights: {{ s.flightBookingsCount }} | Hotels: {{ s.hotelBookingsCount }}</span>
+      </div>
+
+      <div class="stat-card">
+        <span class="label">Registered Travelers</span>
+        <div class="value">{{ s.activeUsers }}</div>
+        <span class="trend positive">↑ 8.2% new users</span>
+      </div>
+
+      <div class="stat-card">
+        <span class="label">Cancellation Rate</span>
+        <div class="value">{{ s.cancellationRate }}%</div>
+        <span class="trend negative">Platform benchmark: &lt; 3%</span>
+      </div>
+    </div>
+  }
+</div>
+

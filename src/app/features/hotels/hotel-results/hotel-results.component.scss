@@ -1,0 +1,97 @@
+.hotel-results-container {
+  max-width: 1100px;
+  margin: 1.5rem auto;
+  padding: 0 1rem;
+
+  .results-header {
+    margin-bottom: 1.5rem;
+    h2 { margin: 0; color: #0f172a; font-size: 1.4rem; }
+    p { margin: 0.25rem 0 0; color: #64748b; font-size: 0.9rem; }
+  }
+
+  .hotel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+
+    .hotel-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1.25rem;
+      display: grid;
+      grid-template-columns: 200px 1fr 200px;
+      gap: 1.5rem;
+      align-items: center;
+
+      .image-box {
+        height: 140px;
+        background: #f1f5f9;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3rem;
+      }
+
+      .hotel-info {
+        .ratings-row {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          margin-bottom: 0.4rem;
+
+          .stars { color: #f59e0b; font-size: 0.9rem; }
+          .badge-rating {
+            background: #0084ff;
+            color: #ffffff;
+            font-size: 0.75rem;
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-weight: 600;
+          }
+        }
+
+        .hotel-name { margin: 0 0 0.3rem; font-size: 1.2rem; color: #1e293b; }
+        .hotel-address { margin: 0 0 0.75rem; font-size: 0.85rem; color: #64748b; }
+
+        .amenities-tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.4rem;
+
+          .amenity-tag {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 0.75rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            color: #475569;
+          }
+        }
+      }
+
+      .price-action {
+        text-align: right;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+
+        .price-label { font-size: 0.75rem; color: #64748b; }
+        .price { font-size: 1.5rem; font-weight: 800; color: #0f172a; }
+        .taxes-note { font-size: 0.75rem; color: #64748b; margin-bottom: 0.75rem; }
+
+        .btn-book {
+          background: #0084ff;
+          color: #ffffff;
+          padding: 0.5rem 1.25rem;
+          border-radius: 4px;
+          text-decoration: none;
+          font-weight: 700;
+          font-size: 0.85rem;
+        }
+      }
+    }
+  }
+}
+

@@ -1,0 +1,53 @@
+<div class="hotel-details-container">
+  @if (isLoading()) {
+    <app-loading-spinner message="Loading hotel details and room configurations..." />
+  } @else if (hotel(); as h) {
+    <div class="hotel-header-section">
+      <div class="title-meta">
+        <h2>{{ h.name }}</h2>
+        <p class="address">{{ h.address }}</p>
+      </div>
+      <div class="rating-badge">
+        <span class="score">{{ h.userRating }} / 5</span>
+        <span class="count">{{ h.reviewsCount }} reviews</span>
+      </div>
+    </div>
+
+    <div class="hotel-overview card">
+      <h3>About the Property</h3>
+      <p>{{ h.description }}</p>
+      <div class="amenities-list">
+        @for (item of h.amenities; track item) {
+          <span class="pill">✓ {{ item }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="rooms-section">
+      <h3>Available Room Types</h3>
+      <div class="rooms-grid">
+        @for (room of h.roomOptions; track room.id) {
+          <div class="room-card">
+            <div class="room-details">
+              <h4>{{ room.name }}</h4>
+              <p class="desc">{{ room.description }}</p>
+              <ul class="inclusions">
+                @if (room.breakfastIncluded) { <li>☕ Free Breakfast</li> }
+                @if (room.freeCancellation) { <li>🛡️ Free Cancellation</li> }
+                <li>👤 Max {{ room.maxGuests }} Guests</li>
+              </ul>
+            </div>
+            <div class="room-pricing">
+              <span class="price-val">{{ room.pricePerNight | currencyFormat }}</span>
+              <span class="per-night">per night + taxes</span>
+              <a [routerLink]="['/booking']" [queryParams]="{ hotelId: h.id, roomId: room.id }" class="btn-select-room">
+                RESERVE ROOM
+              </a>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>
+

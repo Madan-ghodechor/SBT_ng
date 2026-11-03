@@ -1,0 +1,67 @@
+<div class="passenger-details-container">
+  <h2>Enter Traveller Details</h2>
+
+  <form [formGroup]="passengerForm" (ngSubmit)="proceedToBooking()" class="form-container">
+    <div class="card contact-card">
+      <h3>Contact Information</h3>
+      <p class="subtitle">Your ticket & booking invoice will be sent to these details</p>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input id="email" type="email" formControlName="contactEmail" placeholder="e.g. user@example.com" />
+          @if (passengerForm.get('contactEmail')?.touched && passengerForm.get('contactEmail')?.invalid) {
+            <span class="error">Valid email is required</span>
+          }
+        </div>
+        <div class="form-group">
+          <label for="phone">Mobile Number</label>
+          <input id="phone" type="tel" formControlName="contactPhone" placeholder="10-digit mobile number" />
+          @if (passengerForm.get('contactPhone')?.touched && passengerForm.get('contactPhone')?.invalid) {
+            <span class="error">Enter a valid 10-digit mobile number</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="card travellers-card" formArrayName="passengers">
+      <div class="card-header">
+        <h3>Passenger Details</h3>
+        <button type="button" class="btn-add" (click)="addPassenger()">+ Add Adult</button>
+      </div>
+
+      @for (passenger of passengersArray.controls; track $index; let i = $index) {
+        <div [formGroupName]="i" class="passenger-row">
+          <div class="passenger-number">Passenger {{ i + 1 }} (Adult)</div>
+          <div class="fields-grid">
+            <div class="form-group title-field">
+              <label>Title</label>
+              <select formControlName="title">
+                <option value="Mr">Mr</option>
+                <option value="Ms">Ms</option>
+                <option value="Mrs">Mrs</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>First Name</label>
+              <input type="text" formControlName="firstName" placeholder="First Name as on ID" />
+            </div>
+            <div class="form-group">
+              <label>Last Name</label>
+              <input type="text" formControlName="lastName" placeholder="Last Name as on ID" />
+            </div>
+            @if (passengersArray.length > 1) {
+              <div class="remove-action">
+                <button type="button" class="btn-remove" (click)="removePassenger(i)">✕</button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="submit-section">
+      <button type="submit" class="btn-continue">CONFIRM & PROCEED TO REVIEW</button>
+    </div>
+  </form>
+</div>
+

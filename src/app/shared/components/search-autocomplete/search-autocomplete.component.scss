@@ -1,0 +1,216 @@
+:host {
+  display: block;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 150;
+}
+
+.search-autocomplete-panel {
+  font-family: 'Lato', sans-serif;
+  position: relative;
+  width: 420px;
+  max-width: 92vw;
+  background: #ffffff;
+  border: 1px solid #e7e7e7;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  cursor: default;
+  animation: fadeInDown 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &.align-right {
+    left: auto;
+    right: 0;
+  }
+
+  .dropdown-search-wrap {
+    display: flex;
+    align-items: center;
+    padding: 12px 18px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+
+    .search-icon {
+      font-size: 15px;
+      margin-right: 10px;
+      color: #0084ff;
+      user-select: none;
+    }
+
+    .airport-search-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      outline: none;
+
+      &::placeholder {
+        color: #94a3b8;
+        font-weight: 500;
+      }
+    }
+
+    .clear-search-btn {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 13px;
+      padding: 2px 6px;
+      border-radius: 50%;
+      line-height: 1;
+      transition: background 0.15s, color 0.15s;
+
+      &:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+      }
+    }
+  }
+
+  .dropdown-section-header {
+    font-size: 11px;
+    font-weight: 800;
+    color: #64748b;
+    padding: 8px 14px 4px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    background: #ffffff;
+  }
+
+  .airport-items-list {
+    max-height: 280px;
+    overflow-y: auto;
+    background: #ffffff;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+    &::-webkit-scrollbar-track {
+      background: #f8fafc;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+      &:hover {
+        background: #94a3b8;
+      }
+    }
+
+    .airport-item {
+      padding: 10px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      transition: background 0.12s ease;
+
+      &:hover,
+      &.item-highlighted {
+        background: #f0f7ff;
+      }
+
+      &.item-selected {
+        background: #eaf5ff;
+        border-left: 3px solid #0084ff;
+      }
+
+      .item-left {
+        flex: 1;
+        min-width: 0;
+
+        .city-name {
+          font-size: 13px;
+          font-weight: 700;
+          color: #0f172a;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+
+          .country-name {
+            font-weight: 400;
+            font-size: 11px;
+            color: #64748b;
+            margin-left: 4px;
+          }
+        }
+
+        .airport-name {
+          font-size: 11px;
+          color: #64748b;
+          margin-top: 2px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+
+      .item-right {
+        margin-left: 10px;
+        flex-shrink: 0;
+
+        .airport-badge {
+          background: #f1f5f9;
+          color: #0369a1;
+          font-weight: 800;
+          font-size: 12px;
+          padding: 3px 8px;
+          border-radius: 4px;
+          letter-spacing: 0.5px;
+        }
+      }
+    }
+
+    .airport-empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: #94a3b8;
+
+      .empty-icon {
+        font-size: 30px;
+        display: block;
+        margin-bottom: 6px;
+      }
+      .empty-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #475569;
+        margin-bottom: 2px;
+      }
+      .empty-subtext {
+        font-size: 12px;
+        color: #94a3b8;
+      }
+    }
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 990px) {
+  :host {
+    width: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+  .search-autocomplete-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+  }
+}
+

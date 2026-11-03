@@ -1,0 +1,18 @@
+<div class="offers-page-container">
+  <h2>Exclusive Travel Offers & Deals</h2>
+  <div class="offers-grid">
+    @for (offer of offers(); track offer.id) {
+      <div class="offer-card">
+        <div class="offer-badge">{{ offer.category }}</div>
+        <h3>{{ offer.title }}</h3>
+        <p class="desc">{{ offer.description }}</p>
+        <div class="coupon-box">
+          <span class="code">{{ offer.code }}</span>
+          <button type="button" class="btn-copy">COPY CODE</button>
+        </div>
+        <span class="validity">Valid till: {{ offer.validTill }}</span>
+      </div>
+    }
+  </div>
+</div>
+

@@ -1,0 +1,41 @@
+<div class="admin-bookings-page">
+  <div class="page-header">
+    <h2>Bookings Management</h2>
+    <span class="count-badge">{{ bookings().length }} Total Transactions</span>
+  </div>
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Booking ID</th>
+          <th>Customer</th>
+          <th>Type</th>
+          <th>Date</th>
+          <th>Amount</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of bookings(); track item.id) {
+          <tr>
+            <td><strong>{{ item.id }}</strong></td>
+            <td>
+              <div>{{ item.customerName }}</div>
+              <small class="text-muted">{{ item.customerEmail }}</small>
+            </td>
+            <td>
+              <span class="type-pill" [class]="item.bookingType.toLowerCase()">{{ item.bookingType }}</span>
+            </td>
+            <td>{{ item.bookingDate }}</td>
+            <td><strong>{{ item.amount | currencyFormat }}</strong></td>
+            <td>
+              <span class="badge" [class]="item.status.toLowerCase()">{{ item.status }}</span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+

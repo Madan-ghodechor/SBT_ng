@@ -1,0 +1,107 @@
+.admin-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: #0f172a;
+  color: #f8fafc;
+
+  .admin-sidebar {
+    width: 260px;
+    background-color: #1e293b;
+    border-right: 1px solid #334155;
+    display: flex;
+    flex-direction: column;
+
+    .sidebar-brand {
+      padding: 1.5rem 1.25rem;
+      border-bottom: 1px solid #334155;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .sidebar-nav {
+      padding: 1rem 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+
+      .sidebar-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1.25rem;
+        color: #94a3b8;
+        text-decoration: none;
+        font-size: 0.95rem;
+        transition: all 0.2s;
+
+        &:hover, &.active {
+          color: #ffffff;
+          background-color: #0f172a;
+          border-left: 3px solid #38bdf8;
+        }
+      }
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 1rem 1.25rem;
+      border-top: 1px solid #334155;
+
+      .back-link {
+        color: #38bdf8;
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+    }
+  }
+
+  .admin-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background-color: #f8fafc;
+    color: #1e293b;
+
+    .admin-topbar {
+      height: 64px;
+      background-color: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.5rem;
+
+      .portal-badge {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+      }
+
+      .admin-profile {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        font-size: 0.9rem;
+
+        .btn-logout {
+          background: #ef4444;
+          color: #ffffff;
+          border: none;
+          padding: 0.35rem 0.75rem;
+          border-radius: 4px;
+          cursor: pointer;
+        }
+      }
+    }
+
+    .admin-content {
+      flex: 1;
+      padding: 1.5rem;
+    }
+  }
+}
+

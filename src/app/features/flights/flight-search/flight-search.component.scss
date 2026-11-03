@@ -1,0 +1,922 @@
+.mmt-home-page {
+  font-family: 'Lato', sans-serif;
+  color: #1e293b;
+  background-color: #f2f5f8;
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1rem;
+  }
+}
+
+// 1. Hero Search Wrapper
+.hero-search-wrapper {
+  background: linear-gradient(180deg, #051423 0%, #0b2239 100%);
+  padding: 3.5rem 0 4.5rem;
+  color: #fff;
+
+  .search-card {
+    background: #fff;
+    border-radius: 12px;
+    margin-top: 32px;
+    padding: 3.5rem 1.75rem 1.75rem;
+    color: #1e293b;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+    position: relative;
+
+    .card-services-bar {
+      position: absolute;
+      top: -36px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      max-width: 95%;
+    }
+
+    .card-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+
+      .trip-type-radios {
+        display: flex;
+        gap: 1.25rem;
+
+        .radio-item {
+          display: flex;
+          align-items: center;
+          gap: 0.35rem;
+          font-weight: 600;
+          font-size: 0.9rem;
+          color: #334155;
+          cursor: pointer;
+
+          input[type="radio"] { accent-color: #0084ff; }
+          &.selected { color: #0084ff; font-weight: 700; }
+        }
+      }
+
+      .header-tag {
+        font-size: 0.8rem;
+        color: #64748b;
+        font-weight: 600;
+      }
+    }
+
+    // 5 Search Tiles Grid (MakeMyTrip Signature Experience)
+    .search-tiles-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0px 1.55fr 0.62fr 0.62fr 1fr;
+      align-items: stretch;
+      border: 1px solid #e7e7e7;
+      border-radius: 10px;
+      background: #ffffff;
+      box-shadow: 0 1px 7px 0 rgba(0, 0, 0, 0.08);
+      position: relative;
+      z-index: 20;
+
+      .grid-date-tile {
+        min-width: 0;
+        width: 100%;
+        height: 100%;
+        position: relative;
+        display: block;
+
+        &.active-tile {
+          z-index: 40;
+        }
+      }
+
+      .search-tile {
+        padding: 12px 18px;
+        min-height: 110px;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        border-right: 1px solid #e7e7e7;
+        cursor: pointer;
+        position: relative;
+        background: #ffffff;
+        transition: background-color 0.15s ease;
+
+        &.from-tile {
+          overflow: visible;
+          padding-right: 32px;
+        }
+
+        &.to-tile {
+          overflow: visible;
+          padding-left: 36px;
+        }
+
+        &:first-child {
+          border-top-left-radius: 10px;
+          border-bottom-left-radius: 10px;
+        }
+
+        &:hover {
+          background-color: #f7f9fd;
+        }
+
+        &.active-tile {
+          background-color: #eaf5ff;
+          outline: 2px solid #0084ff;
+          outline-offset: -2px;
+          z-index: 25;
+
+          .tile-label {
+            color: #0084ff;
+            .label-arrow {
+              color: #0084ff;
+              transform: rotate(180deg);
+            }
+          }
+        }
+
+        .tile-label {
+          font-size: 13px;
+          font-weight: 700;
+          color: #4a4a4a;
+          text-transform: uppercase;
+          letter-spacing: 0.3px;
+          margin-bottom: 4px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+
+          .label-arrow {
+            font-size: 8px;
+            color: #9b9b9b;
+            margin-left: 4px;
+            transition: transform 0.2s;
+          }
+
+          .btn-remove-return {
+            background: #f1f5f9;
+            border: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            color: #64748b;
+            font-size: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            margin-left: auto;
+            position: relative;
+            z-index: 5;
+            transition: all 0.15s;
+
+            &:hover {
+              background: #fee2e2;
+              color: #ef4444;
+            }
+          }
+        }
+
+        .tile-main-city {
+          font-size: 30px;
+          font-weight: 900;
+          color: #000000;
+          line-height: 1.15;
+          letter-spacing: -0.5px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          min-width: 0;
+          width: 100%;
+          max-width: 100%;
+          display: block;
+
+          .traveller-word {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a1a;
+            margin-left: 2px;
+          }
+        }
+
+        .tile-subtext {
+          font-size: 12px;
+          color: #555555;
+          margin-top: 4px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          line-height: 1.3;
+          min-width: 0;
+          width: 100%;
+          max-width: 100%;
+          display: block;
+
+          .airport-code-tag {
+            font-weight: 700;
+            color: #1a1a1a;
+          }
+        }
+
+        // MakeMyTrip Signature Date Display
+        .tile-date-display {
+          display: flex;
+          align-items: baseline;
+          gap: 6px;
+          min-width: 0;
+
+          .day-number {
+            font-size: 36px;
+            font-weight: 900;
+            color: #000000;
+            line-height: 1;
+            letter-spacing: -1px;
+            flex-shrink: 0;
+          }
+
+          .date-details {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.25;
+            min-width: 0;
+            overflow: hidden;
+
+            .month-year {
+              font-size: 16px;
+              font-weight: 700;
+              color: #000000;
+              white-space: nowrap;
+            }
+
+            .weekday {
+              font-size: 12px;
+              font-weight: 500;
+              color: #555555;
+              white-space: nowrap;
+            }
+          }
+        }
+
+        .date-native-overlay {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          opacity: 0;
+          cursor: pointer;
+          z-index: 2;
+        }
+
+        // Return Tile One-way state
+        &.one-way-state {
+          .tile-main-prompt {
+            font-size: 11px;
+            font-weight: 700;
+            color: #0084ff;
+            line-height: 1.25;
+            white-space: normal;
+          }
+        }
+
+        &:last-child {
+          border-right: none;
+          border-top-right-radius: 10px;
+          border-bottom-right-radius: 10px;
+        }
+      }
+
+      // Swap button floating on the dividing seam
+      .swap-button-col {
+        width: 0;
+        margin: 0;
+        padding: 0;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+
+        .btn-swap-cities {
+          position: absolute;
+          width: 38px;
+          height: 38px;
+          border-radius: 50%;
+          border: 1px solid #e7e7e7;
+          background: #ffffff;
+          color: #0084ff;
+          font-size: 18px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 1px 7px rgba(0, 0, 0, 0.16);
+          transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s, border-color 0.2s;
+
+          &:hover {
+            transform: rotate(180deg) scale(1.08);
+            border-color: #0084ff;
+            box-shadow: 0 3px 12px rgba(0, 132, 255, 0.25);
+          }
+        }
+      }
+    }
+
+    // Travellers Popup Menu
+    .traveller-popup-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      right: 0;
+      width: 440px;
+      background: #ffffff;
+      border: 1px solid #e7e7e7;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+      z-index: 150;
+      padding: 16px 20px;
+      cursor: default;
+
+      .popup-title-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #f1f5f9;
+        margin-bottom: 12px;
+
+        .popup-title {
+          font-size: 12px;
+          font-weight: 800;
+          color: #0f172a;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+        }
+
+        .btn-popup-close {
+          background: none;
+          border: none;
+          font-size: 14px;
+          color: #94a3b8;
+          cursor: pointer;
+          font-weight: bold;
+          &:hover {
+            color: #0f172a;
+          }
+        }
+      }
+
+      .counter-section {
+        margin-bottom: 12px;
+
+        .counter-label {
+          margin-bottom: 6px;
+          display: flex;
+          align-items: baseline;
+
+          strong {
+            font-size: 11px;
+            font-weight: 800;
+            color: #1e293b;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+          }
+
+          .hint {
+            font-size: 11px;
+            color: #64748b;
+            margin-left: 6px;
+          }
+        }
+
+        .chips-row {
+          display: flex;
+          gap: 5px;
+          flex-wrap: wrap;
+
+          .num-chip {
+            width: 32px;
+            height: 32px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            transition: all 0.15s ease;
+
+            &:hover {
+              border-color: #0084ff;
+              color: #0084ff;
+              background: #f0f7ff;
+            }
+
+            &.selected {
+              background: #0084ff;
+              color: #ffffff;
+              border-color: #0084ff;
+              font-weight: 700;
+              box-shadow: 0 2px 6px rgba(0, 132, 255, 0.35);
+            }
+          }
+        }
+      }
+
+      .cabin-section {
+        margin-top: 6px;
+
+        .class-pills-row {
+          display: flex;
+          gap: 6px;
+          flex-wrap: wrap;
+
+          .class-pill {
+            padding: 6px 12px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            border-radius: 16px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+            transition: all 0.15s ease;
+
+            &:hover {
+              border-color: #0084ff;
+              color: #0084ff;
+            }
+
+            &.selected {
+              background: #0084ff;
+              color: #ffffff;
+              border-color: #0084ff;
+              font-weight: 700;
+              box-shadow: 0 2px 6px rgba(0, 132, 255, 0.3);
+            }
+          }
+        }
+      }
+
+      .popup-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px solid #f1f5f9;
+        padding-top: 12px;
+        margin-top: 14px;
+
+        .traveller-hint {
+          font-size: 11px;
+          color: #64748b;
+        }
+
+        .btn-apply-travellers {
+          background: linear-gradient(90deg, #0084ff 0%, #0066cc 100%);
+          color: #ffffff;
+          border: none;
+          padding: 8px 24px;
+          border-radius: 20px;
+          font-weight: 800;
+          font-size: 12px;
+          letter-spacing: 0.5px;
+          cursor: pointer;
+          box-shadow: 0 3px 8px rgba(0, 102, 204, 0.3);
+          transition: transform 0.15s, box-shadow 0.15s;
+
+          &:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 102, 204, 0.4);
+          }
+        }
+      }
+    }
+
+    // Special Fares
+    .special-fares-bar {
+      margin-top: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+
+      .bar-title {
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: #334155;
+      }
+
+      .fare-chips-list {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+
+        .fare-card-chip {
+          background: #f8fafc;
+          border: 1px solid #cbd5e1;
+          border-radius: 6px;
+          padding: 0.35rem 0.65rem;
+          cursor: pointer;
+          text-align: left;
+
+          strong { display: block; font-size: 0.8rem; color: #1e293b; }
+          small { display: block; font-size: 0.65rem; color: #64748b; }
+
+          &.active {
+            background: #eff6ff;
+            border-color: #0084ff;
+            strong { color: #0084ff; }
+          }
+        }
+      }
+    }
+
+    // Floating Search CTA
+    .search-cta-container {
+      margin-top: 1.5rem;
+      display: flex;
+      justify-content: center;
+
+      .btn-search-mmt {
+        background: linear-gradient(93deg, #53b2fe, #065af3);
+        color: #fff;
+        font-size: 1.15rem;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        border: none;
+        padding: 0.85rem 4rem;
+        border-radius: 32px;
+        cursor: pointer;
+        box-shadow: 0 6px 20px rgba(6, 90, 243, 0.45);
+        transition: transform 0.15s, box-shadow 0.15s;
+
+        &:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 24px rgba(6, 90, 243, 0.55);
+        }
+      }
+    }
+  }
+}
+
+// 2. Recent Searches Bar
+.recent-searches-section {
+  padding: 1rem 0;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+
+  .recent-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+
+    .bar-label { font-size: 0.8rem; font-weight: 700; color: #64748b; }
+
+    .recent-pills {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+
+      .recent-pill {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: 16px;
+        padding: 0.3rem 0.75rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #334155;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+
+        .date { color: #0084ff; font-weight: 700; }
+        &:hover { border-color: #0084ff; color: #0084ff; }
+      }
+    }
+  }
+}
+
+// 3. Offers Section
+.home-offers-section {
+  padding: 3rem 0;
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+
+    .header-titles {
+      h2 { margin: 0 0 0.25rem; font-size: 1.45rem; color: #0f172a; }
+      p { margin: 0; font-size: 0.85rem; color: #64748b; }
+    }
+
+    .offer-filter-tabs {
+      display: flex;
+      gap: 0.4rem;
+      background: #e2e8f0;
+      padding: 0.25rem;
+      border-radius: 20px;
+
+      .tab-btn {
+        background: transparent;
+        border: none;
+        padding: 0.4rem 1rem;
+        border-radius: 16px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: #475569;
+        cursor: pointer;
+
+        &.active {
+          background: #fff;
+          color: #0084ff;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+        }
+      }
+    }
+  }
+
+  .offers-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
+
+    .offer-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+
+      .badge-tag {
+        align-self: flex-start;
+        background: #fee2e2;
+        color: #ef4444;
+        font-size: 0.7rem;
+        font-weight: 800;
+        padding: 0.2rem 0.5rem;
+        border-radius: 4px;
+        margin-bottom: 0.65rem;
+      }
+
+      h3 { margin: 0 0 0.4rem; font-size: 1.05rem; color: #1e293b; }
+      .desc { font-size: 0.82rem; color: #64748b; flex: 1; margin: 0 0 0.85rem; line-height: 1.4; }
+
+      .coupon-action-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        padding: 0.4rem 0.65rem;
+        border-radius: 6px;
+        margin-bottom: 0.65rem;
+
+        .coupon-code { font-weight: 800; color: #0084ff; font-size: 0.95rem; letter-spacing: 0.5px; }
+        .btn-copy-code {
+          background: #0084ff;
+          color: #fff;
+          border: none;
+          padding: 0.3rem 0.65rem;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 0.72rem;
+          font-weight: 700;
+        }
+      }
+
+      .validity-text { font-size: 0.72rem; color: #94a3b8; }
+    }
+  }
+}
+
+// 4. Popular Destinations
+.popular-destinations-section {
+  padding: 2.5rem 0 3.5rem;
+  background: #fff;
+
+  .section-header {
+    margin-bottom: 1.5rem;
+    h2 { margin: 0 0 0.25rem; font-size: 1.45rem; color: #0f172a; }
+    p { margin: 0; font-size: 0.85rem; color: #64748b; }
+  }
+
+  .destinations-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.25rem;
+
+    .destination-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 1.25rem;
+      position: relative;
+      transition: all 0.2s ease;
+
+      .dest-badge {
+        display: inline-block;
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0.15rem 0.45rem;
+        border-radius: 4px;
+        margin-bottom: 0.5rem;
+      }
+
+      .dest-city-name { font-size: 1.25rem; font-weight: 800; color: #0f172a; }
+      .dest-state { font-size: 0.8rem; color: #64748b; margin: 0.2rem 0 1rem; }
+
+      .dest-pricing {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 0.75rem;
+
+        .price-box {
+          .from-text { display: block; font-size: 0.68rem; color: #94a3b8; }
+          .price-amount { font-size: 1.2rem; font-weight: 800; color: #16a34a; }
+        }
+
+        .btn-quick-book {
+          background: #0084ff;
+          color: #fff;
+          border: none;
+          padding: 0.4rem 0.85rem;
+          border-radius: 4px;
+          font-size: 0.75rem;
+          font-weight: 700;
+          cursor: pointer;
+        }
+      }
+
+      &:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+      }
+    }
+  }
+}
+
+// 5. Trust Pillars
+.trust-pillars-section {
+  padding: 3.5rem 0;
+  background: #f2f5f8;
+
+  h2 { text-align: center; font-size: 1.5rem; color: #0f172a; margin-bottom: 2rem; }
+
+  .pillars-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.25rem;
+
+    .pillar-card {
+      background: #fff;
+      padding: 1.5rem;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      text-align: center;
+
+      .pillar-icon { font-size: 2.2rem; margin-bottom: 0.75rem; }
+      h3 { margin: 0 0 0.4rem; font-size: 1.05rem; color: #1e293b; }
+      p { margin: 0; font-size: 0.85rem; color: #64748b; line-height: 1.45; }
+    }
+  }
+}
+
+// 6. Download App Banner
+.download-app-banner {
+  padding: 2.5rem 0;
+  background: #0a1f33;
+  color: #fff;
+
+  .banner-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+
+    .banner-text {
+      h3 { margin: 0 0 0.35rem; font-size: 1.35rem; }
+      p { margin: 0 0 1rem; font-size: 0.9rem; color: #cbd5e1; }
+      .store-badges {
+        display: flex;
+        gap: 0.75rem;
+        .store-pill {
+          background: rgba(255, 255, 255, 0.1);
+          padding: 0.4rem 0.85rem;
+          border-radius: 20px;
+          font-size: 0.8rem;
+          font-weight: 600;
+        }
+      }
+    }
+
+    .qr-box {
+      text-align: center;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1rem 1.5rem;
+      border-radius: 8px;
+      .qr-placeholder { font-size: 2.5rem; margin-bottom: 0.25rem; }
+      span { font-size: 0.75rem; color: #94a3b8; }
+    }
+  }
+}
+
+// 7. FAQs Accordion
+.faqs-section {
+  padding: 3.5rem 0;
+  background: #fff;
+
+  h2 { font-size: 1.45rem; color: #0f172a; margin-bottom: 1.5rem; text-align: center; }
+
+  .accordion-list {
+    max-width: 800px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+
+    .faq-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+
+      .faq-question {
+        padding: 1rem 1.25rem;
+        background: #f8fafc;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: 700;
+        font-size: 0.92rem;
+        cursor: pointer;
+
+        .toggle-icon { font-size: 1.2rem; color: #0084ff; }
+      }
+
+      .faq-answer {
+        padding: 1rem 1.25rem;
+        font-size: 0.88rem;
+        color: #475569;
+        line-height: 1.5;
+        background: #fff;
+        border-top: 1px solid #f1f5f9;
+      }
+
+      &.open .faq-question {
+        background: #eff6ff;
+        color: #0084ff;
+      }
+    }
+  }
+}
+
+// Responsive
+@media (max-width: 990px) {
+  .hero-search-wrapper .search-card .search-tiles-grid {
+    grid-template-columns: 1fr;
+    .search-tile,
+    .grid-date-tile {
+      border-right: none;
+      border-bottom: 1px solid #e7e7e7;
+      &:first-child { border-radius: 10px 10px 0 0; }
+      &:last-child { border-radius: 0 0 10px 10px; border-bottom: none; }
+    }
+    .search-tile.from-tile {
+      padding-right: 18px;
+    }
+    .search-tile.to-tile {
+      padding-left: 18px;
+    }
+    .swap-button-col {
+      width: 100%;
+      height: 38px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: -19px 0;
+      z-index: 35;
+      .btn-swap-cities {
+        position: relative;
+      }
+    }
+    .traveller-popup-menu {
+      width: 100%;
+      max-width: 100%;
+    }
+  }
+}

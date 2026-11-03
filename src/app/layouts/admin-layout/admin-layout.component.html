@@ -1,0 +1,47 @@
+<div class="admin-shell">
+  <aside class="admin-sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-title">TravelPortal Admin</span>
+    </div>
+    <nav class="sidebar-nav">
+      <a routerLink="/admin/dashboard" routerLinkActive="active" class="sidebar-link">
+        <span class="icon">📊</span> Dashboard
+      </a>
+      <a routerLink="/admin/bookings" routerLinkActive="active" class="sidebar-link">
+        <span class="icon">📑</span> Bookings
+      </a>
+      <a routerLink="/admin/flights" routerLinkActive="active" class="sidebar-link">
+        <span class="icon">✈️</span> Flights Management
+      </a>
+      <a routerLink="/admin/hotels" routerLinkActive="active" class="sidebar-link">
+        <span class="icon">🏨</span> Hotels Management
+      </a>
+      <a routerLink="/admin/users" routerLinkActive="active" class="sidebar-link">
+        <span class="icon">👥</span> Users
+      </a>
+      <a routerLink="/admin/reports" routerLinkActive="active" class="sidebar-link">
+        <span class="icon">📈</span> Reports & Analytics
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <a routerLink="/" class="back-link">← Back to Portal</a>
+    </div>
+  </aside>
+
+  <div class="admin-main">
+    <header class="admin-topbar">
+      <div class="topbar-info">
+        <span class="portal-badge">Admin Workspace</span>
+      </div>
+      <div class="admin-profile">
+        <span>Logged in as: <strong>{{ authService.currentUser()?.firstName || 'Administrator' }}</strong></span>
+        <button (click)="authService.logout()" class="btn-logout" type="button">Logout</button>
+      </div>
+    </header>
+
+    <main class="admin-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+

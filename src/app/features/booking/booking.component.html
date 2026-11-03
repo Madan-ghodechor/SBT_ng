@@ -1,0 +1,38 @@
+<div class="booking-page-container">
+  <h2>Review Booking & Trip Protection</h2>
+  <div class="booking-layout">
+    <div class="main-column">
+      <div class="card trip-summary-card">
+        <h3>Flight Summary</h3>
+        <p><strong>Delhi (DEL) → Mumbai (BOM)</strong> | IndiGo (6E-204)</p>
+        <p class="meta">Economy Class | 1 Adult | Non-Stop (2h 10m)</p>
+      </div>
+
+      <div class="card protection-card">
+        <h3>Trip Insurance</h3>
+        <label class="insurance-option">
+          <input type="checkbox" checked />
+          <div>
+            <strong>Add Comprehensive Travel Protection</strong>
+            <p>Covers trip cancellation, medical emergencies, lost baggage & flight delays for just ₹249.</p>
+          </div>
+        </label>
+      </div>
+
+      <div class="action-row">
+        <button (click)="proceedToPayment()" class="btn-proceed" type="button">
+          PROCEED TO PAYMENT
+        </button>
+      </div>
+    </div>
+
+    <div class="summary-column">
+      <app-price-summary-card
+        [baseFare]="4200"
+        [taxes]="850"
+        [totalAmount]="5050"
+        currency="INR" />
+    </div>
+  </div>
+</div>
+

@@ -1,0 +1,450 @@
+<div class="mmt-home-page">
+  <!-- Hero Section with Deep Navy Background -->
+  <section class="hero-search-wrapper">
+    <div class="container">
+      <!-- Main Search Box Card -->
+      <div class="search-card">
+        <!-- Category Services Switcher (Overlapping on top side) -->
+        <app-services-bar [activeService]="'flights'" class="card-services-bar" />
+
+        <!-- Trip Type Selector -->
+        <div class="card-top-row">
+          <div class="trip-type-radios">
+            <label class="radio-item" [class.selected]="tripType() === 'ONE_WAY'">
+              <input type="radio" name="trip" (change)="setTripType('ONE_WAY')" [checked]="tripType() === 'ONE_WAY'" />
+              <span class="radio-label">One Way</span>
+            </label>
+            <label class="radio-item" [class.selected]="tripType() === 'ROUND_TRIP'">
+              <input type="radio" name="trip" (change)="setTripType('ROUND_TRIP')" [checked]="tripType() === 'ROUND_TRIP'" />
+              <span class="radio-label">Round Trip</span>
+            </label>
+          </div>
+          <span class="header-tag">Book Domestic & International Flights at Guaranteed Best Prices</span>
+        </div>
+
+        <!-- 5 Key Interactive Search Tiles Grid (MakeMyTrip Signature UI) -->
+        <div class="search-tiles-grid">
+          <!-- FROM TILE -->
+          <div
+            class="search-tile from-tile"
+            [class.active-tile]="activeTile() === 'from'"
+            (click)="toggleTile('from')"
+          >
+            <span class="tile-label">From</span>
+            <div class="tile-main-city">{{ origin().city }}</div>
+            <div class="tile-subtext" [title]="origin().code + ', ' + origin().airport">
+              <span class="airport-code-tag">{{ origin().code }}</span>, {{ origin().airport }}
+            </div>
+
+            <!-- Origin Autocomplete Popup: Starts directly from FROM input -->
+            @if (showOriginPicker()) {
+              <app-search-autocomplete
+                [placeholder]="'From: Type departure city or airport...'"
+                [sectionTitle]="'POPULAR DEPARTURE CITIES'"
+                [items]="popularAirports"
+                [selectedCode]="origin().code"
+                (itemSelected)="selectOrigin($event)"
+                (closed)="closeAllPickers()"
+                (click)="$event.stopPropagation()"
+              />
+            }
+          </div>
+
+          <!-- SWAP AIRPORTS BUTTON (Positioned over dividing seam) -->
+          <div class="swap-button-col">
+            <button
+              type="button"
+              class="btn-swap-cities"
+              (click)="swapAirports(); $event.stopPropagation()"
+              title="Swap From and To Cities"
+              aria-label="Swap Origin and Destination"
+            >
+              ⇄
+            </button>
+          </div>
+
+          <!-- TO TILE -->
+          <div
+            class="search-tile to-tile"
+            [class.active-tile]="activeTile() === 'to'"
+            (click)="toggleTile('to')"
+          >
+            <span class="tile-label">To</span>
+            <div class="tile-main-city">{{ destination().city }}</div>
+            <div class="tile-subtext" [title]="destination().code + ', ' + destination().airport">
+              <span class="airport-code-tag">{{ destination().code }}</span>, {{ destination().airport }}
+            </div>
+
+            <!-- Destination Autocomplete Popup: Starts directly from TO input -->
+            @if (showDestPicker()) {
+              <app-search-autocomplete
+                [placeholder]="'To: Type destination city or airport...'"
+                [sectionTitle]="'POPULAR DESTINATION CITIES'"
+                [items]="popularAirports"
+                [selectedCode]="destination().code"
+                (itemSelected)="selectDestination($event)"
+                (closed)="closeAllPickers()"
+                (click)="$event.stopPropagation()"
+              />
+            }
+          </div>
+
+          <!-- DEPARTURE DATE TILE (Shared DatePickerComponent) -->
+          <app-date-picker
+            class="grid-date-tile departure-tile"
+            label="Departure"
+            [selectedDate]="departureDate()"
+            [minDate]="todayIso"
+            [isOpen]="activeTile() === 'departure'"
+            (dateChange)="setDepartureDate($event)"
+            (opened)="openTile('departure')"
+            (closed)="closeAllPickers()"
+          />
+
+          <!-- RETURN DATE TILE (Shared DatePickerComponent) -->
+          <app-date-picker
+            class="grid-date-tile return-tile"
+            label="Return"
+            [selectedDate]="returnDate()"
+            [minDate]="departureDate()"
+            [rangeStartDate]="departureDate()"
+            [isReturn]="true"
+            [isOneWay]="tripType() === 'ONE_WAY'"
+            [showRemoveBtn]="tripType() === 'ROUND_TRIP'"
+            [isOpen]="activeTile() === 'return'"
+            [alignRight]="true"
+            (dateChange)="setReturnDate($event)"
+            (opened)="openTile('return')"
+            (closed)="closeAllPickers()"
+            (remove)="removeReturnDate($event)"
+            (addReturnClicked)="setTripType('ROUND_TRIP'); openTile('return')"
+          />
+
+          <!-- TRAVELLERS & CLASS TILE -->
+          <div
+            class="search-tile travellers-tile"
+            [class.active-tile]="activeTile() === 'travellers'"
+            (click)="toggleTile('travellers')"
+          >
+            <span class="tile-label">Travellers & Class <span class="label-arrow">▼</span></span>
+            <div class="tile-main-city">
+              {{ totalTravellers() }}
+              <span class="traveller-word">Traveller{{ totalTravellers() > 1 ? 's' : '' }}</span>
+            </div>
+            <div class="tile-subtext">{{ cabinClass() }}</div>
+
+            <!-- Travellers Popup Modal -->
+            @if (showTravellerPicker()) {
+              <div
+                class="traveller-popup-menu"
+                appClickOutside
+                (clickOutside)="closeAllPickers()"
+                (click)="$event.stopPropagation()"
+              >
+                <div class="popup-title-row">
+                  <span class="popup-title">SELECT TRAVELLERS & CABIN CLASS</span>
+                  <button type="button" class="btn-popup-close" (click)="closeAllPickers()">✕</button>
+                </div>
+
+                <!-- Adults Selection -->
+                <div class="counter-section">
+                  <div class="counter-label">
+                    <strong>ADULTS (12y +)</strong>
+                    <span class="hint">on the day of travel</span>
+                  </div>
+                  <div class="chips-row">
+                    @for (n of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track n) {
+                      <button
+                        type="button"
+                        class="num-chip"
+                        [class.selected]="adults() === n"
+                        (click)="setAdults(n)"
+                      >
+                        {{ n === 9 ? '>9' : n }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Children Selection -->
+                <div class="counter-section">
+                  <div class="counter-label">
+                    <strong>CHILDREN (2y - 12y)</strong>
+                    <span class="hint">on the day of travel</span>
+                  </div>
+                  <div class="chips-row">
+                    @for (n of [0, 1, 2, 3, 4, 5, 6]; track n) {
+                      <button
+                        type="button"
+                        class="num-chip"
+                        [class.selected]="children() === n"
+                        (click)="setChildren(n)"
+                      >
+                        {{ n }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Infants Selection -->
+                <div class="counter-section">
+                  <div class="counter-label">
+                    <strong>INFANTS (below 2y)</strong>
+                    <span class="hint">on the day of travel</span>
+                  </div>
+                  <div class="chips-row">
+                    @for (n of [0, 1, 2, 3, 4]; track n) {
+                      <button
+                        type="button"
+                        class="num-chip"
+                        [class.selected]="infants() === n"
+                        (click)="setInfants(n)"
+                      >
+                        {{ n }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Cabin Class Pills -->
+                <div class="counter-section cabin-section">
+                  <div class="counter-label">
+                    <strong>CHOOSE TRAVEL CLASS</strong>
+                  </div>
+                  <div class="class-pills-row">
+                    @for (c of ['Economy', 'Premium Economy', 'Business', 'First Class']; track c) {
+                      <button
+                        type="button"
+                        class="class-pill"
+                        [class.selected]="cabinClass() === c"
+                        (click)="setCabinClass($any(c))"
+                      >
+                        {{ c }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Info footer & Apply Button -->
+                <div class="popup-footer">
+                  <div class="traveller-hint">You can book up to 9 travellers per ticket</div>
+                  <button type="button" class="btn-apply-travellers" (click)="applyTravellers()">
+                    APPLY
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+
+        <!-- Special Fares Row (Iconic MMT Feature) -->
+        <div class="special-fares-bar">
+          <span class="bar-title">Select A Special Fare:</span>
+          <div class="fare-chips-list">
+            <button type="button" class="fare-card-chip" [class.active]="selectedFare() === 'REGULAR'" (click)="selectFare('REGULAR')">
+              <strong>Regular Fares</strong>
+              <small>Standard travel fares</small>
+            </button>
+            <button type="button" class="fare-card-chip" [class.active]="selectedFare() === 'ARMED_FORCES'" (click)="selectFare('ARMED_FORCES')">
+              <strong>Armed Forces</strong>
+              <small>Up to ₹600 off</small>
+            </button>
+            <button type="button" class="fare-card-chip" [class.active]="selectedFare() === 'STUDENT'" (click)="selectFare('STUDENT')">
+              <strong>Student Fare</strong>
+              <small>Extra baggage & deals</small>
+            </button>
+            <button type="button" class="fare-card-chip" [class.active]="selectedFare() === 'SENIOR_CITIZEN'" (click)="selectFare('SENIOR_CITIZEN')">
+              <strong>Senior Citizen</strong>
+              <small>Special senior discount</small>
+            </button>
+            <button type="button" class="fare-card-chip" [class.active]="selectedFare() === 'DOCTOR_NURSE'" (click)="selectFare('DOCTOR_NURSE')">
+              <strong>Doctor & Nurse</strong>
+              <small>Exclusive medical support</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- Floating Search CTA -->
+        <div class="search-cta-container">
+          <button type="button" class="btn-search-mmt" (click)="onSearch()">
+            SEARCH FLIGHTS
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent Searches Quick Bar -->
+  <section class="recent-searches-section">
+    <div class="container">
+      <div class="recent-bar">
+        <span class="bar-label">⚡ Recent Searches:</span>
+        <div class="recent-pills">
+          <button type="button" class="recent-pill" (click)="selectOrigin(popularAirports[0]); selectDestination(popularAirports[1]); onSearch()">
+            Delhi → Mumbai <span class="date">15 Nov</span>
+          </button>
+          <button type="button" class="recent-pill" (click)="selectOrigin(popularAirports[2]); selectDestination(popularAirports[4]); onSearch()">
+            Bengaluru → Goa <span class="date">22 Nov</span>
+          </button>
+          <button type="button" class="recent-pill" (click)="selectOrigin(popularAirports[1]); selectDestination(popularAirports[7]); onSearch()">
+            Mumbai → Dubai <span class="date">05 Dec</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Offers & Super Deals Section -->
+  <section class="home-offers-section">
+    <div class="container">
+      <div class="section-header">
+        <div class="header-titles">
+          <h2>Offers For You</h2>
+          <p>Book flights and hotels with our verified partner discounts</p>
+        </div>
+        <div class="offer-filter-tabs">
+          <button type="button" class="tab-btn" [class.active]="activeOfferTab() === 'ALL'" (click)="activeOfferTab.set('ALL')">All Offers</button>
+          <button type="button" class="tab-btn" [class.active]="activeOfferTab() === 'FLIGHTS'" (click)="activeOfferTab.set('FLIGHTS')">Flights</button>
+          <button type="button" class="tab-btn" [class.active]="activeOfferTab() === 'HOTELS'" (click)="activeOfferTab.set('HOTELS')">Hotels</button>
+          <button type="button" class="tab-btn" [class.active]="activeOfferTab() === 'BANK'" (click)="activeOfferTab.set('BANK')">Bank Offers</button>
+        </div>
+      </div>
+
+      <div class="offers-cards-grid">
+        @for (offer of filteredOffers(); track offer.id) {
+          <div class="offer-card">
+            <span class="badge-tag">{{ offer.badge }}</span>
+            <h3>{{ offer.title }}</h3>
+            <p class="desc">{{ offer.description }}</p>
+            <div class="coupon-action-row">
+              <span class="coupon-code">{{ offer.code }}</span>
+              <button type="button" class="btn-copy-code" (click)="copyCoupon(offer.code)">
+                {{ copiedCoupon() === offer.code ? 'COPIED! ✓' : 'COPY CODE' }}
+              </button>
+            </div>
+            <span class="validity-text">{{ offer.validity }}</span>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Popular Destination Gateways -->
+  <section class="popular-destinations-section">
+    <div class="container">
+      <div class="section-header">
+        <h2>Popular Flight Destinations</h2>
+        <p>Explore lowest one-way fares to domestic & international hotspots</p>
+      </div>
+
+      <div class="destinations-grid">
+        @for (dest of popularDestinations; track dest.id) {
+          <div class="destination-card">
+            <span class="dest-badge">{{ dest.tag }}</span>
+            <div class="dest-city-name">{{ dest.city }}</div>
+            <p class="dest-state">{{ dest.state }}</p>
+            <div class="dest-pricing">
+              <div class="price-box">
+                <span class="from-text">Fares start from</span>
+                <span class="price-amount">₹{{ dest.price }}</span>
+              </div>
+              <button type="button" class="btn-quick-book" (click)="quickBookDestination(dest)">BOOK NOW</button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Value Propositions & Trust Pillars -->
+  <section class="trust-pillars-section">
+    <div class="container">
+      <h2>Why Book With MakeMyTrip?</h2>
+      <div class="pillars-grid">
+        <div class="pillar-card">
+          <div class="pillar-icon">⚡</div>
+          <h3>Instant Refunds</h3>
+          <p>Get seamless refunds within minutes directly to your bank account or UPI ID on cancelled flights.</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-icon">🏷️</div>
+          <h3>Best Fare Guarantee</h3>
+          <p>Compare real-time rates across IndiGo, Air India, Akasa Air, SpiceJet and Vistara with zero markup.</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-icon">🛡️</div>
+          <h3>Zero Cancellation Policy</h3>
+          <p>Add trip protection and receive 100% refund on ticket cancellation with no medical proof required.</p>
+        </div>
+        <div class="pillar-card">
+          <div class="pillar-icon">🎧</div>
+          <h3>24x7 Customer Support</h3>
+          <p>Dedicated round-the-clock priority helpline for web check-in, seat upgrades, and schedule shifts.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download App Promo Banner -->
+  <section class="download-app-banner">
+    <div class="container banner-inner">
+      <div class="banner-text">
+        <h3>Download the MakeMyTrip App</h3>
+        <p>Use code <strong>WELCOMEMMT</strong> and get ₹1,200 OFF on your first flight booking!</p>
+        <div class="store-badges">
+          <span class="store-pill">🍏 Apple App Store</span>
+          <span class="store-pill">🤖 Google Play Store</span>
+        </div>
+      </div>
+      <div class="qr-box">
+        <div class="qr-placeholder">📱</div>
+        <span>Scan QR to Install</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Frequently Asked Questions -->
+  <section class="faqs-section">
+    <div class="container">
+      <h2>Frequently Asked Questions</h2>
+      <div class="accordion-list">
+        <div class="faq-item" [class.open]="activeFaq() === 0" (click)="toggleFaq(0)">
+          <div class="faq-question">
+            <span>How do I find the cheapest flight tickets on MakeMyTrip?</span>
+            <span class="toggle-icon">{{ activeFaq() === 0 ? '−' : '+' }}</span>
+          </div>
+          @if (activeFaq() === 0) {
+            <div class="faq-answer">
+              Use our flexible date calendar to view the cheapest days of the month. Booking 2–3 weeks in advance and opting for student or armed forces special fares provides significant instant savings.
+            </div>
+          }
+        </div>
+
+        <div class="faq-item" [class.open]="activeFaq() === 1" (click)="toggleFaq(1)">
+          <div class="faq-question">
+            <span>Can I cancel or reschedule my flight online?</span>
+            <span class="toggle-icon">{{ activeFaq() === 1 ? '−' : '+' }}</span>
+          </div>
+          @if (activeFaq() === 1) {
+            <div class="faq-answer">
+              Yes, you can manage your bookings directly under the 'My Trips' tab. Select your flight and click 'Cancel Booking' or 'Reschedule'. If you opted for Zero Cancellation cover, your entire fare is refunded instantly.
+            </div>
+          }
+        </div>
+
+        <div class="faq-item" [class.open]="activeFaq() === 2" (click)="toggleFaq(2)">
+          <div class="faq-question">
+            <span>What documents are required for domestic flights in India?</span>
+            <span class="toggle-icon">{{ activeFaq() === 2 ? '−' : '+' }}</span>
+          </div>
+          @if (activeFaq() === 2) {
+            <div class="faq-answer">
+              Any government-approved photo identity card (Aadhaar Card, Passport, Voter ID, Driving License, or PAN Card) along with your digital or printed e-ticket is accepted at airport entry and boarding gates.
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

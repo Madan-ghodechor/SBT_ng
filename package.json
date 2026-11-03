@@ -6,7 +6,10 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "rea": "node ../reverse-Engineering-repo/scripts/rea.mjs",
+    "rea:mcp": "node ../reverse-Engineering-repo/scripts/rea.mjs --mcp",
+    "rea:doctor": "node ../reverse-Engineering-repo/scripts/rea.mjs doctor"
   },
   "private": true,
   "packageManager": "npm@11.12.1",

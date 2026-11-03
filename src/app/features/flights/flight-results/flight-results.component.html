@@ -1,0 +1,59 @@
+<div class="results-page-container">
+  <div class="results-header">
+    <h2>Flights from {{ origin() }} to {{ destination() }}</h2>
+    @if (departureDate()) {
+      <p class="search-dates-info">
+        📅 <strong>Departure:</strong> {{ departureDate() }}
+        @if (returnDate()) {
+          &nbsp;|&nbsp; <strong>Return:</strong> {{ returnDate() }}
+        }
+      </p>
+    }
+    <p class="results-count">{{ flights().length }} flights available</p>
+  </div>
+
+  @if (isLoading()) {
+    <app-loading-spinner message="Fetching best real-time airfares..." />
+  } @else {
+    <div class="flight-cards-list">
+      @for (flight of flights(); track flight.id) {
+        <div class="flight-card">
+          <div class="airline-col">
+            <span class="airline-icon">✈️</span>
+            <div>
+              <strong class="airline-name">{{ flight.segments[0].airlineName }}</strong>
+              <span class="flight-number">{{ flight.segments[0].flightNumber }}</span>
+            </div>
+          </div>
+
+          <div class="route-col">
+            <div class="time-point">
+              <span class="time">{{ flight.segments[0].departureTime }}</span>
+              <span class="code">{{ flight.segments[0].departureAirport.code }}</span>
+            </div>
+            <div class="duration-indicator">
+              <span class="duration-text">{{ flight.totalDurationMinutes | duration }}</span>
+              <div class="flight-line">
+                <span class="dot"></span>
+                <span class="line"></span>
+                <span class="dot"></span>
+              </div>
+              <span class="stop-badge">{{ flight.stops === 0 ? 'Non Stop' : flight.stops + ' Stop' }}</span>
+            </div>
+            <div class="time-point">
+              <span class="time">{{ flight.segments[0].arrivalTime }}</span>
+              <span class="code">{{ flight.segments[0].arrivalAirport.code }}</span>
+            </div>
+          </div>
+
+          <div class="price-col">
+            <div class="price-amount">{{ flight.price.total | currencyFormat }}</div>
+            <span class="price-note">Per Adult (all taxes incl.)</span>
+            <a [routerLink]="['/flights/details', flight.id]" class="btn-view-deal">VIEW DETAILS</a>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+

@@ -1,0 +1,42 @@
+<div class="hotel-results-container">
+  <div class="results-header">
+    <h2>Hotels in {{ destination() }}</h2>
+    <p>{{ hotels().length }} properties verified and available</p>
+  </div>
+
+  @if (isLoading()) {
+    <app-loading-spinner message="Finding available rooms and best deals..." />
+  } @else {
+    <div class="hotel-list">
+      @for (hotel of hotels(); track hotel.id) {
+        <div class="hotel-card">
+          <div class="image-box">
+            <span class="hotel-img-placeholder">🏨</span>
+          </div>
+
+          <div class="hotel-info">
+            <div class="ratings-row">
+              <span class="stars">{{ getStarDisplay(hotel.starRating) }}</span>
+              <span class="badge-rating">{{ hotel.userRating }} / 5 ({{ hotel.reviewsCount }} reviews)</span>
+            </div>
+            <h3 class="hotel-name">{{ hotel.name }}</h3>
+            <p class="hotel-address">{{ hotel.address }}</p>
+
+            <div class="amenities-tags">
+              @for (amenity of hotel.amenities; track amenity) {
+                <span class="amenity-tag">{{ amenity }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="price-action">
+            <span class="price-label">Starts at / night</span>
+            <div class="price">{{ hotel.startingPricePerNight | currencyFormat }}</div>
+            <span class="taxes-note">+ taxes & fees</span>
+            <a [routerLink]="['/hotels/details', hotel.id]" class="btn-book">VIEW ROOMS</a>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,36 @@
+<div class="admin-hotels-page">
+  <div class="page-header">
+    <h2>Hotels Inventory Management</h2>
+    <button class="btn-primary" type="button">+ Onboard New Hotel</button>
+  </div>
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Property Name</th>
+          <th>City</th>
+          <th>Room Inventory</th>
+          <th>Avg Rate / Night</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of hotelListings(); track item.id) {
+          <tr>
+            <td>{{ item.id }}</td>
+            <td><strong>{{ item.hotelName }}</strong></td>
+            <td>{{ item.city }}</td>
+            <td>{{ item.roomsCount }} Rooms</td>
+            <td>{{ item.averageRate | currencyFormat }}</td>
+            <td>
+              <span class="status-badge active">{{ item.status }}</span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+

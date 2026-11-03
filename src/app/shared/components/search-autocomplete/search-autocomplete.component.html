@@ -1,0 +1,76 @@
+<div
+  class="search-autocomplete-panel"
+  [class.align-right]="alignRight"
+  [style.width]="panelWidth"
+  appClickOutside
+  (clickOutside)="onClickOutside($event)"
+  (click)="$event.stopPropagation()"
+>
+  <!-- Search Input Header -->
+  <div class="dropdown-search-wrap">
+    <span class="search-icon">🔍</span>
+    <input
+      #searchInput
+      type="text"
+      class="airport-search-input"
+      [placeholder]="placeholder"
+      [value]="searchQuery()"
+      (input)="onInput($event)"
+      (keydown)="onKeyDown($event)"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    @if (searchQuery()) {
+      <button
+        type="button"
+        class="clear-search-btn"
+        (click)="clearSearch()"
+        title="Clear search"
+      >
+        ✕
+      </button>
+    }
+  </div>
+
+  <!-- Section Title -->
+  <div class="dropdown-section-header">
+    {{ searchQuery() ? 'SEARCH RESULTS (' + filteredItems().length + ')' : sectionTitle }}
+  </div>
+
+  <!-- Airport / City Items List -->
+  <div #itemsList class="airport-items-list" role="listbox">
+    @for (item of filteredItems(); track item.code; let i = $index) {
+      <div
+        class="airport-item"
+        [class.item-selected]="item.code === selectedCode"
+        [class.item-highlighted]="i === highlightedIndex()"
+        (mouseenter)="highlightedIndex.set(i)"
+        (click)="selectItem(item)"
+        role="option"
+        [attr.aria-selected]="item.code === selectedCode"
+      >
+        <div class="item-left">
+          <div class="city-name">
+            {{ getItemCity(item) }}
+            @if (getItemCountry(item)) {
+              <span class="country-name">({{ getItemCountry(item) }})</span>
+            }
+          </div>
+          @if (getItemAirport(item)) {
+            <div class="airport-name">{{ getItemAirport(item) }}</div>
+          }
+        </div>
+        <div class="item-right">
+          <span class="airport-badge">{{ item.code }}</span>
+        </div>
+      </div>
+    } @empty {
+      <div class="airport-empty-state">
+        <span class="empty-icon">✈️</span>
+        <div class="empty-title">No results found</div>
+        <div class="empty-subtext">No airports or cities matched "{{ searchQuery() }}"</div>
+      </div>
+    }
+  </div>
+</div>
+

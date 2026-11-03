@@ -1,0 +1,26 @@
+<div class="my-trips-container">
+  <h2>My Bookings & Trips</h2>
+  <div class="trips-list">
+    @for (trip of trips(); track trip.id) {
+      <div class="trip-card">
+        <div class="type-icon">
+          {{ trip.type === 'FLIGHT' ? '✈️' : '🏨' }}
+        </div>
+        <div class="trip-info">
+          <div class="status-row">
+            <span class="booking-ref">PNR / Ref: {{ trip.bookingRef }}</span>
+            <span class="status-badge" [class]="trip.status.toLowerCase()">{{ trip.status }}</span>
+          </div>
+          <h3 class="trip-title">{{ trip.title }}</h3>
+          <p class="trip-sub">{{ trip.subtitle }}</p>
+          <span class="trip-date">Date: {{ trip.travelDate }}</span>
+        </div>
+        <div class="trip-actions">
+          <div class="amount">{{ trip.amount | currencyFormat }}</div>
+          <button class="btn-ticket" type="button">Download E-Ticket</button>
+        </div>
+      </div>
+    }
+  </div>
+</div>
+

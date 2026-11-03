@@ -1,0 +1,40 @@
+<div class="admin-users-page">
+  <div class="page-header">
+    <h2>User Management</h2>
+    <span class="count-badge">{{ users().length }} Registered Accounts</span>
+  </div>
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>User ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Joined</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (user of users(); track user.id) {
+          <tr>
+            <td>{{ user.id }}</td>
+            <td><strong>{{ user.firstName }} {{ user.lastName }}</strong></td>
+            <td>{{ user.email }}</td>
+            <td>{{ user.phone || 'N/A' }}</td>
+            <td>
+              <span class="role-badge" [class]="user.role.toLowerCase()">{{ user.role }}</span>
+            </td>
+            <td>
+              <span class="status-verified">{{ user.isEmailVerified ? 'Verified' : 'Pending' }}</span>
+            </td>
+            <td>{{ user.createdAt }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+

@@ -1,0 +1,59 @@
+<header class="app-navbar">
+  <div class="navbar-top-bar">
+    <div class="navbar-container">
+      <!-- Brand Logo -->
+      <div class="brand">
+        <a routerLink="/" class="logo">
+          <span class="logo-my">my</span>
+          <span class="logo-trip">trip</span>
+        </a>
+      </div>
+
+      <!-- Quick Category Nav Items -->
+      <nav class="category-nav">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="cat-link">
+          <span class="cat-icon">✈️</span>
+          <span class="cat-label">Flights</span>
+        </a>
+        <a routerLink="/hotels" routerLinkActive="active" class="cat-link">
+          <span class="cat-icon">🏨</span>
+          <span class="cat-label">Hotels</span>
+        </a>
+        <a routerLink="/offers" routerLinkActive="active" class="cat-link">
+          <span class="cat-icon">🏷️</span>
+          <span class="cat-label">Offers</span>
+        </a>
+        <a routerLink="/my-trips" routerLinkActive="active" class="cat-link">
+          <span class="cat-icon">🧳</span>
+          <span class="cat-label">My Trips</span>
+        </a>
+      </nav>
+
+      <!-- Right Actions: Currency, My Trips, Login -->
+      <div class="user-actions">
+        <div class="currency-badge">
+          <span class="flag">🇮🇳</span>
+          <span>INR | ₹</span>
+        </div>
+
+        @if (authService.isAuthenticated()) {
+          <div class="user-profile-menu">
+            <span class="avatar">{{ authService.currentUser()?.firstName?.charAt(0) || 'U' }}</span>
+            <div class="user-info">
+              <span class="greeting">Hi {{ authService.currentUser()?.firstName }}</span>
+              <button (click)="authService.logout()" class="btn-logout" type="button">Logout</button>
+            </div>
+            @if (authService.isAdmin()) {
+              <a routerLink="/admin" class="btn-admin">Admin</a>
+            }
+          </div>
+        } @else {
+          <a routerLink="/auth/login" class="btn-login">
+            <span class="user-icon">👤</span>
+            <span class="login-text">Login or Create Account</span>
+          </a>
+        }
+      </div>
+    </div>
+  </div>
+</header>

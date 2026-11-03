@@ -1,1 +1,45 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global Application Styles - MakeMyTrip Travel Portal */
+
+:root {
+  --primary-color: #0084ff;
+  --primary-dark: #0066cc;
+  --primary-gradient: linear-gradient(93deg, #53b2fe, #065af3);
+  --accent-color: #eb2026;
+  --bg-main: #f2f5f8;
+  --bg-card: #ffffff;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --border-color: #e2e8f0;
+  --success-color: #16a34a;
+  --danger-color: #ef4444;
+  --font-family-base: 'Lato', sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--font-family-base);
+  color: var(--text-main);
+  background-color: var(--bg-main);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button, input, select, textarea {
+  font-family: var(--font-family-base);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-family-base);
+  color: #0f172a;
+}
+
+a {
+  color: var(--primary-color);
+  text-decoration: none;
+}
