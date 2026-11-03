@@ -1,59 +1,902 @@
-<div class="results-page-container">
-  <div class="results-header">
-    <h2>Flights from {{ origin() }} to {{ destination() }}</h2>
-    @if (departureDate()) {
-      <p class="search-dates-info">
-        📅 <strong>Departure:</strong> {{ departureDate() }}
-        @if (returnDate()) {
-          &nbsp;|&nbsp; <strong>Return:</strong> {{ returnDate() }}
-        }
-      </p>
-    }
-    <p class="results-count">{{ flights().length }} flights available</p>
-  </div>
+<div class="mmt-results-page">
+  <!-- ------------------------------------------------------------- -->
+  <!-- 1. SEARCH MODIFICATION BAR (MakeMyTrip Signature Input Forms) -->
+  <!-- ------------------------------------------------------------- -->
+  <section class="search-strip-wrapper">
+    <div class="container">
+      <!-- Trip Type Radios & Tagline -->
+      <div class="strip-top-row">
+        <div class="trip-type-radios">
+          <label class="radio-item" [class.selected]="tripType() === 'ONE_WAY'">
+            <input
+              type="radio"
+              name="tripType"
+              [checked]="tripType() === 'ONE_WAY'"
+              (change)="setTripType('ONE_WAY')"
+            />
+            <span class="radio-dot"></span>
+            <span class="radio-label">One Way</span>
+          </label>
+          <label class="radio-item" [class.selected]="tripType() === 'ROUND_TRIP'">
+            <input
+              type="radio"
+              name="tripType"
+              [checked]="tripType() === 'ROUND_TRIP'"
+              (change)="setTripType('ROUND_TRIP')"
+            />
+            <span class="radio-dot"></span>
+            <span class="radio-label">Round Trip</span>
+          </label>
+        </div>
+        <div class="strip-headline">
+          <span>Book Domestic & International Flights at Guaranteed Best Prices</span>
+        </div>
+      </div>
 
-  @if (isLoading()) {
-    <app-loading-spinner message="Fetching best real-time airfares..." />
-  } @else {
-    <div class="flight-cards-list">
-      @for (flight of flights(); track flight.id) {
-        <div class="flight-card">
-          <div class="airline-col">
-            <span class="airline-icon">✈️</span>
-            <div>
-              <strong class="airline-name">{{ flight.segments[0].airlineName }}</strong>
-              <span class="flight-number">{{ flight.segments[0].flightNumber }}</span>
-            </div>
+      <!-- Main Input Tiles Row -->
+      <div class="search-tiles-row">
+        <!-- FROM TILE -->
+        <div
+          class="strip-tile from-tile"
+          [class.active-tile]="activeTile() === 'from'"
+          (click)="toggleTile('from')"
+        >
+          <span class="tile-label">FROM</span>
+          <div class="tile-main-text">
+            <span class="city-name">{{ origin().city }}</span>
+            <span class="airport-code">{{ origin().code }}</span>
+          </div>
+          <div class="tile-subtext" [title]="origin().airport">
+            {{ origin().airport }}
           </div>
 
-          <div class="route-col">
-            <div class="time-point">
-              <span class="time">{{ flight.segments[0].departureTime }}</span>
-              <span class="code">{{ flight.segments[0].departureAirport.code }}</span>
-            </div>
-            <div class="duration-indicator">
-              <span class="duration-text">{{ flight.totalDurationMinutes | duration }}</span>
-              <div class="flight-line">
-                <span class="dot"></span>
-                <span class="line"></span>
-                <span class="dot"></span>
+          <!-- Origin Autocomplete Popup -->
+          @if (showOriginPicker()) {
+            <app-search-autocomplete
+              [placeholder]="'From: Type city or airport...'"
+              [sectionTitle]="'POPULAR DEPARTURE CITIES'"
+              [items]="airports()"
+              [selectedCode]="origin().code"
+              (itemSelected)="selectOrigin($event)"
+              (closed)="closeAllPickers()"
+              (click)="$event.stopPropagation()"
+            />
+          }
+        </div>
+
+        <!-- SWAP AIRPORTS BUTTON -->
+        <div class="swap-btn-box">
+          <button
+            type="button"
+            class="btn-swap-airports"
+            (click)="swapAirports(); $event.stopPropagation()"
+            title="Swap Origin and Destination"
+            aria-label="Swap Cities"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="swap-icon">
+              <path d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- TO TILE -->
+        <div
+          class="strip-tile to-tile"
+          [class.active-tile]="activeTile() === 'to'"
+          (click)="toggleTile('to')"
+        >
+          <span class="tile-label">TO</span>
+          <div class="tile-main-text">
+            <span class="city-name">{{ destination().city }}</span>
+            <span class="airport-code">{{ destination().code }}</span>
+          </div>
+          <div class="tile-subtext" [title]="destination().airport">
+            {{ destination().airport }}
+          </div>
+
+          <!-- Destination Autocomplete Popup -->
+          @if (showDestPicker()) {
+            <app-search-autocomplete
+              [placeholder]="'To: Type destination city or airport...'"
+              [sectionTitle]="'POPULAR DESTINATION CITIES'"
+              [items]="airports()"
+              [selectedCode]="destination().code"
+              (itemSelected)="selectDestination($event)"
+              (closed)="closeAllPickers()"
+              (click)="$event.stopPropagation()"
+            />
+          }
+        </div>
+
+        <!-- DEPARTURE DATE TILE -->
+        <app-date-picker
+          class="strip-date-tile departure-tile"
+          label="DEPART"
+          [selectedDate]="departureDate()"
+          [minDate]="todayIso"
+          [isOpen]="activeTile() === 'departure'"
+          (dateChange)="setDepartureDate($event)"
+          (opened)="openTile('departure')"
+          (closed)="closeAllPickers()"
+        />
+
+        <!-- RETURN DATE TILE -->
+        <app-date-picker
+          class="strip-date-tile return-tile"
+          label="RETURN"
+          [selectedDate]="returnDate()"
+          [minDate]="departureDate()"
+          [rangeStartDate]="departureDate()"
+          [isReturn]="true"
+          [isOneWay]="tripType() === 'ONE_WAY'"
+          [showRemoveBtn]="tripType() === 'ROUND_TRIP'"
+          [isOpen]="activeTile() === 'return'"
+          [alignRight]="true"
+          (dateChange)="setReturnDate($event)"
+          (opened)="openTile('return')"
+          (closed)="closeAllPickers()"
+          (remove)="removeReturnDate($event)"
+          (addReturnClicked)="setTripType('ROUND_TRIP'); openTile('return')"
+        />
+
+        <!-- TRAVELLERS & CLASS TILE -->
+        <div
+          class="strip-tile travellers-tile"
+          [class.active-tile]="activeTile() === 'travellers'"
+          (click)="toggleTile('travellers')"
+        >
+          <span class="tile-label">PASSENGERS & CLASS</span>
+          <div class="tile-main-text">
+            <span class="traveller-count">{{ totalTravellers() }} Traveller{{ totalTravellers() > 1 ? 's' : '' }}</span>
+          </div>
+          <div class="tile-subtext">{{ cabinClass() }}</div>
+
+          <!-- Travellers & Cabin Class Dropdown Modal -->
+          @if (showTravellerPicker()) {
+            <div
+              class="traveller-popup-menu"
+              appClickOutside
+              (clickOutside)="closeAllPickers()"
+              (click)="$event.stopPropagation()"
+            >
+              <div class="popup-section travellers-steppers">
+                <span class="section-title">TRAVELLERS</span>
+
+                <!-- Adults -->
+                <div class="stepper-row">
+                  <div class="stepper-desc">
+                    <span class="stepper-type">Adults</span>
+                    <span class="stepper-age">(12+ Years)</span>
+                  </div>
+                  <div class="stepper-controls">
+                    <button
+                      type="button"
+                      class="btn-step"
+                      [disabled]="adults() <= 1"
+                      (click)="updateTravellerCount('adults', -1)"
+                    >-</button>
+                    <span class="step-value">{{ adults() }}</span>
+                    <button
+                      type="button"
+                      class="btn-step"
+                      [disabled]="adults() >= 9"
+                      (click)="updateTravellerCount('adults', 1)"
+                    >+</button>
+                  </div>
+                </div>
+
+                <!-- Children -->
+                <div class="stepper-row">
+                  <div class="stepper-desc">
+                    <span class="stepper-type">Children</span>
+                    <span class="stepper-age">(2 - 12 Years)</span>
+                  </div>
+                  <div class="stepper-controls">
+                    <button
+                      type="button"
+                      class="btn-step"
+                      [disabled]="children() <= 0"
+                      (click)="updateTravellerCount('children', -1)"
+                    >-</button>
+                    <span class="step-value">{{ children() }}</span>
+                    <button
+                      type="button"
+                      class="btn-step"
+                      [disabled]="children() >= 6"
+                      (click)="updateTravellerCount('children', 1)"
+                    >+</button>
+                  </div>
+                </div>
+
+                <!-- Infants -->
+                <div class="stepper-row">
+                  <div class="stepper-desc">
+                    <span class="stepper-type">Infants</span>
+                    <span class="stepper-age">(Below 2 Years)</span>
+                  </div>
+                  <div class="stepper-controls">
+                    <button
+                      type="button"
+                      class="btn-step"
+                      [disabled]="infants() <= 0"
+                      (click)="updateTravellerCount('infants', -1)"
+                    >-</button>
+                    <span class="step-value">{{ infants() }}</span>
+                    <button
+                      type="button"
+                      class="btn-step"
+                      [disabled]="infants() >= adults()"
+                      (click)="updateTravellerCount('infants', 1)"
+                    >+</button>
+                  </div>
+                </div>
               </div>
-              <span class="stop-badge">{{ flight.stops === 0 ? 'Non Stop' : flight.stops + ' Stop' }}</span>
-            </div>
-            <div class="time-point">
-              <span class="time">{{ flight.segments[0].arrivalTime }}</span>
-              <span class="code">{{ flight.segments[0].arrivalAirport.code }}</span>
-            </div>
-          </div>
 
-          <div class="price-col">
-            <div class="price-amount">{{ flight.price.total | currencyFormat }}</div>
-            <span class="price-note">Per Adult (all taxes incl.)</span>
-            <a [routerLink]="['/flights/details', flight.id]" class="btn-view-deal">VIEW DETAILS</a>
+              <!-- Cabin Class Selection -->
+              <div class="popup-section cabin-selection">
+                <span class="section-title">CHOOSE CABIN CLASS</span>
+                <div class="class-chips-grid">
+                  @for (opt of classOptions; track opt.name) {
+                    <button
+                      type="button"
+                      class="class-chip"
+                      [class.active]="cabinClass() === opt.name"
+                      (click)="setCabinClass(opt.name)"
+                    >
+                      <span class="chip-name">{{ opt.name }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="popup-footer">
+                <button type="button" class="btn-apply-travellers" (click)="closeAllPickers()">
+                  APPLY
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- SEARCH ACTION BUTTON -->
+        <div class="search-btn-box">
+          <button
+            type="button"
+            class="btn-search-flights"
+            (click)="executeSearch()"
+            title="Search Flights"
+          >
+            <span>SEARCH</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Special Fares Selection Strip -->
+      <div class="special-fares-row">
+        <span class="fares-label">Special Fares (Optional):</span>
+        <div class="fare-chips">
+          @for (f of specialFares; track f.id) {
+            <button
+              type="button"
+              class="fare-chip"
+              [class.selected]="selectedFare() === f.id"
+              (click)="selectedFare.set(f.id); executeSearch()"
+            >
+              <span class="fare-dot"></span>
+              <span class="fare-text">{{ f.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- 2. FARE CALENDAR / DATE CAROUSEL STRIP                        -->
+  <!-- ------------------------------------------------------------- -->
+  <section class="date-carousel-section">
+    <div class="container carousel-container">
+      <button
+        type="button"
+        class="carousel-arrow btn-prev"
+        (click)="shiftCarousel(-1)"
+        title="Previous Days"
+        aria-label="Previous Days"
+      >
+        &#9664;
+      </button>
+
+      <div class="carousel-track">
+        @for (day of carouselDays(); track day.dateString) {
+          <div
+            class="carousel-day-card"
+            [class.active]="day.isSelected"
+            (click)="selectCarouselDay(day)"
+          >
+            <div class="day-header">
+              <span class="day-name">{{ day.dayName }}</span>,
+              <span class="day-month">{{ day.dayMonth }}</span>
+            </div>
+            <div class="day-price">
+              {{ day.price | currencyFormat }}
+            </div>
+            @if (day.isSelected) {
+              <span class="active-badge">Selected</span>
+            }
+          </div>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="carousel-arrow btn-next"
+        (click)="shiftCarousel(1)"
+        title="Next Days"
+        aria-label="Next Days"
+      >
+        &#9654;
+      </button>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- 3. MAIN CONTENT: 2-COLUMN RESULTS LAYOUT                     -->
+  <!-- ------------------------------------------------------------- -->
+  <main class="results-main-content">
+    <div class="container main-grid">
+      <!-- ----------------------------------------------------------- -->
+      <!-- LEFT COLUMN: COMPREHENSIVE FILTERS SIDEBAR                   -->
+      <!-- ----------------------------------------------------------- -->
+      <aside class="filters-sidebar">
+        <!-- Sidebar Header -->
+        <div class="sidebar-header">
+          <h3 class="filter-title">Filters</h3>
+          <button type="button" class="btn-clear-all" (click)="clearAllFilters()">
+            CLEAR ALL
+          </button>
+        </div>
+
+        <!-- Popular Filters Box -->
+        <div class="filter-box">
+          <h4 class="box-title">Popular Filters</h4>
+          <div class="checkbox-group">
+            <label class="custom-checkbox">
+              <input
+                type="checkbox"
+                [checked]="selectedStops().includes(0)"
+                (change)="toggleStopFilter(0)"
+              />
+              <span class="checkmark"></span>
+              <span class="box-label">Non Stop Flights</span>
+              <span class="count-badge">from {{ minFlightPrice() | currencyFormat }}</span>
+            </label>
+            <label class="custom-checkbox">
+              <input
+                type="checkbox"
+                [checked]="refundableOnly()"
+                (change)="refundableOnly.set(!refundableOnly())"
+              />
+              <span class="checkmark"></span>
+              <span class="box-label">Refundable Fares</span>
+            </label>
+            <label class="custom-checkbox">
+              <input
+                type="checkbox"
+                [checked]="selectedDepTimes().includes('6amTo12pm')"
+                (change)="toggleDepTimeFilter('6amTo12pm')"
+              />
+              <span class="checkmark"></span>
+              <span class="box-label">Morning Departures (6AM - 12PM)</span>
+            </label>
           </div>
         </div>
-      }
-    </div>
-  }
-</div>
 
+        <!-- Stops Filter -->
+        <div class="filter-box">
+          <h4 class="box-title">Stops From {{ origin().city }}</h4>
+          <div class="checkbox-group">
+            <label class="custom-checkbox">
+              <input
+                type="checkbox"
+                [checked]="selectedStops().includes(0)"
+                (change)="toggleStopFilter(0)"
+              />
+              <span class="checkmark"></span>
+              <span class="box-label">Non Stop</span>
+              <span class="count-badge">from {{ minFlightPrice() | currencyFormat }}</span>
+            </label>
+            <label class="custom-checkbox">
+              <input
+                type="checkbox"
+                [checked]="selectedStops().includes(1)"
+                (change)="toggleStopFilter(1)"
+              />
+              <span class="checkmark"></span>
+              <span class="box-label">1 Stop</span>
+              <span class="count-badge">from ₹ 4,200</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Departure Time Slots Filter -->
+        <div class="filter-box">
+          <h4 class="box-title">Departure From {{ origin().city }}</h4>
+          <div class="time-slots-grid">
+            <button
+              type="button"
+              class="slot-btn"
+              [class.active]="selectedDepTimes().includes('before6am')"
+              (click)="toggleDepTimeFilter('before6am')"
+            >
+              <span class="slot-icon">🌅</span>
+              <span class="slot-title">Before 6 AM</span>
+              <span class="slot-sub">Early Morning</span>
+            </button>
+            <button
+              type="button"
+              class="slot-btn"
+              [class.active]="selectedDepTimes().includes('6amTo12pm')"
+              (click)="toggleDepTimeFilter('6amTo12pm')"
+            >
+              <span class="slot-icon">☀️</span>
+              <span class="slot-title">6 AM - 12 PM</span>
+              <span class="slot-sub">Morning</span>
+            </button>
+            <button
+              type="button"
+              class="slot-btn"
+              [class.active]="selectedDepTimes().includes('12pmTo6pm')"
+              (click)="toggleDepTimeFilter('12pmTo6pm')"
+            >
+              <span class="slot-icon">⛅</span>
+              <span class="slot-title">12 PM - 6 PM</span>
+              <span class="slot-sub">Afternoon</span>
+            </button>
+            <button
+              type="button"
+              class="slot-btn"
+              [class.active]="selectedDepTimes().includes('after6pm')"
+              (click)="toggleDepTimeFilter('after6pm')"
+            >
+              <span class="slot-icon">🌙</span>
+              <span class="slot-title">After 6 PM</span>
+              <span class="slot-sub">Night</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Arrival Time Slots Filter -->
+        <div class="filter-box">
+          <h4 class="box-title">Arrival At {{ destination().city }}</h4>
+          <div class="time-slots-grid">
+            <button
+              type="button"
+              class="slot-btn"
+              [class.active]="selectedArrTimes().includes('before6am')"
+              (click)="toggleArrTimeFilter('before6am')"
+            >
+              <span class="slot-icon">🌅</span>
+              <span class="slot-title">Before 6 AM</span>
+            </button>
+            <button
+              type="button"
+              class="slot-btn"
+              [class.active]="selectedArrTimes().includes('6amTo12pm')"
+              (click)="toggleArrTimeFilter('6amTo12pm')"
+            >
+              <span class="slot-icon">☀️</span>
+              <span class="slot-title">6 AM - 12 PM</span>
+            </button>
+            <button
+              type="button"
+              class="slot-btn"
+              [class.active]="selectedArrTimes().includes('12pmTo6pm')"
+              (click)="toggleArrTimeFilter('12pmTo6pm')"
+            >
+              <span class="slot-icon">⛅</span>
+              <span class="slot-title">12 PM - 6 PM</span>
+            </button>
+            <button
+              type="button"
+              class="slot-btn"
+              [class.active]="selectedArrTimes().includes('after6pm')"
+              (click)="toggleArrTimeFilter('after6pm')"
+            >
+              <span class="slot-icon">🌙</span>
+              <span class="slot-title">After 6 PM</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Airlines Filter -->
+        <div class="filter-box">
+          <h4 class="box-title">Airlines</h4>
+          <div class="checkbox-group">
+            @for (airline of airlineFilters(); track airline.code) {
+              <label class="custom-checkbox airline-item">
+                <input
+                  type="checkbox"
+                  [checked]="selectedAirlines().includes(airline.code)"
+                  (change)="toggleAirlineFilter(airline.code)"
+                />
+                <span class="checkmark"></span>
+                <span class="airline-badge" [attr.data-airline]="airline.code">
+                  {{ airline.code }}
+                </span>
+                <span class="box-label">{{ airline.name }}</span>
+                <span class="count-badge">{{ airline.minPrice | currencyFormat }}</span>
+              </label>
+            }
+          </div>
+        </div>
+
+        <!-- Price Range Slider -->
+        <div class="filter-box">
+          <h4 class="box-title">One Way Price</h4>
+          <div class="price-slider-box">
+            <div class="slider-header">
+              <span class="slider-min">{{ minFlightPrice() | currencyFormat }}</span>
+              <span class="slider-current">Up to {{ maxPrice() | currencyFormat }}</span>
+            </div>
+            <input
+              type="range"
+              class="range-slider"
+              [min]="minFlightPrice()"
+              [max]="maxFlightPrice() + 1000"
+              [step]="100"
+              [value]="maxPrice()"
+              (input)="onPriceChange($event)"
+            />
+          </div>
+        </div>
+      </aside>
+
+      <!-- ----------------------------------------------------------- -->
+      <!-- RIGHT COLUMN: SORTING & FLIGHT CARDS FEED                   -->
+      <!-- ----------------------------------------------------------- -->
+      <section class="results-feed">
+        <!-- Results Header Banner -->
+        <div class="results-banner">
+          <div class="banner-left">
+            <h2 class="route-heading">
+              Flights from {{ origin().city }} to {{ destination().city }}
+            </h2>
+            <p class="search-meta">
+              {{ formatDateDisplay(departureDate()) }} &bull; {{ totalTravellers() }} Traveller{{ totalTravellers() > 1 ? 's' : '' }} &bull; {{ cabinClass() }}
+            </p>
+          </div>
+          <div class="banner-right">
+            <span class="available-badge">
+              <strong>{{ filteredFlights().length }}</strong> flights available
+            </span>
+          </div>
+        </div>
+
+        <!-- MMT Signature Sort Tabs Strip -->
+        <div class="sort-tabs-strip">
+          <span class="sort-label">SORT BY:</span>
+
+          <button
+            type="button"
+            class="sort-tab"
+            [class.active]="sortBy() === 'CHEAPEST'"
+            (click)="setSortBy('CHEAPEST')"
+          >
+            <span class="tab-title">CHEAPEST</span>
+            <span class="tab-sub">{{ minFlightPrice() | currencyFormat }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="sort-tab"
+            [class.active]="sortBy() === 'NON_STOP'"
+            (click)="setSortBy('NON_STOP')"
+          >
+            <span class="tab-title">NON STOP FIRST</span>
+            <span class="tab-sub">Fast & direct</span>
+          </button>
+
+          <button
+            type="button"
+            class="sort-tab"
+            [class.active]="sortBy() === 'FASTEST'"
+            (click)="setSortBy('FASTEST')"
+          >
+            <span class="tab-title">FASTEST</span>
+            <span class="tab-sub">2h 10m</span>
+          </button>
+
+          <button
+            type="button"
+            class="sort-tab"
+            [class.active]="sortBy() === 'EARLY_DEP'"
+            (click)="setSortBy('EARLY_DEP')"
+          >
+            <span class="tab-title">EARLY DEPARTURE</span>
+            <span class="tab-sub">06:00 AM</span>
+          </button>
+
+          <button
+            type="button"
+            class="sort-tab"
+            [class.active]="sortBy() === 'LATE_DEP'"
+            (click)="setSortBy('LATE_DEP')"
+          >
+            <span class="tab-title">LATE DEPARTURE</span>
+            <span class="tab-sub">22:30 PM</span>
+          </button>
+        </div>
+
+        <!-- Flight Cards List -->
+        @if (isLoading()) {
+          <div class="loading-wrapper">
+            <app-loading-spinner message="Fetching real-time airfares & seat availability..." />
+          </div>
+        } @else if (filteredFlights().length === 0) {
+          <div class="empty-results-card">
+            <span class="empty-icon">✈️</span>
+            <h3>No flights found matching your filter criteria</h3>
+            <p>Try clearing some filters or selecting another date from the calendar strip.</p>
+            <button type="button" class="btn-reset-filters" (click)="clearAllFilters()">
+              Reset All Filters
+            </button>
+          </div>
+        } @else {
+          <div class="flight-cards-list">
+            @for (flight of filteredFlights(); track flight.id) {
+              <article class="mmt-flight-card" [class.drawer-open]="expandedFlightId() === flight.id">
+                <!-- Top Flight Card Grid -->
+                <div class="card-main-grid">
+                  <!-- Airline Info Column -->
+                  <div class="col-airline">
+                    <div class="airline-logo-box" [attr.data-airline]="flight.segments[0].airlineCode">
+                      <span class="airline-code-badge">{{ flight.segments[0].airlineCode }}</span>
+                    </div>
+                    <div class="airline-text-details">
+                      <strong class="airline-name">{{ flight.segments[0].airlineName }}</strong>
+                      <span class="flight-number-sub">{{ flight.segments[0].flightNumber }}</span>
+                      <span class="aircraft-type">{{ flight.segments[0].aircraft }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Departure Column -->
+                  <div class="col-departure">
+                    <span class="flight-time">{{ flight.segments[0].departureTime }}</span>
+                    <span class="flight-code">{{ flight.segments[0].departureAirport.code }}</span>
+                    <span class="flight-city">{{ flight.segments[0].departureAirport.city }}</span>
+                    <span class="flight-terminal">Terminal 3</span>
+                  </div>
+
+                  <!-- Route & Duration Column -->
+                  <div class="col-duration">
+                    <span class="duration-label">{{ flight.totalDurationMinutes | duration }}</span>
+                    <div class="route-line-graphic">
+                      <span class="path-dot start"></span>
+                      <span class="path-bar"></span>
+                      <svg class="path-plane-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                      </svg>
+                      <span class="path-dot end"></span>
+                    </div>
+                    @if (flight.stops === 0) {
+                      <span class="stops-tag non-stop">Non Stop</span>
+                    } @else {
+                      <span class="stops-tag one-stop">{{ flight.stops }} Stop via JAI</span>
+                    }
+                  </div>
+
+                  <!-- Arrival Column -->
+                  <div class="col-arrival">
+                    <span class="flight-time">{{ flight.segments[0].arrivalTime }}</span>
+                    <span class="flight-code">{{ flight.segments[0].arrivalAirport.code }}</span>
+                    <span class="flight-city">{{ flight.segments[0].arrivalAirport.city }}</span>
+                    <span class="flight-terminal">Terminal 2</span>
+                  </div>
+
+                  <!-- Price & Booking Column -->
+                  <div class="col-price-cta">
+                    <div class="price-value">{{ flight.price.total | currencyFormat }}</div>
+                    <span class="per-adult-note">per adult (all taxes incl.)</span>
+
+                    <span class="deal-pill">
+                      ⚡ COTRAV Corporate Saver
+                    </span>
+
+                    <a [routerLink]="['/flights/details', flight.id]" class="btn-book-flight">
+                      VIEW PRICES
+                    </a>
+
+                    @if (flight.availableSeats <= 5) {
+                      <span class="seats-alert">
+                        🔥 Only {{ flight.availableSeats }} seats left!
+                      </span>
+                    }
+                  </div>
+                </div>
+
+                <!-- Bottom Features Strip -->
+                <div class="card-bottom-strip">
+                  <div class="features-left">
+                    <button
+                      type="button"
+                      class="btn-toggle-details"
+                      (click)="toggleFlightDrawer(flight.id)"
+                      [attr.aria-expanded]="expandedFlightId() === flight.id"
+                    >
+                      <span class="toggle-text">Flight Details &amp; Baggage</span>
+                      <span class="toggle-arrow" [class.open]="expandedFlightId() === flight.id">▼</span>
+                    </button>
+                  </div>
+
+                  <div class="features-right">
+                    @if (flight.refundable) {
+                      <span class="feature-tag refundable">✓ Partially Refundable</span>
+                    } @else {
+                      <span class="feature-tag non-refundable">Non-Refundable</span>
+                    }
+                    <span class="feature-tag">🧳 Cabin: {{ flight.baggageAllowance.cabin }}</span>
+                    <span class="feature-tag">🎒 Check-in: {{ flight.baggageAllowance.checkIn }}</span>
+                    <span class="feature-tag free-meal">🍱 Meals Available</span>
+                  </div>
+                </div>
+
+                <!-- --------------------------------------------------------- -->
+                <!-- EXPANDABLE DRAWER: 4 FLIGHT DETAIL TABS                  -->
+                <!-- --------------------------------------------------------- -->
+                @if (expandedFlightId() === flight.id) {
+                  <div class="flight-details-drawer">
+                    <!-- Drawer Tabs Header -->
+                    <div class="drawer-tabs">
+                      <button
+                        type="button"
+                        class="drawer-tab-btn"
+                        [class.active]="getActiveTab(flight.id) === 'flight'"
+                        (click)="setFlightDrawerTab(flight.id, 'flight')"
+                      >
+                        FLIGHT SUMMARY
+                      </button>
+                      <button
+                        type="button"
+                        class="drawer-tab-btn"
+                        [class.active]="getActiveTab(flight.id) === 'baggage'"
+                        (click)="setFlightDrawerTab(flight.id, 'baggage')"
+                      >
+                        BAGGAGE
+                      </button>
+                      <button
+                        type="button"
+                        class="drawer-tab-btn"
+                        [class.active]="getActiveTab(flight.id) === 'cancellation'"
+                        (click)="setFlightDrawerTab(flight.id, 'cancellation')"
+                      >
+                        CANCELLATION &amp; DATE CHANGE
+                      </button>
+                      <button
+                        type="button"
+                        class="drawer-tab-btn"
+                        [class.active]="getActiveTab(flight.id) === 'fare'"
+                        (click)="setFlightDrawerTab(flight.id, 'fare')"
+                      >
+                        FARE SUMMARY
+                      </button>
+                    </div>
+
+                    <!-- Tab Content 1: Flight Summary -->
+                    @if (getActiveTab(flight.id) === 'flight') {
+                      <div class="drawer-content tab-summary">
+                        <div class="summary-route-row">
+                          <div class="point-box">
+                            <span class="city">{{ flight.segments[0].departureAirport.city }}</span>
+                            <span class="time">{{ flight.segments[0].departureTime }}</span>
+                            <span class="date">{{ formatDateDisplay(departureDate()) }}</span>
+                            <span class="terminal">{{ flight.segments[0].departureAirport.name }} (T3)</span>
+                          </div>
+                          <div class="duration-box">
+                            <span class="duration-bubble">{{ flight.totalDurationMinutes | duration }}</span>
+                            <span class="line"></span>
+                            <span class="class-label">{{ cabinClass() }} &bull; {{ flight.segments[0].aircraft }}</span>
+                          </div>
+                          <div class="point-box">
+                            <span class="city">{{ flight.segments[0].arrivalAirport.city }}</span>
+                            <span class="time">{{ flight.segments[0].arrivalTime }}</span>
+                            <span class="date">{{ formatDateDisplay(departureDate()) }}</span>
+                            <span class="terminal">{{ flight.segments[0].arrivalAirport.name }} (T2)</span>
+                          </div>
+                        </div>
+                      </div>
+                    }
+
+                    <!-- Tab Content 2: Baggage -->
+                    @if (getActiveTab(flight.id) === 'baggage') {
+                      <div class="drawer-content tab-baggage">
+                        <table class="baggage-table">
+                          <thead>
+                            <tr>
+                              <th>Flight</th>
+                              <th>Cabin Baggage</th>
+                              <th>Check-in Baggage</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td>
+                                <strong>{{ flight.segments[0].airlineName }} {{ flight.segments[0].flightNumber }}</strong>
+                                <br><small>{{ flight.segments[0].departureAirport.code }} &rarr; {{ flight.segments[0].arrivalAirport.code }}</small>
+                              </td>
+                              <td>{{ flight.baggageAllowance.cabin }} per adult</td>
+                              <td>{{ flight.baggageAllowance.checkIn }} (1 piece only) per adult</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+
+                    <!-- Tab Content 3: Cancellation -->
+                    @if (getActiveTab(flight.id) === 'cancellation') {
+                      <div class="drawer-content tab-cancellation">
+                        <table class="policy-table">
+                          <thead>
+                            <tr>
+                              <th>Timeframe Before Departure</th>
+                              <th>Cancellation Charges</th>
+                              <th>Reschedule Charges</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <td>0 to 2 hours before departure</td>
+                              <td>Non-refundable</td>
+                              <td>Non-changeable</td>
+                            </tr>
+                            <tr>
+                              <td>2 to 24 hours before departure</td>
+                              <td>₹ 3,500 + Fare difference</td>
+                              <td>₹ 2,750 + Fare difference</td>
+                            </tr>
+                            <tr>
+                              <td>More than 24 hours before departure</td>
+                              <td>₹ 3,000 + Fare difference</td>
+                              <td>₹ 2,250 + Fare difference</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    }
+
+                    <!-- Tab Content 4: Fare Summary -->
+                    @if (getActiveTab(flight.id) === 'fare') {
+                      <div class="drawer-content tab-fare">
+                        <div class="fare-breakdown-card">
+                          <div class="breakdown-row">
+                            <span>Base Fare (1 Adult)</span>
+                            <span>{{ flight.price.basePrice | currencyFormat }}</span>
+                          </div>
+                          <div class="breakdown-row">
+                            <span>Airline Fuel Surcharge (YQ)</span>
+                            <span>{{ (flight.price.taxes * 0.6) | currencyFormat }}</span>
+                          </div>
+                          <div class="breakdown-row">
+                            <span>Airport Security &amp; Development Fee</span>
+                            <span>{{ (flight.price.taxes * 0.25) | currencyFormat }}</span>
+                          </div>
+                          <div class="breakdown-row">
+                            <span>Goods and Services Tax (GST)</span>
+                            <span>{{ (flight.price.taxes * 0.15) | currencyFormat }}</span>
+                          </div>
+                          <div class="breakdown-row total-row">
+                            <strong>Total Fare (all taxes included)</strong>
+                            <strong class="total-amount">{{ flight.price.total | currencyFormat }}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  </main>
+</div>
