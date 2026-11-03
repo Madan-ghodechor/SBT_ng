@@ -168,12 +168,7 @@
       }
 
       .tile-subtext {
-        font-size: 11px;
-        color: #64748b;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        margin-top: 1px;
+        display: none;
       }
     }
 
@@ -308,21 +303,21 @@
         }
 
         .tile-subtext {
-          font-size: 11px !important;
-          color: #64748b !important;
-          margin-top: 1px !important;
+          display: none !important;
         }
 
         .tile-empty-placeholder {
           .tile-main-prompt {
-            font-size: 14px !important;
+            font-size: 13px !important;
             font-weight: 700 !important;
             color: #0084ff !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
           }
 
           .tile-subtext {
-            font-size: 11px !important;
-            color: #64748b !important;
+            display: none !important;
           }
         }
       }
