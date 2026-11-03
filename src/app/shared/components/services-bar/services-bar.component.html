@@ -8,38 +8,11 @@
         [attr.aria-current]="service.id === activeService ? 'page' : null"
       >
         <span class="tab-icon">
-          @switch (service.id) {
-            @case ('flights') {
-              <!-- MakeMyTrip Official Style Flights Glyph -->
-              <svg viewBox="0 0 36 36" class="mmt-tab-icon" aria-hidden="true">
-                <path transform="translate(18, 18) rotate(45) translate(-18, -18)" d="M30 22v-3.2l-11-7V4.5c0-1.1-.9-2-2-2s-2 .9-2 2v7.3L4 18.8V22l11-3.5V26l-3 2.5V31l5-1.5 5 1.5v-2.5l-3-2.5v-7.5L30 22z"/>
-              </svg>
-            }
-            @case ('hotels') {
-              <!-- MakeMyTrip Official Style Hotels Glyph -->
-              <svg viewBox="0 0 36 36" class="mmt-tab-icon" aria-hidden="true">
-                <path fill-rule="evenodd" clip-rule="evenodd" d="M16 3h4v3h9a1 1 0 0 1 1 1v24h1a1 1 0 0 1 1 1v1H4v-1a1 1 0 0 1 1-1h1V7a1 1 0 0 1 1-1h9V3zm-8 5v23h6v-5.5a1.5 1.5 0 0 1 1.5-1.5h5a1.5 1.5 0 0 1 1.5 1.5V31h6V8H8zm2 3h3v2.5h-3V11zm0 5h3v2.5h-3V16zm0 5h3v2.5h-3V21zm6-10h4v2.5h-4V11zm0 5h4v2.5h-4V16zm0 5h4v2.5h-4V21zm7-10h3v2.5h-3V11zm0 5h3v2.5h-3V16zm0 5h3v2.5h-3V21zm-7 5h4v5h-4v-5z"/>
-                <path d="M12.5 24.5l1.5-2h8l1.5 2a.5.5 0 0 1-.4.8H12.9a.5.5 0 0 1-.4-.8z"/>
-              </svg>
-            }
-            @case ('cabs') {
-              <!-- MakeMyTrip Official Style Cabs Glyph -->
-              <svg viewBox="0 0 36 36" class="mmt-tab-icon" aria-hidden="true">
-                <path d="M15 7.5h6a1 1 0 0 1 1 1v2.5h-8V8.5a1 1 0 0 1 1-1z"/>
-                <path fill-rule="evenodd" clip-rule="evenodd" d="M13.5 11h9c1.6 0 3.1.8 4 2.1l4 5.4h2.5c1.7 0 3 1.3 3 3v2c0 .6-.4 1-1 1h-1.6a4.5 4.5 0 0 1-8.8 0H14.4a4.5 4.5 0 0 1-8.8 0H4c-.6 0-1-.4-1-1v-3.5c0-1.4 1-2.6 2.4-2.9l4.6-.9 2.5-4.2c.7-.8 1.8-1.3 2.9-1.3zm8.3 2.5h-7.6c-.6 0-1.1.3-1.4.8l-2 3.2h6v-4zm2 0v4h4.4l-2.8-3.7c-.4-.5-1-.8-1.6-.8zm-13.8 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zm17 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/>
-              </svg>
-            }
-            @case ('buses') {
-              <!-- MakeMyTrip Official Style Buses Glyph -->
-              <svg viewBox="0 0 36 36" class="mmt-tab-icon" aria-hidden="true">
-                <path d="M6.5 10c-.8 0-1.5.7-1.5 1.5v3c0 .8.7 1.5 1.5 1.5h1v-6h-1z"/>
-                <path d="M29.5 10h-1v6h1c.8 0 1.5-.7 1.5-1.5v-3c0-.8-.7-1.5-1.5-1.5z"/>
-                <rect x="8.5" y="27" width="4" height="4.5" rx="1.5"/>
-                <rect x="23.5" y="27" width="4" height="4.5" rx="1.5"/>
-                <path fill-rule="evenodd" clip-rule="evenodd" d="M11 5h14c2.2 0 4 1.8 4 4v17c0 1.7-1.3 3-3 3H10c-1.7 0-3-1.3-3-3V9c0-2.2 1.8-4 4-4zm2 3h10a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H13a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zm-3.5 4.5h17a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-17a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1zm2 10a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm13 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-8 1h5v1.5h-5v-1.5z"/>
-              </svg>
-            }
-          }
+          <span
+            class="mmt-tab-icon"
+            [style.--icon-url]="'url(' + service.icon + ')'"
+            aria-hidden="true"
+          ></span>
         </span>
         <span class="tab-label">{{ service.name }}</span>
       </a>
