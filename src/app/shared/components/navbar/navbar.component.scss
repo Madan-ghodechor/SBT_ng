@@ -1,25 +1,37 @@
 @use 'variables' as *;
 
 .app-navbar {
-  background: linear-gradient(180deg, #051423 0%, #071c30 100%);
-  color: #ffffff;
   position: sticky;
   top: 0;
   z-index: 1000;
+  transition: background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+
+  // 1. DEFAULT VIEW (When at the top of the page)
+  background: linear-gradient(180deg, #051423 0%, #071c30 100%);
+  color: #ffffff;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 
-  .navbar-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0.65rem 1rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
+  .navbar-default-view {
+    display: block;
+
+    .navbar-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0.65rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
   }
 
-  // MakeMyTrip Iconic Brand Logo
+  // 2. STICKY VIEW (Hidden by default)
+  .navbar-sticky-view {
+    display: none;
+  }
+
+  // Brand Logo (MakeMyTrip Signature)
   .brand .mmt-brand-logo {
     display: inline-flex;
     align-items: center;
@@ -54,7 +66,7 @@
     }
   }
 
-  // Right Header Utility Navigation
+  // Right Header Utility Navigation (Default View)
   .header-right-nav {
     display: flex;
     align-items: center;
@@ -293,53 +305,314 @@
       }
     }
   }
+
+  // -------------------------------------------------------------
+  // 3. SCROLLED STICKY STATE (STICK TO TOP AFTER TAB SCROLL)
+  // -------------------------------------------------------------
+  &.scrolled-sticky {
+    background: $bg-card;
+    color: $text-main;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+    border-bottom: 1px solid $border-light;
+
+    .navbar-default-view {
+      display: none;
+    }
+
+    .navbar-sticky-view {
+      display: block;
+      animation: navSlideDown 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+
+      .navbar-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 1rem;
+        height: 56px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.25rem;
+      }
+
+      // Sticky Logo with adaptive color
+      .sticky-logo {
+        font-size: 23px;
+
+        .logo-make,
+        .logo-trip {
+          color: $text-title;
+        }
+
+        .logo-my-badge {
+          font-size: 19px;
+          padding: 1px 6px;
+        }
+      }
+
+      // Sticky Service Category Tabs (Pinned at Top)
+      .sticky-service-tabs {
+        display: flex;
+        align-items: stretch;
+        gap: 0.35rem;
+        height: 56px;
+
+        .sticky-tab-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 0 18px;
+          color: $text-sub;
+          text-decoration: none;
+          font-size: 13px;
+          font-weight: 700;
+          letter-spacing: 0.1px;
+          border-bottom: 3px solid transparent;
+          transition: all $transition-fast;
+          cursor: pointer;
+          user-select: none;
+          white-space: nowrap;
+
+          .sticky-tab-icon {
+            width: 20px;
+            height: 20px;
+            display: inline-block;
+            background-color: currentColor;
+            -webkit-mask-image: var(--icon-url);
+            mask-image: var(--icon-url);
+            -webkit-mask-repeat: no-repeat;
+            mask-repeat: no-repeat;
+            -webkit-mask-position: center;
+            mask-position: center;
+            -webkit-mask-size: contain;
+            mask-size: contain;
+            transition: background-color $transition-fast;
+          }
+
+          &:hover {
+            color: $primary;
+            background: $bg-card-hover;
+          }
+
+          &.active {
+            color: $primary;
+            border-bottom: 3px solid $primary;
+            font-weight: 800;
+            background: $bg-card;
+          }
+        }
+      }
+
+      // Sticky Right Actions
+      .sticky-right-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
+        .sticky-trips-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          color: $text-sub;
+          text-decoration: none;
+          font-size: 12px;
+          font-weight: 700;
+          padding: 6px 10px;
+          border-radius: 6px;
+          transition: color $transition-fast, background $transition-fast;
+
+          .trips-mini-svg {
+            width: 16px;
+            height: 16px;
+            color: #10b981;
+          }
+
+          &:hover {
+            color: $primary;
+            background: $bg-card-hover;
+          }
+        }
+
+        .sticky-theme-btn {
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          background: $bg-subtle;
+          border: 1px solid $border-default;
+          color: $text-main;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          transition: all $transition-fast;
+          flex-shrink: 0;
+
+          .theme-svg {
+            width: 16px;
+            height: 16px;
+          }
+
+          &:hover {
+            background: $bg-card-hover;
+            color: $primary;
+            transform: scale(1.06);
+          }
+        }
+
+        .sticky-login-btn {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          background: linear-gradient(93deg, #53b2fe, #065af3);
+          padding: 4px 12px 4px 5px;
+          border-radius: 20px;
+          text-decoration: none;
+          box-shadow: 0 2px 8px rgba(6, 90, 243, 0.3);
+          transition: all $transition-fast;
+          flex-shrink: 0;
+
+          .login-user-badge {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            .my-badge-text {
+              font-size: 10px;
+              font-weight: 900;
+              color: #065af3;
+              letter-spacing: -0.5px;
+            }
+          }
+
+          .login-label {
+            font-size: 12px;
+            font-weight: 800;
+            color: #ffffff;
+          }
+
+          &:hover {
+            box-shadow: 0 4px 12px rgba(6, 90, 243, 0.45);
+          }
+        }
+
+        .sticky-profile {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 3px 8px 3px 4px;
+          border-radius: 16px;
+          background: $bg-subtle;
+          border: 1px solid $border-default;
+
+          .avatar {
+            width: 24px;
+            height: 24px;
+            font-size: 11px;
+          }
+
+          .btn-logout {
+            background: none;
+            border: none;
+            color: #ef4444;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0 4px;
+          }
+        }
+      }
+    }
+  }
+}
+
+// Smooth Navigation Slide-Down Keyframes
+@keyframes navSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 // Responsive Breakpoints
 @media (max-width: 1080px) {
-  .app-navbar .header-right-nav {
-    gap: 0.75rem;
+  .app-navbar {
+    .header-right-nav {
+      gap: 0.75rem;
 
-    .header-nav-item.item-biz {
-      display: none;
+      .header-nav-item.item-biz {
+        display: none;
+      }
+    }
+
+    .navbar-sticky-view .sticky-service-tabs .sticky-tab-item {
+      padding: 0 12px;
     }
   }
 }
 
 @media (max-width: 860px) {
-  .app-navbar .header-right-nav {
-    .header-nav-item.item-offers,
-    .header-nav-item.item-currency {
-      display: none;
+  .app-navbar {
+    .header-right-nav {
+      .header-nav-item.item-offers,
+      .header-nav-item.item-currency {
+        display: none;
+      }
+    }
+
+    .navbar-sticky-view {
+      .sticky-trips-link {
+        display: none;
+      }
     }
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .app-navbar {
     .brand .mmt-brand-logo {
-      font-size: 22px;
+      font-size: 20px;
 
       .logo-my-badge {
-        font-size: 18px;
-        padding: 1px 5px;
+        font-size: 16px;
+        padding: 1px 4px;
       }
     }
 
     .header-right-nav {
       gap: 0.5rem;
 
-      .header-nav-item.item-trips {
-        .item-text-group {
-          display: none;
-        }
+      .header-nav-item.item-trips .item-text-group {
+        display: none;
       }
 
       .mmt-login-btn {
-        padding: 4px 10px 4px 5px;
+        padding: 4px 8px 4px 4px;
 
         .login-label {
           font-size: 11px;
+        }
+      }
+    }
+
+    .navbar-sticky-view {
+      .sticky-service-tabs {
+        overflow-x: auto;
+        scrollbar-width: none;
+        &::-webkit-scrollbar { display: none; }
+
+        .sticky-tab-item {
+          padding: 0 10px;
+
+          .sticky-tab-label {
+            display: none; // Icon only on small screens
+          }
         }
       }
     }
