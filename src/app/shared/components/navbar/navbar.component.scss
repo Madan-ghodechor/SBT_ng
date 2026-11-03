@@ -326,8 +326,10 @@
     z-index: 9999;
     background: $bg-card;
     color: $text-main;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
     border-bottom: 1px solid $border-light;
+    animation: stickySlideDown 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity, box-shadow;
 
     .navbar-default-view {
       display: none;
@@ -335,7 +337,6 @@
 
     .navbar-sticky-view {
       display: block;
-      animation: navSlideDown 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 
       .navbar-container {
         max-width: 1200px;
@@ -351,6 +352,7 @@
       // Sticky Logo with adaptive color
       .sticky-logo {
         font-size: 23px;
+        animation: stickyItemPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.04s backwards;
 
         .logo-make,
         .logo-trip {
@@ -385,6 +387,12 @@
           cursor: pointer;
           user-select: none;
           white-space: nowrap;
+          animation: stickyItemPop 0.38s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+
+          &:nth-child(1) { animation-delay: 0.06s; }
+          &:nth-child(2) { animation-delay: 0.10s; }
+          &:nth-child(3) { animation-delay: 0.14s; }
+          &:nth-child(4) { animation-delay: 0.18s; }
 
           .sticky-tab-icon {
             width: 20px;
@@ -405,6 +413,7 @@
           &:hover {
             color: $primary;
             background: $bg-card-hover;
+            transform: translateY(-1px);
           }
 
           &.active {
@@ -421,6 +430,7 @@
         display: flex;
         align-items: center;
         gap: 12px;
+        animation: stickyItemPop 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.12s backwards;
 
         .sticky-trips-link {
           display: inline-flex;
@@ -542,15 +552,31 @@
   }
 }
 
-// Smooth Navigation Slide-Down Keyframes
-@keyframes navSlideDown {
-  from {
+// Smooth Navigation Slide-Down & Item Pop Keyframes
+@keyframes stickySlideDown {
+  0% {
+    transform: translateY(-100%);
     opacity: 0;
-    transform: translateY(-8px);
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
   }
-  to {
+  60% {
     opacity: 1;
+  }
+  100% {
     transform: translateY(0);
+    opacity: 1;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  }
+}
+
+@keyframes stickyItemPop {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
