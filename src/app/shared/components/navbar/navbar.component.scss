@@ -278,13 +278,13 @@
       background: #ffffff;
       padding: 5px 12px;
       border-radius: 8px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      // box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
       text-decoration: none;
       transition: transform 0.2s ease, box-shadow 0.2s ease;
 
       &:hover {
         transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        // box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
       }
 
       .brand-logo-img {
