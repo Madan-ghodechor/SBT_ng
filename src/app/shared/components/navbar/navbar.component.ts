@@ -42,7 +42,7 @@ export class NavbarComponent implements OnInit {
 
   private checkScrollPosition(): void {
     const scrollPos = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
-    this.isScrolled.set(scrollPos > 120);
+    this.isScrolled.set(scrollPos > 210);
   }
 
   isActiveTab(route: string): boolean {
