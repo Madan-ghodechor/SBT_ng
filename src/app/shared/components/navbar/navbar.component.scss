@@ -116,6 +116,39 @@
     }
   }
 
+  // --- RESULTS PAGE NAVBAR (Only the service tabs bar, visible from page load without scroll) ---
+  &.is-results-page {
+    height: 56px;
+
+    .navbar-default-view {
+      display: none !important;
+    }
+
+    .navbar-sticky-view {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      z-index: 9999;
+      transform: translateY(0) !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transition: none !important;
+      box-shadow: 0 1px 7px rgba(0, 0, 0, 0.1);
+      border-bottom: 1px solid $border-light;
+
+      .sticky-logo,
+      .sticky-service-tabs .sticky-tab-item,
+      .sticky-right-actions {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+  }
+
   // 2. STICKY VIEW (Slides down and pins to top after scrolling past tabs)
   .navbar-sticky-view {
     position: fixed;

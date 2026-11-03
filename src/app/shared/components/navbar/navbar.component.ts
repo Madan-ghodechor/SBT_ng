@@ -25,6 +25,7 @@ export class NavbarComponent implements OnInit {
 
   readonly isScrolled = signal<boolean>(false);
   readonly isHomePage = signal<boolean>(true);
+  readonly isResultsPage = signal<boolean>(false);
 
   readonly serviceTabs: StickyServiceTab[] = [
     { id: 'flights', name: 'Flights', route: '/', icon: 'assets/icons/flights.svg' },
@@ -34,21 +35,23 @@ export class NavbarComponent implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.updateIsHomePage();
+    this.updateRouteState();
     this.checkScrollPosition();
 
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe(() => {
-        this.updateIsHomePage();
+        this.updateRouteState();
         this.checkScrollPosition();
       });
   }
 
-  private updateIsHomePage(): void {
+  private updateRouteState(): void {
     const path = this.router.url.split('?')[0].split('#')[0];
     const isHome = path === '/' || path === '/flights' || path === '';
+    const isResults = path.includes('/results');
     this.isHomePage.set(isHome);
+    this.isResultsPage.set(isResults);
   }
 
   @HostListener('window:scroll')
