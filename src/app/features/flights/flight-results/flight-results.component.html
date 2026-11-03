@@ -4,38 +4,31 @@
   <!-- ------------------------------------------------------------- -->
   <section class="search-strip-wrapper">
     <div class="container">
-      <!-- Trip Type Radios & Tagline -->
-      <div class="strip-top-row">
-        <div class="trip-type-radios">
-          <label class="radio-item" [class.selected]="tripType() === 'ONE_WAY'">
-            <input
-              type="radio"
-              name="tripType"
-              [checked]="tripType() === 'ONE_WAY'"
-              (change)="setTripType('ONE_WAY')"
-            />
-            <span class="radio-dot"></span>
-            <span class="radio-label">One Way</span>
-          </label>
-          <label class="radio-item" [class.selected]="tripType() === 'ROUND_TRIP'">
-            <input
-              type="radio"
-              name="tripType"
-              [checked]="tripType() === 'ROUND_TRIP'"
-              (change)="setTripType('ROUND_TRIP')"
-            />
-            <span class="radio-dot"></span>
-            <span class="radio-label">Round Trip</span>
-          </label>
-        </div>
-        <div class="strip-headline">
-          <span>Book Domestic & International Flights at Guaranteed Best Prices</span>
-        </div>
-      </div>
-
       <!-- Main Input Tiles Row -->
       <div class="search-tiles-row">
-        <!-- FROM TILE -->
+        <!-- 1. TRIP TYPE SELECT DROPDOWN TILE -->
+        <div class="strip-tile trip-type-tile">
+          <span class="tile-label">TRIP TYPE</span>
+          <div class="trip-type-select-wrap">
+            <select
+              class="trip-type-select"
+              [value]="tripType()"
+              (change)="onTripTypeSelect($event)"
+              aria-label="Trip Type"
+            >
+              <option value="ONE_WAY">One Way</option>
+              <option value="ROUND_TRIP">Round Trip</option>
+            </select>
+            <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+          <div class="tile-subtext">
+            {{ tripType() === 'ONE_WAY' ? 'Single Trip' : 'Return Trip' }}
+          </div>
+        </div>
+
+        <!-- 2. FROM TILE -->
         <div
           class="strip-tile from-tile"
           [class.active-tile]="activeTile() === 'from'"

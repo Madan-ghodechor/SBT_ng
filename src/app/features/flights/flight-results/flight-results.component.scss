@@ -26,84 +26,10 @@
   position: relative;
   z-index: 40;
 
-  .strip-top-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.65rem;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-
-    .trip-type-radios {
-      display: flex;
-      gap: 1.25rem;
-
-      .radio-item {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        cursor: pointer;
-        font-size: 13px;
-        font-weight: 600;
-        color: #475569;
-        user-select: none;
-        transition: color $transition-fast;
-
-        input[type="radio"] {
-          display: none;
-        }
-
-        .radio-dot {
-          width: 14px;
-          height: 14px;
-          border-radius: 50%;
-          border: 2px solid #cbd5e1;
-          position: relative;
-          transition: all $transition-fast;
-
-          &::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%) scale(0);
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #0084ff;
-            transition: transform $transition-fast;
-          }
-        }
-
-        &.selected {
-          color: #0084ff;
-          font-weight: 700;
-
-          .radio-dot {
-            border-color: #0084ff;
-            &::after {
-              transform: translate(-50%, -50%) scale(1);
-            }
-          }
-        }
-
-        &:hover {
-          color: #0f172a;
-        }
-      }
-    }
-
-    .strip-headline {
-      font-size: 12px;
-      color: #64748b;
-      font-weight: 500;
-    }
-  }
-
   // Interactive Tiles Grid Row (WHITE INPUT BOXES LIKE MMT)
   .search-tiles-row {
     display: grid;
-    grid-template-columns: 1.15fr 0px 1.15fr 0.95fr 0.95fr 1fr 140px;
+    grid-template-columns: 130px 1.15fr 0px 1.15fr 0.95fr 0.95fr 1.05fr 130px;
     align-items: stretch;
     background: #ffffff;
     border: 1px solid #cbd5e1;
@@ -111,6 +37,68 @@
     position: relative;
     box-shadow: 0 1px 7px rgba(0, 0, 0, 0.08);
     overflow: visible;
+
+    // 1. Trip Type Select Dropdown Tile
+    .trip-type-tile {
+      padding: 8px 12px;
+
+      .trip-type-select-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+        width: 100%;
+        cursor: pointer;
+
+        .trip-type-select {
+          width: 100%;
+          font-family: inherit;
+          font-size: 15px;
+          font-weight: 800;
+          color: #0f172a;
+          background: transparent;
+          border: none;
+          outline: none;
+          cursor: pointer;
+          appearance: none;
+          -webkit-appearance: none;
+          -moz-appearance: none;
+          padding-right: 18px;
+          line-height: 1.2;
+          z-index: 2;
+
+          option {
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            background: #ffffff;
+            padding: 6px 10px;
+          }
+
+          &:focus {
+            outline: none;
+          }
+        }
+
+        .select-chevron {
+          position: absolute;
+          right: 2px;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 13px;
+          height: 13px;
+          color: #0084ff;
+          pointer-events: none;
+          transition: transform $transition-fast;
+          z-index: 1;
+        }
+      }
+
+      &:focus-within {
+        background: #f0f7ff;
+        outline: 2px solid #0084ff;
+        outline-offset: -2px;
+      }
+    }
 
     .strip-tile {
       padding: 8px 14px;
@@ -1579,7 +1567,7 @@
 @media (max-width: 1080px) {
   .search-strip-wrapper {
     .search-tiles-row {
-      grid-template-columns: 1fr 0px 1fr 0.9fr 0.9fr 1fr 120px;
+      grid-template-columns: 110px 1.05fr 0px 1.05fr 0.9fr 0.9fr 1fr 115px;
     }
   }
 
@@ -1608,8 +1596,20 @@
       grid-template-columns: 1fr 1fr;
       grid-template-rows: auto;
 
+      .trip-type-tile {
+        grid-column: span 2;
+        border-right: none;
+        border-bottom: 1px solid #e2e8f0;
+      }
+
       .swap-btn-box {
         display: none;
+      }
+
+      .travellers-tile {
+        grid-column: span 2;
+        border-right: none;
+        border-bottom: 1px solid #e2e8f0;
       }
 
       .search-btn-box {
@@ -1623,6 +1623,14 @@
   .search-strip-wrapper {
     .search-tiles-row {
       grid-template-columns: 1fr;
+
+      .trip-type-tile {
+        grid-column: span 1;
+      }
+
+      .travellers-tile {
+        grid-column: span 1;
+      }
 
       .search-btn-box {
         grid-column: span 1;

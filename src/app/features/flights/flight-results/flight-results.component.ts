@@ -718,6 +718,14 @@ export class FlightResultsComponent implements OnInit {
     }
   }
 
+  onTripTypeSelect(event: Event): void {
+    const val = (event.target as HTMLSelectElement).value as TripType;
+    this.setTripType(val);
+    if (val === 'ROUND_TRIP' && !this.returnDate()) {
+      this.openTile('return');
+    }
+  }
+
   updateTravellerCount(type: 'adults' | 'children' | 'infants', delta: number): void {
     if (type === 'adults') {
       const next = this.adults() + delta;
