@@ -382,11 +382,16 @@ export class FlightSearchComponent implements OnInit {
 
   setTripType(type: TripType): void {
     this.tripType.set(type);
-    if (type === 'ROUND_TRIP' && !this.returnDate()) {
-      const tomorrow = new Date(this.departureDate());
-      tomorrow.setDate(tomorrow.getDate() + 3);
-      this.returnDate.set(tomorrow.toISOString().split('T')[0]);
-      this.searchForm.patchValue({ returnDate: this.returnDate() });
+    if (type === 'ROUND_TRIP') {
+      if (!this.returnDate()) {
+        this.openTile('return');
+      }
+    } else if (type === 'ONE_WAY') {
+      this.returnDate.set('');
+      this.searchForm.patchValue({ returnDate: '' });
+      if (this.activeTile() === 'return') {
+        this.activeTile.set(null);
+      }
     }
   }
 
@@ -474,6 +479,11 @@ export class FlightSearchComponent implements OnInit {
   }
 
   onSearch(): void {
+    if (this.tripType() === 'ROUND_TRIP' && !this.returnDate()) {
+      this.openTile('return');
+      return;
+    }
+
     const searchPayload: FlightSearchParams = {
       origin: this.origin().code,
       destination: this.destination().code,
