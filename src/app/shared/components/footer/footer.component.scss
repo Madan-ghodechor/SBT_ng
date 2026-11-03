@@ -14,21 +14,19 @@
 
     .brand-col {
       .footer-logo {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        font-size: 1.35rem;
-        font-weight: 900;
+        background: #ffffff;
+        padding: 5px 12px;
+        border-radius: 8px;
         margin-bottom: 0.75rem;
 
-        .logo-my {
-          background: #eb2026;
-          color: #fff;
-          padding: 0.1rem 0.4rem;
-          border-radius: 4px;
-          margin-right: 0.2rem;
+        .footer-logo-img {
+          height: 28px;
+          width: auto;
+          display: block;
+          object-fit: contain;
         }
-
-        .logo-trip { color: #fff; }
       }
 
       .tagline {

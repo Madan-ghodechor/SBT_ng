@@ -61,18 +61,30 @@
       gap: 1.25rem;
     }
 
-    // Sticky Logo with adaptive color
-    .sticky-logo {
-      font-size: 23px;
+    // Sticky Logo with adaptive styling
+    .brand {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
 
-      .logo-make,
-      .logo-trip {
-        color: $text-title;
-      }
+      .sticky-logo {
+        display: inline-flex;
+        align-items: center;
+        text-decoration: none;
+        transition: transform 0.2s ease, opacity 0.2s ease;
 
-      .logo-my-badge {
-        font-size: 19px;
-        padding: 1px 6px;
+        &:hover {
+          transform: translateY(-1px);
+          opacity: 0.92;
+        }
+
+        .sticky-logo-img {
+          height: 30px;
+          width: auto;
+          max-width: 135px;
+          display: block;
+          object-fit: contain;
+        }
       }
     }
 
@@ -206,12 +218,12 @@
           display: flex;
           align-items: center;
           justify-content: center;
+          color: #065af3;
 
-          .my-badge-text {
-            font-size: 10px;
-            font-weight: 900;
+          .user-badge-svg {
+            width: 12px;
+            height: 12px;
             color: #065af3;
-            letter-spacing: -0.5px;
           }
         }
 
@@ -254,38 +266,34 @@
     }
   }
 
-  // Brand Logo (MakeMyTrip Signature)
-  .brand .mmt-brand-logo {
-    display: inline-flex;
+  // Brand Logo Container (Default View)
+  .brand {
+    display: flex;
     align-items: center;
-    text-decoration: none;
-    font-size: 26px;
-    font-weight: 900;
-    letter-spacing: -0.6px;
-    user-select: none;
-    transition: opacity 0.15s ease;
+    flex-shrink: 0;
 
-    &:hover {
-      opacity: 0.92;
-    }
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      background: #ffffff;
+      padding: 5px 12px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      text-decoration: none;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
 
-    .logo-make {
-      color: #ffffff;
-    }
+      &:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      }
 
-    .logo-my-badge {
-      background: #eb2026;
-      color: #ffffff;
-      padding: 1px 7px;
-      border-radius: 5px;
-      font-size: 22px;
-      margin: 0 2.5px;
-      box-shadow: 0 2px 8px rgba(235, 32, 38, 0.45);
-      line-height: 1.15;
-    }
-
-    .logo-trip {
-      color: #ffffff;
+      .brand-logo-img {
+        height: 32px;
+        width: auto;
+        max-width: 140px;
+        display: block;
+        object-fit: contain;
+      }
     }
   }
 
@@ -431,13 +439,12 @@
         align-items: center;
         justify-content: center;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        color: #065af3;
 
-        .my-badge-text {
-          font-size: 11px;
-          font-weight: 900;
+        .user-badge-svg {
+          width: 14px;
+          height: 14px;
           color: #065af3;
-          letter-spacing: -0.5px;
-          line-height: 1;
         }
       }
 
@@ -623,12 +630,12 @@
 
 @media (max-width: 640px) {
   .app-navbar {
-    .brand .mmt-brand-logo {
-      font-size: 20px;
+    .brand .brand-logo {
+      padding: 4px 8px;
 
-      .logo-my-badge {
-        font-size: 16px;
-        padding: 1px 4px;
+      .brand-logo-img {
+        height: 24px;
+        max-width: 105px;
       }
     }
 

@@ -2,12 +2,10 @@
   <!-- 1. Top Default Executive Header (Visible when at top of page) -->
   <div class="navbar-default-view">
     <div class="navbar-container">
-      <!-- Brand Logo (MakeMyTrip Signature) -->
+      <!-- Brand Logo (Cotrav) -->
       <div class="brand">
-        <a routerLink="/" class="mmt-brand-logo" title="MakeMyTrip">
-          <span class="logo-make">make</span>
-          <span class="logo-my-badge">my</span>
-          <span class="logo-trip">trip</span>
+        <a routerLink="/" class="brand-logo" title="Cotrav">
+          <img src="assets/images/main-logo.png" alt="Cotrav Logo" class="brand-logo-img" />
         </a>
       </div>
 
@@ -113,7 +111,10 @@
         } @else {
           <a routerLink="/auth/login" class="mmt-login-btn">
             <span class="login-user-badge">
-              <span class="my-badge-text">my</span>
+              <svg class="user-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
             </span>
             <span class="login-label">Login or Create Account</span>
             <span class="caret-arrow">▼</span>
@@ -128,10 +129,8 @@
     <div class="navbar-container">
       <!-- Brand Logo in Sticky Bar -->
       <div class="brand">
-        <a routerLink="/" class="mmt-brand-logo sticky-logo" title="MakeMyTrip">
-          <span class="logo-make">make</span>
-          <span class="logo-my-badge">my</span>
-          <span class="logo-trip">trip</span>
+        <a routerLink="/" class="brand-logo sticky-logo" title="Cotrav">
+          <img src="assets/images/main-logo.png" alt="Cotrav Logo" class="brand-logo-img sticky-logo-img" />
         </a>
       </div>
 
@@ -202,7 +201,10 @@
         } @else {
           <a routerLink="/auth/login" class="mmt-login-btn sticky-login-btn">
             <span class="login-user-badge">
-              <span class="my-badge-text">my</span>
+              <svg class="user-badge-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
             </span>
             <span class="login-label">Login</span>
           </a>
