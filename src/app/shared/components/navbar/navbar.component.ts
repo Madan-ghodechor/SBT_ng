@@ -1,5 +1,6 @@
 import { Component, HostListener, OnInit, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, NavigationEnd } from '@angular/router';
+import { filter } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { ThemeService } from '../../../core/services/theme.service';
 
@@ -23,6 +24,7 @@ export class NavbarComponent implements OnInit {
   protected readonly router = inject(Router);
 
   readonly isScrolled = signal<boolean>(false);
+  readonly isHomePage = signal<boolean>(true);
 
   readonly serviceTabs: StickyServiceTab[] = [
     { id: 'flights', name: 'Flights', route: '/', icon: 'assets/icons/flights.svg' },
@@ -32,7 +34,21 @@ export class NavbarComponent implements OnInit {
   ];
 
   ngOnInit(): void {
+    this.updateIsHomePage();
     this.checkScrollPosition();
+
+    this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe(() => {
+        this.updateIsHomePage();
+        this.checkScrollPosition();
+      });
+  }
+
+  private updateIsHomePage(): void {
+    const path = this.router.url.split('?')[0].split('#')[0];
+    const isHome = path === '/' || path === '/flights' || path === '';
+    this.isHomePage.set(isHome);
   }
 
   @HostListener('window:scroll')

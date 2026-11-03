@@ -17,6 +17,7 @@
     color: #ffffff;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 
     .navbar-container {
       max-width: 1200px;
@@ -26,6 +27,92 @@
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
+    }
+  }
+
+  // --- HOME PAGE NAVBAR VARIANT (Black / Dark Executive Header) ---
+  &.is-home-page {
+    .navbar-default-view {
+      background: linear-gradient(180deg, #051423 0%, #071c30 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+
+      .brand .brand-logo {
+        background: #ffffff;
+        padding: 5px 12px;
+        border-radius: 8px;
+      }
+    }
+  }
+
+  // --- OTHER PAGES NAVBAR VARIANT (Crisp White Header like MMT) ---
+  &.is-other-page {
+    .navbar-default-view {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 1px 7px rgba(0, 0, 0, 0.08);
+      border-bottom: 1px solid #e2e8f0;
+
+      .brand .brand-logo {
+        background: transparent;
+        padding: 0;
+        box-shadow: none;
+
+        .brand-logo-img {
+          height: 32px;
+        }
+      }
+
+      .header-right-nav {
+        .header-nav-item {
+          color: #334155;
+
+          .item-icon-box {
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            color: #0084ff;
+
+            .header-svg-icon {
+              color: #0084ff;
+            }
+          }
+
+          .item-text-group {
+            .item-title {
+              color: #0f172a;
+            }
+
+            .item-sub {
+              color: #64748b;
+            }
+          }
+
+          &:hover {
+            background: #f8fafc;
+          }
+        }
+
+        .theme-toggle-btn {
+          background: #f1f5f9;
+          border: 1px solid #e2e8f0;
+          color: #334155;
+
+          &:hover {
+            background: #e2e8f0;
+            color: #0084ff;
+          }
+        }
+
+        .user-profile-menu {
+          background: #f1f5f9;
+          border: 1px solid #e2e8f0;
+
+          .greeting {
+            color: #0f172a;
+          }
+        }
+      }
     }
   }
 

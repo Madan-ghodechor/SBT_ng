@@ -1,4 +1,9 @@
-<header class="app-navbar" [class.scrolled-sticky]="isScrolled()">
+<header
+  class="app-navbar"
+  [class.scrolled-sticky]="isScrolled()"
+  [class.is-home-page]="isHomePage()"
+  [class.is-other-page]="!isHomePage()"
+>
   <!-- 1. Top Default Executive Header (Visible when at top of page) -->
   <div class="navbar-default-view">
     <div class="navbar-container">
