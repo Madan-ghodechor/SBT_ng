@@ -1,8 +1,8 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { FlightService } from '../services/flight.service';
-import { FlightSearchParams, TripType } from '../models/flight.model';
+import { FlightService, POPULAR_AIRPORTS_FALLBACK } from '../services/flight.service';
+import { FlightSearchParams, TripType, AirportOption } from '../models/flight.model';
 import { AppValidators } from '../../../shared/utils/validation.utils';
 import { SearchAutocompleteComponent } from '../../../shared/components/search-autocomplete/search-autocomplete.component';
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
@@ -11,14 +11,6 @@ import { ClickOutsideDirective } from '../../../shared/directives/click-outside.
 
 export type SpecialFareType = 'REGULAR' | 'ARMED_FORCES' | 'STUDENT' | 'SENIOR_CITIZEN' | 'DOCTOR_NURSE';
 export type OfferCategory = 'ALL' | 'FLIGHTS' | 'HOTELS' | 'BANK';
-
-export interface AirportOption {
-  id?: number | string;
-  code: string;
-  city: string;
-  airport: string;
-  country: string;
-}
 
 export interface HomeOffer {
   id: string;
@@ -58,6 +50,7 @@ export class FlightSearchComponent implements OnInit {
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
 
+  readonly popularAirports = POPULAR_AIRPORTS_FALLBACK;
   readonly todayIso = new Date().toISOString().split('T')[0];
 
   // Active Tile Focus & Dropdowns
@@ -169,76 +162,12 @@ export class FlightSearchComponent implements OnInit {
   // FAQ Accordion
   readonly activeFaq = signal<number | null>(0);
 
-  // Airport Directory
-  readonly popularAirports: AirportOption[] = [
-    { code: 'DEL', city: 'Delhi', airport: 'Indira Gandhi International Airport', country: 'India' },
-    { code: 'BOM', city: 'Mumbai', airport: 'Chhatrapati Shivaji International Airport', country: 'India' },
-    { code: 'BLR', city: 'Bengaluru', airport: 'Kempegowda International Airport', country: 'India' },
-    { code: 'HYD', city: 'Hyderabad', airport: 'Rajiv Gandhi International Airport', country: 'India' },
-    { code: 'GOI', city: 'Goa', airport: 'Dabolim / Mopa International Airport', country: 'India' },
-    { code: 'CCU', city: 'Kolkata', airport: 'Netaji Subhash Chandra Bose Airport', country: 'India' },
-    { code: 'MAA', city: 'Chennai', airport: 'Chennai International Airport', country: 'India' },
-    { code: 'DXB', city: 'Dubai', airport: 'Dubai International Airport', country: 'United Arab Emirates' },
-    { code: 'SIN', city: 'Singapore', airport: 'Changi International Airport', country: 'Singapore' },
-    { code: 'BKK', city: 'Bangkok', airport: 'Suvarnabhumi Airport', country: 'Thailand' },
-    { code: 'LHR', city: 'London', airport: 'Heathrow Airport', country: 'United Kingdom' },
-    { code: 'JFK', city: 'New York', airport: 'John F Kennedy International', country: 'United States' }
-  ];
-
-  // Dynamic airports signal passed to child autocomplete, initialized with popular airports as fallback
-  readonly airports = signal<AirportOption[]>(this.popularAirports);
-  readonly isLoadingAirports = signal<boolean>(false);
+  // Centralized airports state managed by FlightService
+  readonly airports = this.flightService.airports;
+  readonly isLoadingAirports = this.flightService.isLoadingAirports;
 
   ngOnInit(): void {
-    this.fetchAirportsFromApi();
-  }
-
-  private fetchAirportsFromApi(): void {
-    this.isLoadingAirports.set(true);
-    this.flightService.getAllAirportsFromApi().subscribe({
-      next: (data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const popularHubs = ['DEL', 'BOM', 'BLR', 'HYD', 'GOI', 'CCU', 'MAA', 'DXB', 'SIN', 'BKK', 'LHR', 'JFK'];
-
-          const mapped: AirportOption[] = data
-            .filter((item: any) => item.airport_iata_code && item.airport_iata_code.trim().length === 3)
-            .map((item: any) => ({
-              id: item.id,
-              code: item.airport_iata_code.trim().toUpperCase(),
-              city: item.airport_municipality || item.airport_name || 'City',
-              airport: item.airport_name || item.airport_municipality || '',
-              country: item.country_name || ''
-            }));
-
-          // Deduplicate by IATA code
-          const seen = new Set<string>();
-          const uniqueAirports: AirportOption[] = [];
-          for (const ap of mapped) {
-            if (!seen.has(ap.code)) {
-              seen.add(ap.code);
-              uniqueAirports.push(ap);
-            }
-          }
-
-          // Sort so popular hubs appear first at the top of the dropdown
-          uniqueAirports.sort((a, b) => {
-            const indexA = popularHubs.indexOf(a.code);
-            const indexB = popularHubs.indexOf(b.code);
-            if (indexA !== -1 && indexB !== -1) return indexA - indexB;
-            if (indexA !== -1) return -1;
-            if (indexB !== -1) return 1;
-            return a.city.localeCompare(b.city);
-          });
-
-          this.airports.set(uniqueAirports);
-        }
-        this.isLoadingAirports.set(false);
-      },
-      error: (err) => {
-        console.warn('Could not load airports from trialapp API, falling back to static list:', err);
-        this.isLoadingAirports.set(false);
-      }
-    });
+    this.flightService.ensureAirportsLoaded();
   }
 
   readonly filteredOriginAirports = computed(() => {

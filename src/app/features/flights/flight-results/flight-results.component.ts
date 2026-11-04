@@ -1,9 +1,9 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FlightService } from '../services/flight.service';
-import { FlightOffer, TripType } from '../models/flight.model';
+import { FlightOffer, TripType, AirportOption } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -13,13 +13,6 @@ import {
 } from '../../../shared/components/search-autocomplete/search-autocomplete.component';
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
 import { ClickOutsideDirective } from '../../../shared/directives/click-outside.directive';
-
-export interface AirportOption {
-  code: string;
-  city: string;
-  airport: string;
-  country: string;
-}
 
 export interface CarouselDay {
   dateString: string;
@@ -123,9 +116,18 @@ export class FlightResultsComponent implements OnInit {
   readonly showTravellerPicker = signal<boolean>(false);
   readonly showCabinPicker = signal<boolean>(false);
 
-  // Airports list for autocomplete
-  readonly airports = signal<AutocompleteOption[]>([]);
-  readonly isLoadingAirports = signal<boolean>(false);
+  // Centralized airports autocomplete state from FlightService
+  readonly airports = this.flightService.airports;
+  readonly isLoadingAirports = this.flightService.isLoadingAirports;
+
+  constructor() {
+    effect(() => {
+      const list = this.airports();
+      if (list.length > 0) {
+        this.resolveAirports(this.origin().code, this.destination().code);
+      }
+    });
+  }
 
   // -------------------------------------------------------------
   // 2. FARE CALENDAR / DATE CAROUSEL STATE
@@ -325,7 +327,7 @@ export class FlightResultsComponent implements OnInit {
   // LIFECYCLE
   // -------------------------------------------------------------
   ngOnInit(): void {
-    this.loadAirports();
+    this.flightService.ensureAirportsLoaded();
 
     this.route.queryParams.subscribe((params) => {
       const oCode = params['origin'] || 'DEL';
@@ -353,57 +355,8 @@ export class FlightResultsComponent implements OnInit {
   }
 
   // -------------------------------------------------------------
-  // DATA LOADING
+  // DATA RESOLUTION & LOADING
   // -------------------------------------------------------------
-  private loadAirports(): void {
-    this.isLoadingAirports.set(true);
-    this.flightService.getAllAirportsFromApi().subscribe({
-      next: (data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const mapped: AutocompleteOption[] = data.map((item: any, idx: number) => ({
-            id: item.id || idx,
-            code: (item.code || item.iata_code || item.airport_code || '').toUpperCase().trim(),
-            city: item.city || item.municipality || item.city_name || 'City',
-            airport: item.airport || item.name || item.airport_name || 'Airport',
-            country: item.country || item.country_name || 'India',
-            state: item.state || ''
-          })).filter((a) => a.code.length === 3);
-
-          const seen = new Set<string>();
-          const unique = mapped.filter((a) => {
-            if (seen.has(a.code)) return false;
-            seen.add(a.code);
-            return true;
-          });
-
-          this.airports.set(unique);
-          this.resolveAirports(this.origin().code, this.destination().code);
-        }
-        this.isLoadingAirports.set(false);
-      },
-      error: () => {
-        this.isLoadingAirports.set(false);
-        this.useFallbackAirports();
-      }
-    });
-  }
-
-  private useFallbackAirports(): void {
-    const fallback: AutocompleteOption[] = [
-      { code: 'DEL', city: 'New Delhi', airport: 'Indira Gandhi International Airport', country: 'India' },
-      { code: 'BOM', city: 'Mumbai', airport: 'Chhatrapati Shivaji International Airport', country: 'India' },
-      { code: 'BLR', city: 'Bengaluru', airport: 'Kempegowda International Airport', country: 'India' },
-      { code: 'HYD', city: 'Hyderabad', airport: 'Rajiv Gandhi International Airport', country: 'India' },
-      { code: 'CCU', city: 'Kolkata', airport: 'Netaji Subhash Chandra Bose Intl', country: 'India' },
-      { code: 'MAA', city: 'Chennai', airport: 'Chennai International Airport', country: 'India' },
-      { code: 'GOI', city: 'Goa', airport: 'Dabolim Airport', country: 'India' },
-      { code: 'AMD', city: 'Ahmedabad', airport: 'Sardar Vallabhbhai Patel Intl', country: 'India' },
-      { code: 'PNQ', city: 'Pune', airport: 'Pune Airport', country: 'India' },
-      { code: 'COK', city: 'Kochi', airport: 'Cochin International Airport', country: 'India' }
-    ];
-    this.airports.set(fallback);
-    this.resolveAirports(this.origin().code, this.destination().code);
-  }
 
   private resolveAirports(oCode: string, dCode: string): void {
     const list = this.airports();

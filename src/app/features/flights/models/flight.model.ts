@@ -1,5 +1,16 @@
 import { Airport } from '../../../shared/models/common.model';
 
+export interface AirportOption {
+  id?: number | string;
+  code: string;
+  city: string;
+  airport: string;
+  country: string;
+  name?: string;
+  state?: string;
+  [key: string]: any;
+}
+
 export type TripType = 'ONE_WAY' | 'ROUND_TRIP';
 export type CabinClass = 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS' | 'FIRST';
 
