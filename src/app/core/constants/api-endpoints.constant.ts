@@ -1,3 +1,5 @@
+export const FLIGHT_API_BASE_URL = 'https://www.nirixak.com/uapi/api/flights';
+
 export const API_ENDPOINTS = {
   AUTH: {
     LOGIN: '/auth/login',
@@ -9,6 +11,7 @@ export const API_ENDPOINTS = {
     ME: '/auth/me'
   },
   FLIGHTS: {
+    SEARCH_FLIGHTS_NEW: '/searchFlights_new',
     SEARCH: '/flights/search',
     DETAILS: (id: string | number) => `/flights/${id}`,
     SEAT_MAP: (id: string | number) => `/flights/${id}/seats`,

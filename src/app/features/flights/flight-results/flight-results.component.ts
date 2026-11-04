@@ -493,26 +493,54 @@ export class FlightResultsComponent implements OnInit {
   private loadFlightResults(orig: string, dest: string): void {
     this.isLoading.set(true);
 
-    setTimeout(() => {
-      // Synchronize applied search state to match the searched criteria
-      this.appliedSearch.set({
-        origin: { ...this.origin() },
-        destination: { ...this.destination() },
-        tripType: this.tripType(),
-        departureDate: this.departureDate(),
-        returnDate: this.returnDate(),
-        adults: this.adults(),
-        children: this.children(),
-        infants: this.infants(),
-        cabinClass: this.cabinClass(),
-        selectedFare: this.selectedFare()
-      });
+    const payload = this.flightService.createFlightSearchPayload({
+      origin: this.origin(),
+      destination: this.destination(),
+      departureDate: this.departureDate(),
+      returnDate: this.returnDate(),
+      tripType: this.tripType(),
+      adults: this.adults(),
+      children: this.children(),
+      infants: this.infants(),
+      cabinClass: this.cabinClass()
+    });
 
-      const generated = this.generateRealisticFlights(orig, dest);
-      this.allFlights.set(generated);
-      this.maxPrice.set(Math.max(...generated.map((f) => f.price.total)) + 500);
-      this.isLoading.set(false);
-    }, 400);
+    this.flightService.searchFlightsFromApi(payload).subscribe({
+      next: (flights) => {
+        // Synchronize applied search state to match the searched criteria
+        this.appliedSearch.set({
+          origin: { ...this.origin() },
+          destination: { ...this.destination() },
+          tripType: this.tripType(),
+          departureDate: this.departureDate(),
+          returnDate: this.returnDate(),
+          adults: this.adults(),
+          children: this.children(),
+          infants: this.infants(),
+          cabinClass: this.cabinClass(),
+          selectedFare: this.selectedFare()
+        });
+
+        if (flights && flights.length > 0) {
+          this.allFlights.set(flights);
+          const maxP = Math.max(...flights.map((f) => f.price.total));
+          this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
+        } else {
+          // Fallback if API returns empty list
+          const generated = this.generateRealisticFlights(orig, dest);
+          this.allFlights.set(generated);
+          this.maxPrice.set(Math.max(...generated.map((f) => f.price.total)) + 500);
+        }
+        this.isLoading.set(false);
+      },
+      error: (err) => {
+        console.warn('Flight search API error, serving fallback:', err);
+        const generated = this.generateRealisticFlights(orig, dest);
+        this.allFlights.set(generated);
+        this.maxPrice.set(Math.max(...generated.map((f) => f.price.total)) + 500);
+        this.isLoading.set(false);
+      }
+    });
   }
 
   private generateRealisticFlights(orig: string, dest: string): FlightOffer[] {

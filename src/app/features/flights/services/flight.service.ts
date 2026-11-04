@@ -1,8 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, of, map, catchError } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { StorageService } from '../../../core/services/storage.service';
-import { API_ENDPOINTS } from '../../../core/constants/api-endpoints.constant';
+import { API_ENDPOINTS, FLIGHT_API_BASE_URL } from '../../../core/constants/api-endpoints.constant';
+import { environment } from '../../../../environments/environment';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
@@ -33,6 +34,7 @@ export const POPULAR_AIRPORTS_FALLBACK: AirportOption[] = [
 export class FlightService {
   private readonly apiService = inject(ApiService);
   private readonly storageService = inject(StorageService);
+  private readonly flightApiBaseUrl = environment.flightApiBaseUrl || FLIGHT_API_BASE_URL;
 
   // Signal state for active search parameters and search results
   readonly currentSearch = signal<FlightSearchParams | null>(null);
@@ -218,6 +220,149 @@ export class FlightService {
       origin: oCode.toUpperCase().trim(),
       returnDate: isRoundTrip && criteria.returnDate ? criteria.returnDate : ''
     };
+  }
+
+  /**
+   * Calls the remote flight search API endpoint:
+   * Base URL: https://www.nirixak.com/uapi/api/flights/
+   * Endpoint: /searchFlights_new
+   */
+  searchFlightsFromApi(payload: FlightSearchApiPayload): Observable<FlightOffer[]> {
+    const cleanBase = this.flightApiBaseUrl.endsWith('/')
+      ? this.flightApiBaseUrl.slice(0, -1)
+      : this.flightApiBaseUrl;
+    const cleanEndpoint = API_ENDPOINTS.FLIGHTS.SEARCH_FLIGHTS_NEW.startsWith('/')
+      ? API_ENDPOINTS.FLIGHTS.SEARCH_FLIGHTS_NEW
+      : `/${API_ENDPOINTS.FLIGHTS.SEARCH_FLIGHTS_NEW}`;
+
+    const url = `${cleanBase}${cleanEndpoint}`;
+    this.isLoading.set(true);
+
+    return this.apiService.post<any>(url, payload).pipe(
+      map((response) => {
+        this.isLoading.set(false);
+        const onward = response?.data?.Onward;
+        if (Array.isArray(onward) && onward.length > 0) {
+          const mapped = this.mapApiFlightsToOffers(onward);
+          this.searchResults.set(mapped);
+          return mapped;
+        }
+        return [];
+      }),
+      catchError((error) => {
+        this.isLoading.set(false);
+        console.warn('searchFlights_new API call failed or returned error:', error);
+        return of([]);
+      })
+    );
+  }
+
+  private mapApiFlightsToOffers(onwardList: any[]): FlightOffer[] {
+    return onwardList.map((item, idx) => {
+      const flightInfo = item.flight || {};
+      const segmentsData: any[] = Array.isArray(flightInfo.segments) && flightInfo.segments.length > 0
+        ? flightInfo.segments
+        : [];
+
+      const origAirportInfo = flightInfo.originAirport || {};
+      const destAirportInfo = flightInfo.destinationAirport || {};
+
+      let segments: any[] = [];
+      if (segmentsData.length > 0) {
+        segments = segmentsData.map((seg: any) => {
+          const depTimeStr = seg.Origin?.DepTime || flightInfo.depTime || '';
+          const arrTimeStr = seg.Destination?.ArrTime || flightInfo.arrTime || '';
+          const depTime = depTimeStr.includes('T') ? depTimeStr.split('T')[1].substring(0, 5) : (depTimeStr.substring(0, 5) || '06:00');
+          const arrTime = arrTimeStr.includes('T') ? arrTimeStr.split('T')[1].substring(0, 5) : (arrTimeStr.substring(0, 5) || '08:00');
+
+          const d1 = new Date(depTimeStr);
+          const d2 = new Date(arrTimeStr);
+          const segMins = !isNaN(d1.getTime()) && !isNaN(d2.getTime())
+            ? Math.max(30, Math.round((d2.getTime() - d1.getTime()) / 60000))
+            : 120;
+
+          return {
+            flightNumber: `${seg.Airline?.AirlineCode || ''} ${seg.Airline?.FlightNumber || ''}`.trim() || 'FL 101',
+            airlineCode: seg.Airline?.AirlineCode || 'AI',
+            airlineName: seg.Airline?.AirlineName || 'Airlines',
+            airlineLogoUrl: seg.Airline?.AirlineLogo || undefined,
+            departureAirport: {
+              code: seg.Origin?.Airport?.AirportCode || origAirportInfo.AirportCode || 'ORIG',
+              name: seg.Origin?.Airport?.AirportName || origAirportInfo.AirportName || 'Departure Airport',
+              city: seg.Origin?.Airport?.CityName || origAirportInfo.CityName || 'City',
+              country: origAirportInfo.Country || 'India'
+            },
+            arrivalAirport: {
+              code: seg.Destination?.Airport?.AirportCode || destAirportInfo.AirportCode || 'DEST',
+              name: seg.Destination?.Airport?.AirportName || destAirportInfo.AirportName || 'Arrival Airport',
+              city: seg.Destination?.Airport?.CityName || destAirportInfo.CityName || 'City',
+              country: destAirportInfo.Country || 'India'
+            },
+            departureTime: depTime,
+            arrivalTime: arrTime,
+            durationMinutes: segMins,
+            aircraft: seg.Equipment ? `Boeing/Airbus ${seg.Equipment}` : 'Airbus A320'
+          };
+        });
+      } else {
+        const depTimeStr = flightInfo.depTime || '';
+        const arrTimeStr = flightInfo.arrTime || '';
+        const depTime = depTimeStr.includes('T') ? depTimeStr.split('T')[1].substring(0, 5) : '06:00';
+        const arrTime = arrTimeStr.includes('T') ? arrTimeStr.split('T')[1].substring(0, 5) : '08:00';
+
+        segments = [{
+          flightNumber: 'AI 402',
+          airlineCode: 'AI',
+          airlineName: 'Air India',
+          departureAirport: {
+            code: origAirportInfo.AirportCode || 'ORIG',
+            name: origAirportInfo.AirportName || 'Departure Airport',
+            city: origAirportInfo.CityName || 'City',
+            country: 'India'
+          },
+          arrivalAirport: {
+            code: destAirportInfo.AirportCode || 'DEST',
+            name: destAirportInfo.AirportName || 'Arrival Airport',
+            city: destAirportInfo.CityName || 'City',
+            country: 'India'
+          },
+          departureTime: depTime,
+          arrivalTime: arrTime,
+          durationMinutes: 120,
+          aircraft: 'Airbus A320'
+        }];
+      }
+
+      const depD = new Date(flightInfo.depTime);
+      const arrD = new Date(flightInfo.arrTime);
+      const totalDuration = !isNaN(depD.getTime()) && !isNaN(arrD.getTime())
+        ? Math.max(30, Math.round((arrD.getTime() - depD.getTime()) / 60000))
+        : segments.reduce((sum, s) => sum + (s.durationMinutes || 0), 0);
+
+      const totalPrice = Number(item.prices?.TotalPrice) || 4500;
+      const baseFare = Number(item.prices?.BaseFare) || Math.round(totalPrice * 0.8);
+      const taxes = Number(item.prices?.Taxes) || (totalPrice - baseFare);
+
+      return {
+        id: item.unique_id || `FL-API-${idx}`,
+        segments,
+        totalDurationMinutes: totalDuration,
+        stops: Math.max(0, segments.length - 1),
+        cabinClass: 'ECONOMY',
+        price: {
+          basePrice: baseFare,
+          taxes,
+          total: totalPrice,
+          currency: item.prices?.Currency || 'INR'
+        },
+        availableSeats: 9,
+        refundable: true,
+        baggageAllowance: {
+          cabin: '7 Kg (1 pc)',
+          checkIn: '15 Kg (1 pc)'
+        }
+      };
+    });
   }
 
   searchFlights(params: FlightSearchParams): Observable<ApiResponse<FlightOffer[]>> {
