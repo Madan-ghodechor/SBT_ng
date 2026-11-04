@@ -2,14 +2,14 @@
   class="date-tile-trigger"
   [class.active-tile]="isOpen"
   [class.empty-state]="!selectedDate"
-  [class.iso-mode]="displayFormat === 'iso'"
+  [class.iso-mode]="displayFormat === 'iso' || displayFormat === 'dmy'"
   (click)="toggleCalendar($event)"
 >
   <!-- Label with optional arrow and remove button -->
   <span class="tile-label">
     <span class="label-text-wrapper">
       {{ label }}
-      @if (displayFormat !== 'iso') {
+      @if (displayFormat !== 'iso' && displayFormat !== 'dmy') {
         <span class="label-arrow">▼</span>
       }
     </span>
@@ -26,11 +26,11 @@
     }
   </span>
 
-  <!-- Date Display -->
+  <!-- Date Display: Supports DD MM YYYY format -->
   @if (selectedDate) {
-    @if (displayFormat === 'iso') {
-      <div class="tile-date-display iso-format">
-        <span class="iso-date-text">{{ selectedDate }}</span>
+    @if (displayFormat === 'iso' || displayFormat === 'dmy') {
+      <div class="tile-date-display dmy-format">
+        <span class="dmy-date-text">{{ formattedDDMMYYYY() }}</span>
       </div>
     } @else {
       <div class="tile-date-display">
@@ -44,7 +44,7 @@
     <!-- Empty / Placeholder State -->
     <div class="tile-empty-placeholder">
       <div class="tile-main-prompt" [title]="displayEmptyPrompt()">{{ displayEmptyPrompt() }}</div>
-      @if (displayFormat !== 'iso') {
+      @if (displayFormat !== 'iso' && displayFormat !== 'dmy') {
         <div class="tile-subtext" [title]="displayEmptySubtext()">{{ displayEmptySubtext() }}</div>
       }
     </div>

@@ -106,8 +106,18 @@ export class FlightResultsComponent implements OnInit {
     return c;
   });
 
+  readonly tripTypeOptions: { type: TripType; label: string }[] = [
+    { type: 'ONE_WAY', label: 'One Way' },
+    { type: 'ROUND_TRIP', label: 'Round Trip' }
+  ];
+
+  readonly tripTypeDisplay = computed(() => {
+    return this.tripType() === 'ROUND_TRIP' ? 'Round Trip' : 'One Way';
+  });
+
   // Active Dropdowns
-  readonly activeTile = signal<'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin' | null>(null);
+  readonly activeTile = signal<'tripType' | 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin' | null>(null);
+  readonly showTripTypePicker = signal<boolean>(false);
   readonly showOriginPicker = signal<boolean>(false);
   readonly showDestPicker = signal<boolean>(false);
   readonly showTravellerPicker = signal<boolean>(false);
@@ -652,7 +662,7 @@ export class FlightResultsComponent implements OnInit {
   // -------------------------------------------------------------
   // SEARCH MODIFICATION ACTIONS
   // -------------------------------------------------------------
-  toggleTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin'): void {
+  toggleTile(tile: 'tripType' | 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin'): void {
     if (this.activeTile() === tile) {
       this.closeAllPickers();
     } else {
@@ -660,8 +670,9 @@ export class FlightResultsComponent implements OnInit {
     }
   }
 
-  openTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin'): void {
+  openTile(tile: 'tripType' | 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin'): void {
     this.activeTile.set(tile);
+    this.showTripTypePicker.set(tile === 'tripType');
     this.showOriginPicker.set(tile === 'from');
     this.showDestPicker.set(tile === 'to');
     this.showTravellerPicker.set(tile === 'travellers');
@@ -670,6 +681,7 @@ export class FlightResultsComponent implements OnInit {
 
   closeAllPickers(): void {
     this.activeTile.set(null);
+    this.showTripTypePicker.set(false);
     this.showOriginPicker.set(false);
     this.showDestPicker.set(false);
     this.showTravellerPicker.set(false);
@@ -727,11 +739,13 @@ export class FlightResultsComponent implements OnInit {
     }
   }
 
-  onTripTypeSelect(event: Event): void {
-    const val = (event.target as HTMLSelectElement).value as TripType;
-    this.setTripType(val);
-    if (val === 'ROUND_TRIP' && !this.returnDate()) {
-      this.openTile('return');
+  selectTripType(type: TripType): void {
+    this.setTripType(type);
+    this.closeAllPickers();
+    if (type === 'ROUND_TRIP' && !this.returnDate()) {
+      setTimeout(() => {
+        this.openTile('return');
+      }, 50);
     }
   }
 

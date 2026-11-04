@@ -41,7 +41,7 @@ export interface CalendarMonth {
 })
 export class DatePickerComponent implements OnInit {
   @Input() label: string = 'Departure';
-  @Input() displayFormat: 'standard' | 'iso' = 'standard';
+  @Input() displayFormat: 'standard' | 'iso' | 'dmy' = 'standard';
 
   // Signals backing all inputs to guarantee 100% computed reactivity
   readonly selectedDateSig = signal<string>('');
@@ -199,6 +199,16 @@ export class DatePickerComponent implements OnInit {
   readonly yearShort = computed(() => {
     const d = this.parsedSelected();
     return d ? `'${d.getFullYear().toString().slice(-2)}` : '';
+  });
+
+  // Formatted as "DD MM YYYY" (e.g. "04 Nov 2026")
+  readonly formattedDDMMYYYY = computed(() => {
+    const d = this.parsedSelected();
+    if (!d) return '';
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = d.toLocaleString('en-US', { month: 'short' });
+    const year = d.getFullYear();
+    return `${day} ${month} ${year}`;
   });
 
   readonly monthYear = computed(() => {

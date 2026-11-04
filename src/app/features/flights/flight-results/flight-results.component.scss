@@ -45,64 +45,39 @@
     position: relative;
     overflow: visible;
 
-    // 1. Trip Type Select Dropdown Tile
+    // 1. Trip Type Custom Select Dropdown Tile
     .trip-type-tile {
-      padding: 5px 10px;
+      padding: 5px 12px;
+      cursor: pointer;
+      position: relative;
 
-      .trip-type-select-wrap {
-        position: relative;
+      .trip-type-display {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         width: 100%;
-        cursor: pointer;
+        gap: 6px;
 
-        .trip-type-select {
-          width: 100%;
-          font-family: inherit;
+        .tile-value {
           font-size: 13px;
           font-weight: 700;
           color: #111827;
-          background: transparent;
-          border: none;
-          outline: none;
-          cursor: pointer;
-          appearance: none;
-          -webkit-appearance: none;
-          -moz-appearance: none;
-          padding-right: 14px;
           line-height: 1.2;
-          z-index: 2;
-
-          option {
-            font-size: 13px;
-            font-weight: 600;
-            color: #111827;
-            background: #ffffff;
-            padding: 6px 10px;
-          }
-
-          &:focus {
-            outline: none;
-          }
+          white-space: nowrap;
         }
 
         .select-chevron {
-          position: absolute;
-          right: 0;
-          top: 50%;
-          transform: translateY(-50%);
           width: 10px;
           height: 10px;
-          color: #111827;
-          pointer-events: none;
-          transition: transform $transition-fast;
-          z-index: 1;
-        }
-      }
+          color: #6b7280;
+          transition: transform 0.2s ease, color 0.15s ease;
+          flex-shrink: 0;
 
-      &:focus-within {
-        border-color: #0084ff;
-        box-shadow: 0 0 0 1px #0084ff;
+          &.open {
+            transform: rotate(180deg);
+            color: #0084ff;
+          }
+        }
       }
     }
 
@@ -330,11 +305,13 @@
           margin: 0 !important;
           padding: 0 !important;
 
+          .dmy-date-text,
           .iso-date-text {
             font-size: 13px !important;
             font-weight: 700 !important;
             color: #111827 !important;
             line-height: 1.2 !important;
+            white-space: nowrap !important;
           }
 
           .day-number {
@@ -422,6 +399,60 @@
 
         &:active {
           transform: scale(0.98);
+        }
+      }
+    }
+  }
+
+  // Trip Type Popup Menu Modal
+  .trip-type-popup-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 150px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+    padding: 6px;
+    z-index: 100;
+    animation: popupFadeIn 0.15s ease-out;
+
+    .trip-type-options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+
+      .trip-type-option-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 12px;
+        background: transparent;
+        border: none;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        color: #111827;
+        cursor: pointer;
+        text-align: left;
+        transition: background 0.12s ease;
+
+        &:hover {
+          background: #f3f4f6;
+        }
+
+        &.active {
+          background: #eff6ff;
+          color: #0084ff;
+          font-weight: 700;
+        }
+
+        .check-icon {
+          font-size: 13px;
+          color: #0084ff;
+          font-weight: 700;
         }
       }
     }

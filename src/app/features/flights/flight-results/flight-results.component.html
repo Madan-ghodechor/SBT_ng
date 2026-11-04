@@ -6,23 +6,52 @@
     <div class="container">
       <!-- Main Input Tiles Row -->
       <div class="search-tiles-row">
-        <!-- 1. TRIP TYPE SELECT DROPDOWN TILE -->
-        <div class="strip-tile trip-type-tile">
+        <!-- 1. TRIP TYPE CUSTOM SELECT DROPDOWN TILE -->
+        <div
+          class="strip-tile trip-type-tile"
+          [class.active-tile]="activeTile() === 'tripType'"
+          (click)="toggleTile('tripType')"
+        >
           <span class="tile-label">TRIP TYPE</span>
-          <div class="trip-type-select-wrap">
-            <select
-              class="trip-type-select"
-              [value]="tripType()"
-              (change)="onTripTypeSelect($event)"
-              aria-label="Trip Type"
+          <div class="tile-main-text trip-type-display">
+            <span class="tile-value">{{ tripTypeDisplay() }}</span>
+            <svg
+              class="select-chevron"
+              [class.open]="activeTile() === 'tripType'"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
             >
-              <option value="ONE_WAY">One Way</option>
-              <option value="ROUND_TRIP">Round Trip</option>
-            </select>
-            <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </div>
+
+          <!-- Custom Trip Type Dropdown Popup Modal -->
+          @if (showTripTypePicker()) {
+            <div
+              class="trip-type-popup-menu"
+              appClickOutside
+              (clickOutside)="closeAllPickers()"
+              (click)="$event.stopPropagation()"
+            >
+              <div class="trip-type-options-list">
+                @for (opt of tripTypeOptions; track opt.type) {
+                  <button
+                    type="button"
+                    class="trip-type-option-item"
+                    [class.active]="tripType() === opt.type"
+                    (click)="selectTripType(opt.type); $event.stopPropagation()"
+                  >
+                    <span class="option-name">{{ opt.label }}</span>
+                    @if (tripType() === opt.type) {
+                      <span class="check-icon">✓</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          }
         </div>
 
         <!-- 2. FROM TILE -->
@@ -99,7 +128,7 @@
           class="strip-date-tile departure-tile"
           [class.active-date-tile]="activeTile() === 'departure'"
           label="DEPART"
-          displayFormat="iso"
+          displayFormat="dmy"
           [selectedDate]="departureDate()"
           [minDate]="todayIso"
           [isOpen]="activeTile() === 'departure'"
@@ -113,7 +142,7 @@
           class="strip-date-tile return-tile"
           [class.active-date-tile]="activeTile() === 'return'"
           label="RETURN"
-          displayFormat="iso"
+          displayFormat="dmy"
           emptyPrompt="Select Return"
           [selectedDate]="returnDate()"
           [minDate]="departureDate()"
