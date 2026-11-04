@@ -18,13 +18,15 @@
 // 1. SEARCH MODIFICATION BAR (Top Input Forms Strip)
 // =============================================================================
 .search-strip-wrapper {
+  position: sticky;
+  top: 56px;
+  z-index: 1000;
   background: #ffffff;
   color: #0f172a;
   padding: 10px 0;
   border-bottom: 1px solid #e5e7eb;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  position: relative;
-  z-index: 40;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 0.2s ease;
 
   .container {
     max-width: 1280px;
