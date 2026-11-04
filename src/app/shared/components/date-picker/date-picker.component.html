@@ -2,13 +2,16 @@
   class="date-tile-trigger"
   [class.active-tile]="isOpen"
   [class.empty-state]="!selectedDate"
+  [class.iso-mode]="displayFormat === 'iso'"
   (click)="toggleCalendar($event)"
 >
   <!-- Label with optional arrow and remove button -->
   <span class="tile-label">
     <span class="label-text-wrapper">
       {{ label }}
-      <span class="label-arrow">▼</span>
+      @if (displayFormat !== 'iso') {
+        <span class="label-arrow">▼</span>
+      }
     </span>
     @if (showRemoveBtn && selectedDate) {
       <button
@@ -23,19 +26,27 @@
     }
   </span>
 
-  <!-- Date Display (When date selected - MMT Signature Typography) -->
+  <!-- Date Display -->
   @if (selectedDate) {
-    <div class="tile-date-display">
-      <span class="day-number">{{ dayNumber() }}</span>
-      <span class="month-name">{{ monthName() }}</span>
-      <span class="year-num">{{ yearShort() }}</span>
-    </div>
-    <div class="tile-subtext" [title]="subtext || weekday()">{{ subtext || weekday() }}</div>
+    @if (displayFormat === 'iso') {
+      <div class="tile-date-display iso-format">
+        <span class="iso-date-text">{{ selectedDate }}</span>
+      </div>
+    } @else {
+      <div class="tile-date-display">
+        <span class="day-number">{{ dayNumber() }}</span>
+        <span class="month-name">{{ monthName() }}</span>
+        <span class="year-num">{{ yearShort() }}</span>
+      </div>
+      <div class="tile-subtext" [title]="subtext || weekday()">{{ subtext || weekday() }}</div>
+    }
   } @else {
-    <!-- Empty / Placeholder State (MakeMyTrip Signature) -->
+    <!-- Empty / Placeholder State -->
     <div class="tile-empty-placeholder">
       <div class="tile-main-prompt" [title]="displayEmptyPrompt()">{{ displayEmptyPrompt() }}</div>
-      <div class="tile-subtext" [title]="displayEmptySubtext()">{{ displayEmptySubtext() }}</div>
+      @if (displayFormat !== 'iso') {
+        <div class="tile-subtext" [title]="displayEmptySubtext()">{{ displayEmptySubtext() }}</div>
+      }
     </div>
   }
 

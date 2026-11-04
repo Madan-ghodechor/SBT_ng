@@ -100,11 +100,18 @@ export class FlightResultsComponent implements OnInit {
     return parts.join(', ');
   });
 
+  readonly cabinClassDisplay = computed(() => {
+    const c = this.cabinClass();
+    if (c === 'Economy') return 'Economy/Premium Economy';
+    return c;
+  });
+
   // Active Dropdowns
-  readonly activeTile = signal<'from' | 'to' | 'departure' | 'return' | 'travellers' | null>(null);
+  readonly activeTile = signal<'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin' | null>(null);
   readonly showOriginPicker = signal<boolean>(false);
   readonly showDestPicker = signal<boolean>(false);
   readonly showTravellerPicker = signal<boolean>(false);
+  readonly showCabinPicker = signal<boolean>(false);
 
   // Airports list for autocomplete
   readonly airports = signal<AutocompleteOption[]>([]);
@@ -645,7 +652,7 @@ export class FlightResultsComponent implements OnInit {
   // -------------------------------------------------------------
   // SEARCH MODIFICATION ACTIONS
   // -------------------------------------------------------------
-  toggleTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers'): void {
+  toggleTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin'): void {
     if (this.activeTile() === tile) {
       this.closeAllPickers();
     } else {
@@ -653,11 +660,12 @@ export class FlightResultsComponent implements OnInit {
     }
   }
 
-  openTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers'): void {
+  openTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'cabin'): void {
     this.activeTile.set(tile);
     this.showOriginPicker.set(tile === 'from');
     this.showDestPicker.set(tile === 'to');
     this.showTravellerPicker.set(tile === 'travellers');
+    this.showCabinPicker.set(tile === 'cabin');
   }
 
   closeAllPickers(): void {
@@ -665,6 +673,7 @@ export class FlightResultsComponent implements OnInit {
     this.showOriginPicker.set(false);
     this.showDestPicker.set(false);
     this.showTravellerPicker.set(false);
+    this.showCabinPicker.set(false);
   }
 
   selectOrigin(item: AutocompleteOption): void {
@@ -741,6 +750,7 @@ export class FlightResultsComponent implements OnInit {
 
   setCabinClass(name: 'Economy' | 'Premium Economy' | 'Business' | 'First Class'): void {
     this.cabinClass.set(name);
+    this.closeAllPickers();
   }
 
   executeSearch(): void {

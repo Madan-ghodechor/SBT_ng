@@ -33,8 +33,7 @@
         >
           <span class="tile-label">FROM</span>
           <div class="tile-main-text">
-            <span class="city-name">{{ origin().city }}</span>
-            <span class="airport-code">{{ origin().code }}</span>
+            <span class="city-name">{{ origin().city }}, {{ origin().country }}</span>
           </div>
 
           <!-- Origin Autocomplete Popup -->
@@ -51,9 +50,9 @@
           }
         </div>
 
-        <!-- 3. SEPARATE SWAP BOX -->
+        <!-- 3. SEPARATE SWAP ARROWS (HORIZONTAL ⇄) -->
         <div
-          class="strip-tile swap-tile"
+          class="swap-tile"
           (click)="swapAirports(); $event.stopPropagation()"
           title="Swap Origin and Destination"
           aria-label="Swap Origin and Destination Cities"
@@ -65,12 +64,12 @@
             aria-hidden="true"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="swap-icon">
-              <path d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+              <path d="M4 8h16M16 4l4 4-4 4M20 16H4m4 4l-4-4 4-4" />
             </svg>
           </button>
         </div>
 
-        <!-- TO TILE -->
+        <!-- 4. TO TILE -->
         <div
           class="strip-tile to-tile"
           [class.active-tile]="activeTile() === 'to'"
@@ -78,8 +77,7 @@
         >
           <span class="tile-label">TO</span>
           <div class="tile-main-text">
-            <span class="city-name">{{ destination().city }}</span>
-            <span class="airport-code">{{ destination().code }}</span>
+            <span class="city-name">{{ destination().city }}, {{ destination().country }}</span>
           </div>
 
           <!-- Destination Autocomplete Popup -->
@@ -101,6 +99,7 @@
           class="strip-date-tile departure-tile"
           [class.active-date-tile]="activeTile() === 'departure'"
           label="DEPART"
+          displayFormat="iso"
           [selectedDate]="departureDate()"
           [minDate]="todayIso"
           [isOpen]="activeTile() === 'departure'"
@@ -114,6 +113,8 @@
           class="strip-date-tile return-tile"
           [class.active-date-tile]="activeTile() === 'return'"
           label="RETURN"
+          displayFormat="iso"
+          emptyPrompt="Select Return"
           [selectedDate]="returnDate()"
           [minDate]="departureDate()"
           [rangeStartDate]="departureDate()"
@@ -129,18 +130,18 @@
           (addReturnClicked)="setTripType('ROUND_TRIP'); openTile('return')"
         />
 
-        <!-- TRAVELLERS & CLASS TILE -->
+        <!-- 7. TRAVELLERS TILE -->
         <div
           class="strip-tile travellers-tile"
           [class.active-tile]="activeTile() === 'travellers'"
           (click)="toggleTile('travellers')"
         >
-          <span class="tile-label">PASSENGERS & CLASS</span>
+          <span class="tile-label">TRAVELLERS</span>
           <div class="tile-main-text">
-            <span class="traveller-count">{{ totalTravellers() }} Traveller{{ totalTravellers() > 1 ? 's' : '' }}, {{ cabinClass() }}</span>
+            <span class="tile-value">{{ travellersSummary() }}</span>
           </div>
 
-          <!-- Travellers & Cabin Class Dropdown Modal -->
+          <!-- Travellers Steppers Modal -->
           @if (showTravellerPicker()) {
             <div
               class="traveller-popup-menu"
@@ -221,23 +222,6 @@
                 </div>
               </div>
 
-              <!-- Cabin Class Selection -->
-              <div class="popup-section cabin-selection">
-                <span class="section-title">CHOOSE CABIN CLASS</span>
-                <div class="class-chips-grid">
-                  @for (opt of classOptions; track opt.name) {
-                    <button
-                      type="button"
-                      class="class-chip"
-                      [class.active]="cabinClass() === opt.name"
-                      (click)="setCabinClass(opt.name)"
-                    >
-                      <span class="chip-name">{{ opt.name }}</span>
-                    </button>
-                  }
-                </div>
-              </div>
-
               <div class="popup-footer">
                 <button type="button" class="btn-apply-travellers" (click)="closeAllPickers()">
                   APPLY
@@ -247,7 +231,45 @@
           }
         </div>
 
-        <!-- SEARCH ACTION BUTTON -->
+        <!-- 8. CABIN CLASS TILE -->
+        <div
+          class="strip-tile cabin-tile"
+          [class.active-tile]="activeTile() === 'cabin'"
+          (click)="toggleTile('cabin')"
+        >
+          <span class="tile-label">CABIN CLASS</span>
+          <div class="tile-main-text">
+            <span class="tile-value">{{ cabinClassDisplay() }}</span>
+          </div>
+
+          <!-- Cabin Class Dropdown Modal -->
+          @if (showCabinPicker()) {
+            <div
+              class="cabin-popup-menu"
+              appClickOutside
+              (clickOutside)="closeAllPickers()"
+              (click)="$event.stopPropagation()"
+            >
+              <div class="cabin-options-list">
+                @for (opt of classOptions; track opt.name) {
+                  <button
+                    type="button"
+                    class="cabin-option-item"
+                    [class.active]="cabinClass() === opt.name"
+                    (click)="setCabinClass(opt.name)"
+                  >
+                    <span class="option-name">{{ opt.name === 'Economy' ? 'Economy/Premium Economy' : opt.name }}</span>
+                    @if (cabinClass() === opt.name) {
+                      <span class="check-icon">✓</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- 9. SEARCH ACTION BUTTON -->
         <div class="search-btn-box">
           <button
             type="button"

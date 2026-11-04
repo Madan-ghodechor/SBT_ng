@@ -41,6 +41,7 @@ export interface CalendarMonth {
 })
 export class DatePickerComponent implements OnInit {
   @Input() label: string = 'Departure';
+  @Input() displayFormat: 'standard' | 'iso' = 'standard';
 
   // Signals backing all inputs to guarantee 100% computed reactivity
   readonly selectedDateSig = signal<string>('');
