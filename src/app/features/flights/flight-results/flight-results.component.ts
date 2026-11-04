@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed, effect } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -119,15 +119,6 @@ export class FlightResultsComponent implements OnInit {
   // Centralized airports autocomplete state from FlightService
   readonly airports = this.flightService.airports;
   readonly isLoadingAirports = this.flightService.isLoadingAirports;
-
-  constructor() {
-    effect(() => {
-      const list = this.airports();
-      if (list.length > 0) {
-        this.resolveAirports(this.origin().code, this.destination().code);
-      }
-    });
-  }
 
   // -------------------------------------------------------------
   // 2. FARE CALENDAR / DATE CAROUSEL STATE
@@ -327,8 +318,6 @@ export class FlightResultsComponent implements OnInit {
   // LIFECYCLE
   // -------------------------------------------------------------
   ngOnInit(): void {
-    this.flightService.ensureAirportsLoaded();
-
     this.route.queryParams.subscribe((params) => {
       const oCode = params['origin'] || 'DEL';
       const dCode = params['dest'] || 'BOM';
@@ -352,6 +341,11 @@ export class FlightResultsComponent implements OnInit {
       // Load flights for this route
       this.loadFlightResults(oCode, dCode);
     });
+
+    // Ensure airports are loaded in background without blocking or looping
+    this.flightService.ensureAirportsLoaded().subscribe(() => {
+      this.resolveAirports(this.origin().code, this.destination().code);
+    });
   }
 
   // -------------------------------------------------------------
@@ -360,26 +354,45 @@ export class FlightResultsComponent implements OnInit {
 
   private resolveAirports(oCode: string, dCode: string): void {
     const list = this.airports();
-    if (!list.length) return;
 
     const foundO = list.find((a) => a.code.toUpperCase() === oCode.toUpperCase());
-    if (foundO) {
-      this.origin.set({
-        code: foundO.code,
-        city: foundO.city || foundO.name || 'City',
-        airport: foundO.airport || 'Airport',
-        country: foundO.country || 'India'
-      });
+    const nextO: AirportOption = foundO
+      ? {
+          code: foundO.code,
+          city: foundO.city || foundO.name || foundO.code,
+          airport: foundO.airport || `${foundO.code} Airport`,
+          country: foundO.country || 'India'
+        }
+      : {
+          code: oCode.toUpperCase(),
+          city: oCode.toUpperCase(),
+          airport: `${oCode.toUpperCase()} Airport`,
+          country: 'India'
+        };
+
+    const curO = this.origin();
+    if (curO.code !== nextO.code || curO.city !== nextO.city) {
+      this.origin.set(nextO);
     }
 
     const foundD = list.find((a) => a.code.toUpperCase() === dCode.toUpperCase());
-    if (foundD) {
-      this.destination.set({
-        code: foundD.code,
-        city: foundD.city || foundD.name || 'City',
-        airport: foundD.airport || 'Airport',
-        country: foundD.country || 'India'
-      });
+    const nextD: AirportOption = foundD
+      ? {
+          code: foundD.code,
+          city: foundD.city || foundD.name || foundD.code,
+          airport: foundD.airport || `${foundD.code} Airport`,
+          country: foundD.country || 'India'
+        }
+      : {
+          code: dCode.toUpperCase(),
+          city: dCode.toUpperCase(),
+          airport: `${dCode.toUpperCase()} Airport`,
+          country: 'India'
+        };
+
+    const curD = this.destination();
+    if (curD.code !== nextD.code || curD.city !== nextD.city) {
+      this.destination.set(nextD);
     }
   }
 

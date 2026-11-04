@@ -44,6 +44,7 @@ export class FlightService {
   readonly airports = signal<AirportOption[]>([]);
   readonly isLoadingAirports = signal<boolean>(false);
   private isFetchingAirports = false;
+  private fetchAirports$?: Observable<AirportOption[]>;
 
   constructor() {
     this.hydrateAirportsFromState();
@@ -66,16 +67,14 @@ export class FlightService {
    * If already loaded, immediately serves from state without redundant API calls.
    * If empty or only default fallback, calls API and caches in state & storage.
    */
-  ensureAirportsLoaded(): void {
+  ensureAirportsLoaded(): Observable<AirportOption[]> {
     if (this.airports().length > POPULAR_AIRPORTS_FALLBACK.length) {
-      return; // Already loaded from state, zero API calls
+      return of(this.airports());
     }
 
-    if (this.isFetchingAirports) {
-      return;
-    }
-
-    this.fetchAndStoreAirports().subscribe();
+    const obs = this.fetchAndStoreAirports();
+    obs.subscribe();
+    return obs;
   }
 
   /**
@@ -86,14 +85,19 @@ export class FlightService {
       return of(this.airports());
     }
 
+    if (this.fetchAirports$) {
+      return this.fetchAirports$;
+    }
+
     this.isFetchingAirports = true;
     this.isLoadingAirports.set(true);
 
-    return new Observable<AirportOption[]>((observer) => {
+    this.fetchAirports$ = new Observable<AirportOption[]>((observer) => {
       this.getAllAirportsFromApi().subscribe({
         next: (data) => {
           this.isFetchingAirports = false;
           this.isLoadingAirports.set(false);
+          this.fetchAirports$ = undefined;
 
           if (Array.isArray(data) && data.length > 0) {
             const parsed = this.processAirportData(data);
@@ -115,6 +119,7 @@ export class FlightService {
         error: (err) => {
           this.isFetchingAirports = false;
           this.isLoadingAirports.set(false);
+          this.fetchAirports$ = undefined;
           console.warn('Could not load airports from API, serving from state/fallback:', err);
           if (this.airports().length === 0) {
             this.airports.set(POPULAR_AIRPORTS_FALLBACK);
@@ -124,6 +129,8 @@ export class FlightService {
         }
       });
     });
+
+    return this.fetchAirports$;
   }
 
   private processAirportData(data: any[]): AirportOption[] {
