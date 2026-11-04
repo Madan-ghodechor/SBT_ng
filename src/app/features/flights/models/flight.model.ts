@@ -14,6 +14,19 @@ export interface AirportOption {
 export type TripType = 'ONE_WAY' | 'ROUND_TRIP';
 export type CabinClass = 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS' | 'FIRST';
 
+export interface FlightSearchApiPayload {
+  JourneyType: number;       // 1 = OneWay, 2 = RoundTrip
+  adultCount: number;
+  cabinClass: string;        // "Economy" | "Premium Economy" | "Business" | "First Class"
+  childCount: number;
+  departureDate: string;     // "YYYY-MM-DD"
+  destination: string;       // IATA Airport Code e.g. "BOM"
+  flighttype: 'Domestic' | 'International';
+  infantCount: number;
+  origin: string;            // IATA Airport Code e.g. "PNQ"
+  returnDate: string;        // "YYYY-MM-DD" or ""
+}
+
 export interface FlightSearchParams {
   origin: string; // airport code e.g. DEL
   destination: string; // airport code e.g. BOM

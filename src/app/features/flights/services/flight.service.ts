@@ -4,7 +4,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { StorageService } from '../../../core/services/storage.service';
 import { API_ENDPOINTS } from '../../../core/constants/api-endpoints.constant';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { FlightOffer, FlightSearchParams, AirportOption } from '../models/flight.model';
+import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 
 const STORAGE_AIRPORTS_KEY = 'sbt_airports_cache';
@@ -177,6 +177,47 @@ export class FlightService {
     });
 
     return unique;
+  }
+
+  /**
+   * Constructs the backend flight search API payload:
+   * JourneyType (1 for OneWay, 2 for RoundTrip), adultCount, childCount, infantCount,
+   * origin, destination, departureDate, returnDate, cabinClass, flighttype
+   */
+  createFlightSearchPayload(criteria: {
+    origin: string | AirportOption;
+    destination: string | AirportOption;
+    departureDate: string;
+    returnDate?: string;
+    tripType?: TripType;
+    adults?: number;
+    children?: number;
+    infants?: number;
+    cabinClass?: string;
+  }): FlightSearchApiPayload {
+    const oCode = typeof criteria.origin === 'string' ? criteria.origin : criteria.origin.code;
+    const dCode = typeof criteria.destination === 'string' ? criteria.destination : criteria.destination.code;
+    const oCountry = typeof criteria.origin === 'object' ? criteria.origin.country : 'India';
+    const dCountry = typeof criteria.destination === 'object' ? criteria.destination.country : 'India';
+
+    const isDomestic =
+      (!oCountry || oCountry.toLowerCase() === 'india') &&
+      (!dCountry || dCountry.toLowerCase() === 'india');
+
+    const isRoundTrip = criteria.tripType === 'ROUND_TRIP' || Boolean(criteria.returnDate);
+
+    return {
+      JourneyType: isRoundTrip ? 2 : 1,
+      adultCount: criteria.adults ?? 1,
+      cabinClass: criteria.cabinClass || 'Economy',
+      childCount: criteria.children ?? 0,
+      departureDate: criteria.departureDate,
+      destination: dCode.toUpperCase().trim(),
+      flighttype: isDomestic ? 'Domestic' : 'International',
+      infantCount: criteria.infants ?? 0,
+      origin: oCode.toUpperCase().trim(),
+      returnDate: isRoundTrip && criteria.returnDate ? criteria.returnDate : ''
+    };
   }
 
   searchFlights(params: FlightSearchParams): Observable<ApiResponse<FlightOffer[]>> {
