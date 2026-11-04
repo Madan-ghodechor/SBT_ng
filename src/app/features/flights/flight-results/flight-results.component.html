@@ -303,8 +303,10 @@
           <button
             type="button"
             class="btn-search-flights"
+            [class.btn-disabled]="!canSearch()"
+            [disabled]="!canSearch()"
             (click)="executeSearch()"
-            title="Search Flights"
+            [title]="canSearch() ? 'Search Flights with updated criteria' : 'Modify any search criteria to enable search'"
           >
             <span>SEARCH</span>
           </button>
@@ -320,7 +322,7 @@
               type="button"
               class="fare-chip"
               [class.selected]="selectedFare() === f.id"
-              (click)="selectedFare.set(f.id); executeSearch()"
+              (click)="selectSpecialFare(f.id)"
             >
               <span class="fare-dot"></span>
               <span class="fare-text">{{ f.label }}</span>
@@ -433,7 +435,7 @@
 
         <!-- Stops Filter -->
         <div class="filter-box">
-          <h4 class="box-title">Stops From {{ origin().city }}</h4>
+          <h4 class="box-title">Stops From {{ appliedSearch().origin.city }}</h4>
           <div class="checkbox-group">
             <label class="custom-checkbox">
               <input
@@ -460,7 +462,7 @@
 
         <!-- Departure Time Slots Filter -->
         <div class="filter-box">
-          <h4 class="box-title">Departure From {{ origin().city }}</h4>
+          <h4 class="box-title">Departure From {{ appliedSearch().origin.city }}</h4>
           <div class="time-slots-grid">
             <button
               type="button"
@@ -507,7 +509,7 @@
 
         <!-- Arrival Time Slots Filter -->
         <div class="filter-box">
-          <h4 class="box-title">Arrival At {{ destination().city }}</h4>
+          <h4 class="box-title">Arrival At {{ appliedSearch().destination.city }}</h4>
           <div class="time-slots-grid">
             <button
               type="button"
@@ -599,10 +601,10 @@
         <div class="results-banner">
           <div class="banner-left">
             <h2 class="route-heading">
-              Flights from {{ origin().city }} to {{ destination().city }}
+              Flights from {{ appliedSearch().origin.city }} to {{ appliedSearch().destination.city }}
             </h2>
             <p class="search-meta">
-              {{ formatDateDisplay(departureDate()) }} &bull; {{ totalTravellers() }} Traveller{{ totalTravellers() > 1 ? 's' : '' }} &bull; {{ cabinClass() }}
+              {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
             </p>
           </div>
           <div class="banner-right">
@@ -828,18 +830,18 @@
                           <div class="point-box">
                             <span class="city">{{ flight.segments[0].departureAirport.city }}</span>
                             <span class="time">{{ flight.segments[0].departureTime }}</span>
-                            <span class="date">{{ formatDateDisplay(departureDate()) }}</span>
+                            <span class="date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
                             <span class="terminal">{{ flight.segments[0].departureAirport.name }} (T3)</span>
                           </div>
                           <div class="duration-box">
                             <span class="duration-bubble">{{ flight.totalDurationMinutes | duration }}</span>
                             <span class="line"></span>
-                            <span class="class-label">{{ cabinClass() }} &bull; {{ flight.segments[0].aircraft }}</span>
+                            <span class="class-label">{{ appliedSearch().cabinClass }} &bull; {{ flight.segments[0].aircraft }}</span>
                           </div>
                           <div class="point-box">
                             <span class="city">{{ flight.segments[0].arrivalAirport.city }}</span>
                             <span class="time">{{ flight.segments[0].arrivalTime }}</span>
-                            <span class="date">{{ formatDateDisplay(departureDate()) }}</span>
+                            <span class="date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
                             <span class="terminal">{{ flight.segments[0].arrivalAirport.name }} (T2)</span>
                           </div>
                         </div>

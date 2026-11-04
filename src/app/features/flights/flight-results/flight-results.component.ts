@@ -26,6 +26,19 @@ export type TimeSlot = 'before6am' | '6amTo12pm' | '12pmTo6pm' | 'after6pm';
 export type SortOptionKey = 'CHEAPEST' | 'NON_STOP' | 'FASTEST' | 'EARLY_DEP' | 'LATE_DEP';
 export type FlightDetailsTab = 'flight' | 'baggage' | 'cancellation' | 'fare';
 
+export interface AppliedSearchState {
+  origin: AirportOption;
+  destination: AirportOption;
+  tripType: TripType;
+  departureDate: string;
+  returnDate: string;
+  adults: number;
+  children: number;
+  infants: number;
+  cabinClass: 'Economy' | 'Premium Economy' | 'Business' | 'First Class';
+  selectedFare: string;
+}
+
 @Component({
   selector: 'app-flight-results',
   standalone: true,
@@ -77,6 +90,67 @@ export class FlightResultsComponent implements OnInit {
   readonly infants = signal<number>(0);
   readonly cabinClass = signal<'Economy' | 'Premium Economy' | 'Business' | 'First Class'>('Economy');
   readonly selectedFare = signal<string>('regular');
+
+  // Applied search state representing the search results currently shown on the page
+  readonly appliedSearch = signal<AppliedSearchState>({
+    origin: {
+      code: 'DEL',
+      city: 'New Delhi',
+      airport: 'Indira Gandhi International Airport',
+      country: 'India'
+    },
+    destination: {
+      code: 'BOM',
+      city: 'Mumbai',
+      airport: 'Chhatrapati Shivaji International Airport',
+      country: 'India'
+    },
+    tripType: 'ONE_WAY',
+    departureDate: this.todayIso,
+    returnDate: '',
+    adults: 1,
+    children: 0,
+    infants: 0,
+    cabinClass: 'Economy',
+    selectedFare: 'regular'
+  });
+
+  readonly appliedTotalTravellers = computed(() => {
+    const a = this.appliedSearch();
+    return a.adults + a.children + a.infants;
+  });
+
+  // Determines if the user has changed any search input compared to currently applied results
+  readonly hasSearchChanges = computed<boolean>(() => {
+    const applied = this.appliedSearch();
+    const curO = this.origin();
+    const curD = this.destination();
+
+    if (curO.code !== applied.origin.code) return true;
+    if (curD.code !== applied.destination.code) return true;
+    if (this.tripType() !== applied.tripType) return true;
+    if (this.departureDate() !== applied.departureDate) return true;
+    if (this.returnDate() !== applied.returnDate) return true;
+    if (this.adults() !== applied.adults) return true;
+    if (this.children() !== applied.children) return true;
+    if (this.infants() !== applied.infants) return true;
+    if (this.cabinClass() !== applied.cabinClass) return true;
+    if (this.selectedFare() !== applied.selectedFare) return true;
+
+    return false;
+  });
+
+  // Enables the SEARCH button only when valid modifications exist
+  readonly canSearch = computed<boolean>(() => {
+    if (!this.hasSearchChanges()) return false;
+    const o = this.origin();
+    const d = this.destination();
+    if (!o.code || !d.code) return false;
+    if (o.code.toUpperCase() === d.code.toUpperCase()) return false;
+    if (!this.departureDate()) return false;
+    if (this.tripType() === 'ROUND_TRIP' && !this.returnDate()) return false;
+    return true;
+  });
 
   readonly totalTravellers = computed(() => this.adults() + this.children() + this.infants());
 
@@ -276,9 +350,9 @@ export class FlightResultsComponent implements OnInit {
     return list;
   });
 
-  // 7-day Carousel computed around departureDate()
+  // 7-day Carousel computed around appliedSearch().departureDate
   readonly carouselDays = computed<CarouselDay[]>(() => {
-    const baseStr = this.departureDate();
+    const baseStr = this.appliedSearch().departureDate;
     const baseDate = new Date(baseStr);
     const validBase = isNaN(baseDate.getTime()) ? new Date() : baseDate;
     const offset = this.carouselOffset();
@@ -338,6 +412,20 @@ export class FlightResultsComponent implements OnInit {
       // Match origin & destination
       this.resolveAirports(oCode, dCode);
 
+      // Initialize appliedSearch so initial inputs == appliedSearch
+      this.appliedSearch.set({
+        origin: { ...this.origin() },
+        destination: { ...this.destination() },
+        tripType: trip,
+        departureDate: depDate,
+        returnDate: retDate,
+        adults: ad,
+        children: this.children(),
+        infants: this.infants(),
+        cabinClass: this.cabinClass(),
+        selectedFare: fare
+      });
+
       // Load flights for this route
       this.loadFlightResults(oCode, dCode);
     });
@@ -345,6 +433,12 @@ export class FlightResultsComponent implements OnInit {
     // Ensure airports are loaded in background without blocking or looping
     this.flightService.ensureAirportsLoaded().subscribe(() => {
       this.resolveAirports(this.origin().code, this.destination().code);
+      const app = this.appliedSearch();
+      this.appliedSearch.set({
+        ...app,
+        origin: { ...this.origin() },
+        destination: { ...this.destination() }
+      });
     });
   }
 
@@ -400,6 +494,20 @@ export class FlightResultsComponent implements OnInit {
     this.isLoading.set(true);
 
     setTimeout(() => {
+      // Synchronize applied search state to match the searched criteria
+      this.appliedSearch.set({
+        origin: { ...this.origin() },
+        destination: { ...this.destination() },
+        tripType: this.tripType(),
+        departureDate: this.departureDate(),
+        returnDate: this.returnDate(),
+        adults: this.adults(),
+        children: this.children(),
+        infants: this.infants(),
+        cabinClass: this.cabinClass(),
+        selectedFare: this.selectedFare()
+      });
+
       const generated = this.generateRealisticFlights(orig, dest);
       this.allFlights.set(generated);
       this.maxPrice.set(Math.max(...generated.map((f) => f.price.total)) + 500);
@@ -408,8 +516,8 @@ export class FlightResultsComponent implements OnInit {
   }
 
   private generateRealisticFlights(orig: string, dest: string): FlightOffer[] {
-    const o = this.origin();
-    const d = this.destination();
+    const o = this.appliedSearch().origin;
+    const d = this.appliedSearch().destination;
 
     return [
       {
@@ -733,25 +841,41 @@ export class FlightResultsComponent implements OnInit {
     this.closeAllPickers();
   }
 
-  executeSearch(): void {
+  selectSpecialFare(fareId: string): void {
+    this.selectedFare.set(fareId);
+  }
+
+  executeSearch(force: boolean = false): void {
+    if (!force && !this.canSearch()) {
+      return;
+    }
     this.closeAllPickers();
+
+    const oCode = this.origin().code;
+    const dCode = this.destination().code;
+    const depDate = this.departureDate();
+    const retDate = this.tripType() === 'ROUND_TRIP' && this.returnDate() ? this.returnDate() : undefined;
+    const trip = this.tripType();
+    const adults = this.adults();
+    const cabin = this.cabinClass();
+    const fare = this.selectedFare();
 
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        origin: this.origin().code,
-        dest: this.destination().code,
-        depDate: this.departureDate(),
-        retDate: this.tripType() === 'ROUND_TRIP' && this.returnDate() ? this.returnDate() : undefined,
-        trip: this.tripType(),
-        adults: this.adults(),
-        cabin: this.cabinClass(),
-        fare: this.selectedFare()
+        origin: oCode,
+        dest: dCode,
+        depDate: depDate,
+        retDate: retDate,
+        trip: trip,
+        adults: adults,
+        cabin: cabin,
+        fare: fare
       },
       queryParamsHandling: 'merge'
     });
 
-    this.loadFlightResults(this.origin().code, this.destination().code);
+    this.loadFlightResults(oCode, dCode);
   }
 
   // -------------------------------------------------------------
@@ -759,7 +883,7 @@ export class FlightResultsComponent implements OnInit {
   // -------------------------------------------------------------
   selectCarouselDay(day: CarouselDay): void {
     this.departureDate.set(day.dateString);
-    this.executeSearch();
+    this.executeSearch(true);
   }
 
   shiftCarousel(days: number): void {
