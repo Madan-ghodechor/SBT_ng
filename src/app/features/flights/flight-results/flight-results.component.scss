@@ -19,7 +19,7 @@
 // =============================================================================
 .search-strip-wrapper {
   position: sticky;
-  top: 56px;
+  top: 56px; // <-- ADJUST THIS: Sticky position of search input form from top
   z-index: 1000;
   background: #ffffff;
   color: #0f172a;
@@ -2013,7 +2013,7 @@
 
     .split-column-header {
       position: sticky;
-      top: var(--search-strip-bottom, 125px);
+      top: 125px; // <-- ADJUST THIS: Sticky position of round-trip column headers from top
       z-index: 50;
       flex-shrink: 0;
       background: #ffffff;
