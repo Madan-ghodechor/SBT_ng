@@ -1929,29 +1929,100 @@
   padding-bottom: 115px;
 }
 
+// Mobile Tab Switcher for Round Trip (Visible on <= 1024px)
+.round-trip-mobile-nav {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 0.85rem;
+
+  .mobile-leg-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #f1f5f9;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .step-text {
+      display: flex;
+      flex-direction: column;
+
+      strong {
+        font-size: 12px;
+        color: #0f172a;
+      }
+
+      small {
+        font-size: 10px;
+        color: #64748b;
+      }
+    }
+
+    &.active {
+      border-color: #0084ff;
+      background: #f0f7ff;
+
+      .step-num {
+        background: #0084ff;
+        color: #ffffff;
+      }
+
+      strong {
+        color: #0084ff;
+      }
+    }
+  }
+}
+
 .round-trip-split-layout {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.25rem;
-  align-items: start;
+  align-items: stretch;
 
   .split-column {
     display: flex;
     flex-direction: column;
+    height: calc(100vh - 195px);
+    min-height: 560px;
+    max-height: 850px;
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
 
     .split-column-header {
-      position: sticky;
-      top: 122px;
-      z-index: 10;
+      flex-shrink: 0;
       background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
+      border-bottom: 1px solid #e2e8f0;
       padding: 0.75rem 1rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-      margin-bottom: 0.75rem;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+
+      .col-header-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.5rem;
+      }
 
       .col-title-wrap {
         display: flex;
@@ -2000,12 +2071,85 @@
         padding: 4px 10px;
         border-radius: 12px;
       }
+
+      // Selection & Quick Filter Options per Column
+      .col-quick-options {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+
+        .options-group {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+
+          .group-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+            margin-right: 2px;
+          }
+        }
+
+        .quick-pill {
+          background: #f1f5f9;
+          border: 1px solid #e2e8f0;
+          border-radius: 14px;
+          font-size: 11px;
+          font-weight: 700;
+          color: #475569;
+          padding: 3px 9px;
+          cursor: pointer;
+          transition: all 0.15s ease;
+
+          &:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+          }
+
+          &.active {
+            background: #0084ff;
+            color: #ffffff;
+            border-color: #0084ff;
+            box-shadow: 0 2px 6px rgba(0, 132, 255, 0.25);
+          }
+
+          &.filter-pill.active {
+            background: #059669;
+            color: #ffffff;
+            border-color: #059669;
+          }
+        }
+      }
     }
 
+    // Dedicated Independent Scroll Area for this Column
     .split-cards-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 0.75rem;
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 #f8fafc;
+
+      &::-webkit-scrollbar {
+        width: 6px;
+      }
+      &::-webkit-scrollbar-track {
+        background: #f8fafc;
+      }
+      &::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+        &:hover {
+          background: #94a3b8;
+        }
+      }
     }
   }
 
@@ -2034,7 +2178,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       margin-bottom: 0.6rem;
 
       .radio-wrap {
@@ -2119,21 +2263,53 @@
         }
       }
 
-      .price-wrap {
+      // Price & Leg Selection Button Action
+      .price-action-wrap {
         display: flex;
-        flex-direction: column;
-        align-items: flex-end;
+        align-items: center;
+        gap: 8px;
 
-        .price-value {
-          font-size: 17px;
-          font-weight: 900;
-          color: #0f172a;
-          line-height: 1.1;
+        .price-wrap {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+
+          .price-value {
+            font-size: 16px;
+            font-weight: 900;
+            color: #0f172a;
+            line-height: 1.1;
+          }
+
+          .price-note {
+            font-size: 10px;
+            color: #94a3b8;
+          }
         }
 
-        .price-note {
-          font-size: 10px;
-          color: #94a3b8;
+        .btn-select-leg {
+          border: 1.5px solid #0084ff;
+          background: #ffffff;
+          color: #0084ff;
+          font-weight: 800;
+          font-size: 10.5px;
+          border-radius: 20px;
+          padding: 4px 10px;
+          cursor: pointer;
+          transition: all 0.15s ease;
+          white-space: nowrap;
+
+          &:hover {
+            background: #0084ff;
+            color: #ffffff;
+          }
+
+          &.selected {
+            background: #0084ff;
+            color: #ffffff;
+            border-color: #0084ff;
+            box-shadow: 0 2px 8px rgba(0, 132, 255, 0.3);
+          }
         }
       }
     }
@@ -2460,8 +2636,25 @@
 }
 
 @media (max-width: 1024px) {
+  .round-trip-mobile-nav {
+    display: grid;
+  }
+
   .round-trip-split-layout {
     grid-template-columns: 1fr;
+
+    .split-column {
+      height: auto;
+      max-height: none;
+
+      &.mobile-hidden {
+        display: none !important;
+      }
+
+      .split-cards-scroll {
+        max-height: 540px;
+      }
+    }
   }
 
   .round-trip-bottom-bar {

@@ -971,21 +971,88 @@
             }
           </div>
         } @else {
-          <!-- ROUND TRIP SIDE-BY-SIDE SPLIT VIEW -->
+          <!-- ROUND TRIP SIDE-BY-SIDE SPLIT VIEW WITH INDEPENDENT SCROLLS -->
+
+          <!-- Mobile Tab Switcher (Visible only on tablets & mobile screens) -->
+          <div class="round-trip-mobile-nav">
+            <button
+              type="button"
+              class="mobile-leg-btn"
+              [class.active]="roundTripMobileTab() === 'departure'"
+              (click)="setRoundTripMobileTab('departure')"
+            >
+              <span class="step-num">1</span>
+              <div class="step-text">
+                <strong>Departure Flight</strong>
+                <small>{{ appliedSearch().origin.code }} → {{ appliedSearch().destination.code }} ({{ filteredFlights().length }})</small>
+              </div>
+            </button>
+            <button
+              type="button"
+              class="mobile-leg-btn"
+              [class.active]="roundTripMobileTab() === 'return'"
+              (click)="setRoundTripMobileTab('return')"
+            >
+              <span class="step-num">2</span>
+              <div class="step-text">
+                <strong>Return Flight</strong>
+                <small>{{ appliedSearch().destination.code }} → {{ appliedSearch().origin.code }} ({{ filteredReturnFlights().length }})</small>
+              </div>
+            </button>
+          </div>
+
           <div class="round-trip-split-layout">
-            <!-- 1. LEFT COLUMN: ONWARD / DEPARTURE FLIGHTS -->
-            <div class="split-column onward-column">
+            <!-- 1. LEFT COLUMN: ONWARD / DEPARTURE FLIGHTS WITH SEPARATE SCROLL -->
+            <div class="split-column onward-column" [class.mobile-hidden]="roundTripMobileTab() !== 'departure'">
+              <!-- Pinned Header with Leg Selection & Sort Options -->
               <div class="split-column-header">
-                <div class="col-title-wrap">
-                  <span class="col-badge departure">DEPARTURE</span>
-                  <h3 class="col-route">{{ appliedSearch().origin.city }} → {{ appliedSearch().destination.city }}</h3>
-                  <span class="col-date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
+                <div class="col-header-top">
+                  <div class="col-title-wrap">
+                    <span class="col-badge departure">DEPARTURE</span>
+                    <h3 class="col-route">{{ appliedSearch().origin.city }} → {{ appliedSearch().destination.city }}</h3>
+                    <span class="col-date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
+                  </div>
+                  <div class="col-count-pill">
+                    <strong>{{ filteredFlights().length }}</strong> flights
+                  </div>
                 </div>
-                <div class="col-count-pill">
-                  <strong>{{ filteredFlights().length }}</strong> flights
+
+                <!-- Selection & Quick Filter Options for Departure Leg -->
+                <div class="col-quick-options">
+                  <div class="options-group sort-group">
+                    <span class="group-label">Sort:</span>
+                    <button
+                      type="button"
+                      class="quick-pill"
+                      [class.active]="onwardSortBy() === 'CHEAPEST'"
+                      (click)="setOnwardSortBy('CHEAPEST')"
+                    >Cheapest</button>
+                    <button
+                      type="button"
+                      class="quick-pill"
+                      [class.active]="onwardSortBy() === 'FASTEST'"
+                      (click)="setOnwardSortBy('FASTEST')"
+                    >Fastest</button>
+                    <button
+                      type="button"
+                      class="quick-pill"
+                      [class.active]="onwardSortBy() === 'EARLY_DEP'"
+                      (click)="setOnwardSortBy('EARLY_DEP')"
+                    >Early Dep</button>
+                  </div>
+
+                  <div class="options-group stops-group">
+                    <button
+                      type="button"
+                      class="quick-pill filter-pill"
+                      [class.active]="onwardStopFilter() === 0"
+                      (click)="setOnwardStopFilter(onwardStopFilter() === 0 ? null : 0)"
+                    >Non Stop only</button>
+                  </div>
                 </div>
               </div>
 
+              <!-- Dedicated Independent Scroll Area for Departure Flights -->
               <div class="split-cards-scroll">
                 @for (flight of filteredFlights(); track flight.id) {
                   <article
@@ -993,7 +1060,7 @@
                     [class.selected]="activeSelectedOnward()?.id === flight.id"
                     (click)="selectOnwardFlight(flight)"
                   >
-                    <!-- Top row: Radio + Airline Info + Price -->
+                    <!-- Top row: Radio + Airline Info + Price & Selection Button -->
                     <div class="split-card-top">
                       <div class="radio-wrap">
                         <span class="round-radio" [class.checked]="activeSelectedOnward()?.id === flight.id">
@@ -1020,9 +1087,19 @@
                         </div>
                       </div>
 
-                      <div class="price-wrap">
-                        <span class="price-value">{{ flight.price.total | currencyFormat }}</span>
-                        <span class="price-note">per adult</span>
+                      <div class="price-action-wrap">
+                        <div class="price-wrap">
+                          <span class="price-value">{{ flight.price.total | currencyFormat }}</span>
+                          <span class="price-note">per adult</span>
+                        </div>
+                        <button
+                          type="button"
+                          class="btn-select-leg"
+                          [class.selected]="activeSelectedOnward()?.id === flight.id"
+                          (click)="selectOnwardFlight(flight); $event.stopPropagation()"
+                        >
+                          {{ activeSelectedOnward()?.id === flight.id ? '✓ SELECTED' : 'SELECT' }}
+                        </button>
                       </div>
                     </div>
 
@@ -1116,19 +1193,57 @@
               </div>
             </div>
 
-            <!-- 2. RIGHT COLUMN: RETURN FLIGHTS -->
-            <div class="split-column return-column">
+            <!-- 2. RIGHT COLUMN: RETURN FLIGHTS WITH SEPARATE SCROLL -->
+            <div class="split-column return-column" [class.mobile-hidden]="roundTripMobileTab() !== 'return'">
+              <!-- Pinned Header with Leg Selection & Sort Options -->
               <div class="split-column-header">
-                <div class="col-title-wrap">
-                  <span class="col-badge return">RETURN</span>
-                  <h3 class="col-route">{{ appliedSearch().destination.city }} → {{ appliedSearch().origin.city }}</h3>
-                  <span class="col-date">{{ formatDateDisplay(appliedSearch().returnDate) }}</span>
+                <div class="col-header-top">
+                  <div class="col-title-wrap">
+                    <span class="col-badge return">RETURN</span>
+                    <h3 class="col-route">{{ appliedSearch().destination.city }} → {{ appliedSearch().origin.city }}</h3>
+                    <span class="col-date">{{ formatDateDisplay(appliedSearch().returnDate) }}</span>
+                  </div>
+                  <div class="col-count-pill">
+                    <strong>{{ filteredReturnFlights().length }}</strong> flights
+                  </div>
                 </div>
-                <div class="col-count-pill">
-                  <strong>{{ filteredReturnFlights().length }}</strong> flights
+
+                <!-- Selection & Quick Filter Options for Return Leg -->
+                <div class="col-quick-options">
+                  <div class="options-group sort-group">
+                    <span class="group-label">Sort:</span>
+                    <button
+                      type="button"
+                      class="quick-pill"
+                      [class.active]="returnSortBy() === 'CHEAPEST'"
+                      (click)="setReturnSortBy('CHEAPEST')"
+                    >Cheapest</button>
+                    <button
+                      type="button"
+                      class="quick-pill"
+                      [class.active]="returnSortBy() === 'FASTEST'"
+                      (click)="setReturnSortBy('FASTEST')"
+                    >Fastest</button>
+                    <button
+                      type="button"
+                      class="quick-pill"
+                      [class.active]="returnSortBy() === 'EARLY_DEP'"
+                      (click)="setReturnSortBy('EARLY_DEP')"
+                    >Early Dep</button>
+                  </div>
+
+                  <div class="options-group stops-group">
+                    <button
+                      type="button"
+                      class="quick-pill filter-pill"
+                      [class.active]="returnStopFilter() === 0"
+                      (click)="setReturnStopFilter(returnStopFilter() === 0 ? null : 0)"
+                    >Non Stop only</button>
+                  </div>
                 </div>
               </div>
 
+              <!-- Dedicated Independent Scroll Area for Return Flights -->
               <div class="split-cards-scroll">
                 @for (flight of filteredReturnFlights(); track flight.id) {
                   <article
@@ -1136,7 +1251,7 @@
                     [class.selected]="activeSelectedReturn()?.id === flight.id"
                     (click)="selectReturnFlight(flight)"
                   >
-                    <!-- Top row: Radio + Airline Info + Price -->
+                    <!-- Top row: Radio + Airline Info + Price & Selection Button -->
                     <div class="split-card-top">
                       <div class="radio-wrap">
                         <span class="round-radio" [class.checked]="activeSelectedReturn()?.id === flight.id">
@@ -1163,9 +1278,19 @@
                         </div>
                       </div>
 
-                      <div class="price-wrap">
-                        <span class="price-value">{{ flight.price.total | currencyFormat }}</span>
-                        <span class="price-note">per adult</span>
+                      <div class="price-action-wrap">
+                        <div class="price-wrap">
+                          <span class="price-value">{{ flight.price.total | currencyFormat }}</span>
+                          <span class="price-note">per adult</span>
+                        </div>
+                        <button
+                          type="button"
+                          class="btn-select-leg"
+                          [class.selected]="activeSelectedReturn()?.id === flight.id"
+                          (click)="selectReturnFlight(flight); $event.stopPropagation()"
+                        >
+                          {{ activeSelectedReturn()?.id === flight.id ? '✓ SELECTED' : 'SELECT' }}
+                        </button>
                       </div>
                     </div>
 

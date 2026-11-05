@@ -221,8 +221,15 @@ export class FlightResultsComponent implements OnInit {
   readonly maxPrice = signal<number>(15000);
   readonly refundableOnly = signal<boolean>(false);
 
-  // Sorting
+  // Sorting (Global / One-Way)
   readonly sortBy = signal<SortOptionKey>('CHEAPEST');
+
+  // Independent Selection & Sorting Options for Round Trip Columns
+  readonly onwardSortBy = signal<SortOptionKey>('CHEAPEST');
+  readonly returnSortBy = signal<SortOptionKey>('CHEAPEST');
+  readonly onwardStopFilter = signal<number | null>(null);
+  readonly returnStopFilter = signal<number | null>(null);
+  readonly roundTripMobileTab = signal<'departure' | 'return'>('departure');
 
   // Flight Card Accordion State
   readonly expandedFlightId = signal<string | null>(null);
@@ -296,10 +303,14 @@ export class FlightResultsComponent implements OnInit {
   readonly filteredFlights = computed(() => {
     let list = [...this.allFlights()];
 
-    // Stops filter
-    const stops = this.selectedStops();
-    if (stops.length > 0) {
-      list = list.filter((f) => stops.includes(f.stops));
+    // Stops filter (support leg-specific quick filter for round trip)
+    if (this.isRoundTrip() && this.onwardStopFilter() !== null) {
+      list = list.filter((f) => f.stops === this.onwardStopFilter());
+    } else {
+      const stops = this.selectedStops();
+      if (stops.length > 0) {
+        list = list.filter((f) => stops.includes(f.stops));
+      }
     }
 
     // Departure time filter
@@ -335,8 +346,8 @@ export class FlightResultsComponent implements OnInit {
       list = list.filter((f) => f.refundable);
     }
 
-    // Sorting
-    const sort = this.sortBy();
+    // Sorting (use onwardSortBy in round trip mode)
+    const sort = this.isRoundTrip() ? this.onwardSortBy() : this.sortBy();
     switch (sort) {
       case 'CHEAPEST':
         list.sort((a, b) => a.price.total - b.price.total);
@@ -362,10 +373,14 @@ export class FlightResultsComponent implements OnInit {
   readonly filteredReturnFlights = computed(() => {
     let list = [...this.allReturnFlights()];
 
-    // Stops filter
-    const stops = this.selectedStops();
-    if (stops.length > 0) {
-      list = list.filter((f) => stops.includes(f.stops));
+    // Stops filter (support leg-specific quick filter for return)
+    if (this.returnStopFilter() !== null) {
+      list = list.filter((f) => f.stops === this.returnStopFilter());
+    } else {
+      const stops = this.selectedStops();
+      if (stops.length > 0) {
+        list = list.filter((f) => stops.includes(f.stops));
+      }
     }
 
     // Departure time filter
@@ -401,8 +416,8 @@ export class FlightResultsComponent implements OnInit {
       list = list.filter((f) => f.refundable);
     }
 
-    // Sorting
-    const sort = this.sortBy();
+    // Sorting (use returnSortBy for return column)
+    const sort = this.returnSortBy();
     switch (sort) {
       case 'CHEAPEST':
         list.sort((a, b) => a.price.total - b.price.total);
@@ -695,6 +710,26 @@ export class FlightResultsComponent implements OnInit {
     } else {
       this.router.navigate(['/flights/details', on.id]);
     }
+  }
+
+  setOnwardSortBy(sort: SortOptionKey): void {
+    this.onwardSortBy.set(sort);
+  }
+
+  setReturnSortBy(sort: SortOptionKey): void {
+    this.returnSortBy.set(sort);
+  }
+
+  setOnwardStopFilter(stops: number | null): void {
+    this.onwardStopFilter.set(stops);
+  }
+
+  setReturnStopFilter(stops: number | null): void {
+    this.returnStopFilter.set(stops);
+  }
+
+  setRoundTripMobileTab(tab: 'departure' | 'return'): void {
+    this.roundTripMobileTab.set(tab);
   }
 
   private generateRealisticFlights(orig: string, dest: string, isReturn: boolean = false): FlightOffer[] {
