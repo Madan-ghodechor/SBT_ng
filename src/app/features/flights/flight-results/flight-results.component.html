@@ -334,55 +334,7 @@
   </section>
 
   <!-- ------------------------------------------------------------- -->
-  <!-- 2. FARE CALENDAR / DATE CAROUSEL STRIP                        -->
-  <!-- ------------------------------------------------------------- -->
-  <section class="date-carousel-section">
-    <div class="container carousel-container">
-      <button
-        type="button"
-        class="carousel-arrow btn-prev"
-        (click)="shiftCarousel(-1)"
-        title="Previous Days"
-        aria-label="Previous Days"
-      >
-        &#9664;
-      </button>
-
-      <div class="carousel-track">
-        @for (day of carouselDays(); track day.dateString) {
-          <div
-            class="carousel-day-card"
-            [class.active]="day.isSelected"
-            (click)="selectCarouselDay(day)"
-          >
-            <div class="day-header">
-              <span class="day-name">{{ day.dayName }}</span>,
-              <span class="day-month">{{ day.dayMonth }}</span>
-            </div>
-            <div class="day-price">
-              {{ day.price | currencyFormat }}
-            </div>
-            @if (day.isSelected) {
-              <span class="active-badge">Selected</span>
-            }
-          </div>
-        }
-      </div>
-
-      <button
-        type="button"
-        class="carousel-arrow btn-next"
-        (click)="shiftCarousel(1)"
-        title="Next Days"
-        aria-label="Next Days"
-      >
-        &#9654;
-      </button>
-    </div>
-  </section>
-
-  <!-- ------------------------------------------------------------- -->
-  <!-- 3. MAIN CONTENT: 2-COLUMN RESULTS LAYOUT                     -->
+  <!-- 2. MAIN CONTENT: 2-COLUMN RESULTS LAYOUT                     -->
   <!-- ------------------------------------------------------------- -->
   <main class="results-main-content">
     <div class="container main-grid">

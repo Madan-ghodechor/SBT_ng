@@ -748,116 +748,7 @@
 }
 
 // =============================================================================
-// 2. FARE CALENDAR / DATE CAROUSEL STRIP
-// =============================================================================
-.date-carousel-section {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-
-  .carousel-container {
-    display: flex;
-    align-items: stretch;
-    height: 62px;
-
-    .carousel-arrow {
-      width: 36px;
-      background: transparent;
-      border: none;
-      color: #64748b;
-      font-size: 12px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all $transition-fast;
-      flex-shrink: 0;
-
-      &:hover {
-        color: #0084ff;
-        background: #f8fafc;
-      }
-    }
-
-    .carousel-track {
-      flex: 1;
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      overflow: hidden;
-
-      .carousel-day-card {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 4px 6px;
-        border-right: 1px solid #f1f5f9;
-        cursor: pointer;
-        transition: all $transition-fast;
-        position: relative;
-        text-align: center;
-        user-select: none;
-
-        &:last-child {
-          border-right: none;
-        }
-
-        .day-header {
-          font-size: 12px;
-          font-weight: 600;
-          color: #475569;
-          line-height: 1.2;
-
-          .day-name {
-            font-weight: 700;
-          }
-        }
-
-        .day-price {
-          font-size: 12px;
-          font-weight: 800;
-          color: #0f172a;
-          margin-top: 2px;
-        }
-
-        .active-badge {
-          position: absolute;
-          bottom: 2px;
-          font-size: 9px;
-          font-weight: 800;
-          color: #0084ff;
-          letter-spacing: 0.3px;
-          text-transform: uppercase;
-        }
-
-        &:hover:not(.active) {
-          background: #f8fafc;
-
-          .day-price {
-            color: #0084ff;
-          }
-        }
-
-        &.active {
-          background: #f0f7ff;
-          border-top: 3px solid #0084ff;
-
-          .day-header {
-            color: #0084ff;
-          }
-
-          .day-price {
-            color: #0084ff;
-            font-size: 13px;
-          }
-        }
-      }
-    }
-  }
-}
-
-// =============================================================================
-// 3. MAIN CONTENT: 2-COLUMN RESULTS LAYOUT
+// 2. MAIN CONTENT: 2-COLUMN RESULTS LAYOUT
 // =============================================================================
 .results-main-content {
   margin-top: 1.25rem;
@@ -1894,13 +1785,6 @@
     }
   }
 
-  .date-carousel-section .carousel-container .carousel-track {
-    grid-template-columns: repeat(4, 1fr);
-    .carousel-day-card:nth-child(n+5) {
-      display: none;
-    }
-  }
-
   .mmt-flight-card .card-main-grid {
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto;
@@ -2013,7 +1897,7 @@
 
     .split-column-header {
       position: sticky;
-      top: 125px; // <-- ADJUST THIS: Sticky position of round-trip column headers from top
+      top: 155px; // <-- ADJUST THIS: Sticky position of round-trip column headers from top
       z-index: 50;
       flex-shrink: 0;
       background: #ffffff;

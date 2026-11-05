@@ -14,14 +14,6 @@ import {
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
 import { ClickOutsideDirective } from '../../../shared/directives/click-outside.directive';
 
-export interface CarouselDay {
-  dateString: string;
-  dayName: string;
-  dayMonth: string;
-  price: number;
-  isSelected: boolean;
-}
-
 export type TimeSlot = 'before6am' | '6amTo12pm' | '12pmTo6pm' | 'after6pm';
 export type SortOptionKey = 'CHEAPEST' | 'NON_STOP' | 'FASTEST' | 'EARLY_DEP' | 'LATE_DEP';
 export type FlightDetailsTab = 'flight' | 'baggage' | 'cancellation' | 'fare';
@@ -200,12 +192,7 @@ export class FlightResultsComponent implements OnInit {
   readonly isLoadingAirports = this.flightService.isLoadingAirports;
 
   // -------------------------------------------------------------
-  // 2. FARE CALENDAR / DATE CAROUSEL STATE
-  // -------------------------------------------------------------
-  readonly carouselOffset = signal<number>(0);
-
-  // -------------------------------------------------------------
-  // 3. FLIGHTS & FILTERING / SORTING STATE
+  // 2. FLIGHTS & FILTERING / SORTING STATE
   // -------------------------------------------------------------
   readonly allFlights = signal<FlightOffer[]>([]);
   readonly allReturnFlights = signal<FlightOffer[]>([]);
@@ -460,44 +447,6 @@ export class FlightResultsComponent implements OnInit {
     const on = this.activeSelectedOnward()?.price.total || 0;
     const ret = this.activeSelectedReturn()?.price.total || 0;
     return on + ret;
-  });
-
-  // 7-day Carousel computed around appliedSearch().departureDate
-  readonly carouselDays = computed<CarouselDay[]>(() => {
-    const baseStr = this.appliedSearch().departureDate;
-    const baseDate = new Date(baseStr);
-    const validBase = isNaN(baseDate.getTime()) ? new Date() : baseDate;
-    const offset = this.carouselOffset();
-
-    const days: CarouselDay[] = [];
-    const baseMin = this.minFlightPrice() || 4700;
-
-    for (let i = -3; i <= 3; i++) {
-      const d = new Date(validBase);
-      d.setDate(validBase.getDate() + i + offset);
-
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      const dateString = `${yyyy}-${mm}-${dd}`;
-
-      const dayName = d.toLocaleString('en-US', { weekday: 'short' });
-      const dayMonth = `${d.getDate()} ${d.toLocaleString('en-US', { month: 'short' })}`;
-
-      // Deterministic slight price variation for visual fidelity
-      const variance = ((d.getDate() * 7 + i * 3) % 5) * 120 - 180;
-      const price = Math.max(3800, baseMin + variance);
-
-      days.push({
-        dateString,
-        dayName,
-        dayMonth,
-        price,
-        isSelected: dateString === baseStr
-      });
-    }
-
-    return days;
   });
 
   // -------------------------------------------------------------
@@ -1094,18 +1043,6 @@ export class FlightResultsComponent implements OnInit {
     });
 
     this.loadFlightResults(oCode, dCode);
-  }
-
-  // -------------------------------------------------------------
-  // CAROUSEL ACTIONS
-  // -------------------------------------------------------------
-  selectCarouselDay(day: CarouselDay): void {
-    this.departureDate.set(day.dateString);
-    this.executeSearch(true);
-  }
-
-  shiftCarousel(days: number): void {
-    this.carouselOffset.update((val) => val + days);
   }
 
   // -------------------------------------------------------------
