@@ -68,6 +68,10 @@ export interface FlightOffer {
   };
   availableSeats: number;
   refundable: boolean;
+  fareClass?: string;
+  tracePrice?: string;
+  traceSearch?: string;
+  traceOption?: string;
   baggageAllowance: {
     cabin: string;
     checkIn: string;

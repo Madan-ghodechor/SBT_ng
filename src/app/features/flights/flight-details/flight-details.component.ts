@@ -27,6 +27,13 @@ export class FlightDetailsComponent implements OnInit {
   }
 
   private loadDetails(id: string): void {
+    const cached = this.flightService.searchResults().find(f => f.id === id);
+    if (cached) {
+      this.flight.set(cached);
+      this.isLoading.set(false);
+      return;
+    }
+
     this.isLoading.set(true);
     setTimeout(() => {
       this.flight.set({
@@ -35,8 +42,8 @@ export class FlightDetailsComponent implements OnInit {
           flightNumber: '6E-204',
           airlineCode: '6E',
           airlineName: 'IndiGo',
-          departureAirport: { code: 'DEL', name: 'Terminal 3, IGI Airport', city: 'Delhi', country: 'India' },
-          arrivalAirport: { code: 'BOM', name: 'Terminal 2, CSIA', city: 'Mumbai', country: 'India' },
+          departureAirport: { code: 'DEL', name: 'Terminal 3, IGI Airport', city: 'Delhi', country: 'India', terminal: 'T3' },
+          arrivalAirport: { code: 'BOM', name: 'Terminal 2, CSIA', city: 'Mumbai', country: 'India', terminal: 'T2' },
           departureTime: '06:00',
           arrivalTime: '08:10',
           durationMinutes: 130,
@@ -45,6 +52,7 @@ export class FlightDetailsComponent implements OnInit {
         totalDurationMinutes: 130,
         stops: 0,
         cabinClass: 'ECONOMY',
+        fareClass: 'SuperSaver',
         price: { basePrice: 4200, taxes: 850, total: 5050, currency: 'INR' },
         availableSeats: 9,
         refundable: true,

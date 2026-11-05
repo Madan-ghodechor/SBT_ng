@@ -290,18 +290,20 @@ export class FlightService {
               code: seg.Origin?.Airport?.AirportCode || origAirportInfo.AirportCode || 'ORIG',
               name: seg.Origin?.Airport?.AirportName || origAirportInfo.AirportName || 'Departure Airport',
               city: seg.Origin?.Airport?.CityName || origAirportInfo.CityName || 'City',
-              country: origAirportInfo.Country || 'India'
+              country: origAirportInfo.Country || 'India',
+              terminal: seg.Origin?.Airport?.Terminal || origAirportInfo.Terminal || ''
             },
             arrivalAirport: {
               code: seg.Destination?.Airport?.AirportCode || destAirportInfo.AirportCode || 'DEST',
               name: seg.Destination?.Airport?.AirportName || destAirportInfo.AirportName || 'Arrival Airport',
               city: seg.Destination?.Airport?.CityName || destAirportInfo.CityName || 'City',
-              country: destAirportInfo.Country || 'India'
+              country: destAirportInfo.Country || 'India',
+              terminal: seg.Destination?.Airport?.Terminal || destAirportInfo.Terminal || ''
             },
             departureTime: depTime,
             arrivalTime: arrTime,
             durationMinutes: segMins,
-            aircraft: seg.Equipment ? `Boeing/Airbus ${seg.Equipment}` : 'Airbus A320'
+            aircraft: this.formatEquipment(seg.Equipment)
           };
         });
       } else {
@@ -318,13 +320,15 @@ export class FlightService {
             code: origAirportInfo.AirportCode || 'ORIG',
             name: origAirportInfo.AirportName || 'Departure Airport',
             city: origAirportInfo.CityName || 'City',
-            country: 'India'
+            country: 'India',
+            terminal: origAirportInfo.Terminal || ''
           },
           arrivalAirport: {
             code: destAirportInfo.AirportCode || 'DEST',
             name: destAirportInfo.AirportName || 'Arrival Airport',
             city: destAirportInfo.CityName || 'City',
-            country: 'India'
+            country: 'India',
+            terminal: destAirportInfo.Terminal || ''
           },
           departureTime: depTime,
           arrivalTime: arrTime,
@@ -335,9 +339,12 @@ export class FlightService {
 
       const depD = new Date(flightInfo.depTime);
       const arrD = new Date(flightInfo.arrTime);
-      const totalDuration = !isNaN(depD.getTime()) && !isNaN(arrD.getTime())
-        ? Math.max(30, Math.round((arrD.getTime() - depD.getTime()) / 60000))
-        : segments.reduce((sum, s) => sum + (s.durationMinutes || 0), 0);
+      const flightTime = flightInfo.flights?.[0]?.FlightTime;
+      const totalDuration = typeof flightTime === 'number' && flightTime > 0
+        ? flightTime
+        : (!isNaN(depD.getTime()) && !isNaN(arrD.getTime())
+            ? Math.max(30, Math.round((arrD.getTime() - depD.getTime()) / 60000))
+            : segments.reduce((sum, s) => sum + (s.durationMinutes || 0), 0));
 
       const totalPrice = Number(item.prices?.TotalPrice) || 4500;
       const baseFare = Number(item.prices?.BaseFare) || Math.round(totalPrice * 0.8);
@@ -349,6 +356,10 @@ export class FlightService {
         totalDurationMinutes: totalDuration,
         stops: Math.max(0, segments.length - 1),
         cabinClass: 'ECONOMY',
+        fareClass: item.prices?.SupplierFareClass || 'SuperSaver',
+        tracePrice: item.trace_price,
+        traceSearch: item.trace_search,
+        traceOption: item.trace_option,
         price: {
           basePrice: baseFare,
           taxes,
@@ -363,6 +374,15 @@ export class FlightService {
         }
       };
     });
+  }
+
+  private formatEquipment(eq?: string): string {
+    if (!eq || !eq.trim()) return 'Airbus A320';
+    const clean = eq.trim();
+    if (/^7\d\d/i.test(clean)) return `Boeing ${clean}`;
+    if (/^3\d\d/i.test(clean)) return `Airbus A${clean}`;
+    if (/^A3\d\d/i.test(clean)) return `Airbus ${clean}`;
+    return clean;
   }
 
   searchFlights(params: FlightSearchParams): Observable<ApiResponse<FlightOffer[]>> {

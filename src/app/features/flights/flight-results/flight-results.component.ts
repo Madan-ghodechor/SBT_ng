@@ -999,6 +999,26 @@ export class FlightResultsComponent implements OnInit {
     }
   }
 
+  formatTerminal(terminal?: string): string {
+    if (!terminal || !terminal.trim()) return '';
+    const t = terminal.trim();
+    if (t.toLowerCase().startsWith('t') || t.toLowerCase().startsWith('terminal')) {
+      return t;
+    }
+    return `Terminal ${t}`;
+  }
+
+  onImageError(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (target) {
+      target.style.display = 'none';
+      const fallback = target.nextElementSibling as HTMLElement | null;
+      if (fallback) {
+        fallback.style.display = 'flex';
+      }
+    }
+  }
+
   formatDateDisplay(dateStr: string): string {
     if (!dateStr) return '';
     const d = new Date(dateStr);

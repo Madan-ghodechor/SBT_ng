@@ -692,7 +692,16 @@
                   <!-- Airline Info Column -->
                   <div class="col-airline">
                     <div class="airline-logo-box" [attr.data-airline]="flight.segments[0].airlineCode">
-                      <span class="airline-code-badge">{{ flight.segments[0].airlineCode }}</span>
+                      @if (flight.segments[0].airlineLogoUrl) {
+                        <img
+                          [src]="flight.segments[0].airlineLogoUrl"
+                          [alt]="flight.segments[0].airlineName"
+                          class="airline-logo-img"
+                          loading="lazy"
+                          (error)="onImageError($event)"
+                        />
+                      }
+                      <span class="airline-code-badge" [class.badge-fallback]="flight.segments[0].airlineLogoUrl">{{ flight.segments[0].airlineCode }}</span>
                     </div>
                     <div class="airline-text-details">
                       <strong class="airline-name">{{ flight.segments[0].airlineName }}</strong>
@@ -706,7 +715,9 @@
                     <span class="flight-time">{{ flight.segments[0].departureTime }}</span>
                     <span class="flight-code">{{ flight.segments[0].departureAirport.code }}</span>
                     <span class="flight-city">{{ flight.segments[0].departureAirport.city }}</span>
-                    <span class="flight-terminal">Terminal 3</span>
+                    @if (flight.segments[0].departureAirport.terminal) {
+                      <span class="flight-terminal">{{ formatTerminal(flight.segments[0].departureAirport.terminal) }}</span>
+                    }
                   </div>
 
                   <!-- Route & Duration Column -->
@@ -723,16 +734,18 @@
                     @if (flight.stops === 0) {
                       <span class="stops-tag non-stop">Non Stop</span>
                     } @else {
-                      <span class="stops-tag one-stop">{{ flight.stops }} Stop via JAI</span>
+                      <span class="stops-tag one-stop">{{ flight.stops }} Stop{{ flight.stops > 1 ? 's' : '' }}{{ flight.segments[0].arrivalAirport.city ? ' via ' + flight.segments[0].arrivalAirport.city : '' }}</span>
                     }
                   </div>
 
                   <!-- Arrival Column -->
                   <div class="col-arrival">
-                    <span class="flight-time">{{ flight.segments[0].arrivalTime }}</span>
-                    <span class="flight-code">{{ flight.segments[0].arrivalAirport.code }}</span>
-                    <span class="flight-city">{{ flight.segments[0].arrivalAirport.city }}</span>
-                    <span class="flight-terminal">Terminal 2</span>
+                    <span class="flight-time">{{ flight.segments[flight.segments.length - 1].arrivalTime }}</span>
+                    <span class="flight-code">{{ flight.segments[flight.segments.length - 1].arrivalAirport.code }}</span>
+                    <span class="flight-city">{{ flight.segments[flight.segments.length - 1].arrivalAirport.city }}</span>
+                    @if (flight.segments[flight.segments.length - 1].arrivalAirport.terminal) {
+                      <span class="flight-terminal">{{ formatTerminal(flight.segments[flight.segments.length - 1].arrivalAirport.terminal) }}</span>
+                    }
                   </div>
 
                   <!-- Price & Booking Column -->
@@ -741,7 +754,7 @@
                     <span class="per-adult-note">per adult (all taxes incl.)</span>
 
                     <span class="deal-pill">
-                      ⚡ COTRAV Corporate Saver
+                      ⚡ {{ flight.fareClass || 'SuperSaver' }}
                     </span>
 
                     <a [routerLink]="['/flights/details', flight.id]" class="btn-book-flight">
@@ -831,18 +844,28 @@
                             <span class="city">{{ flight.segments[0].departureAirport.city }}</span>
                             <span class="time">{{ flight.segments[0].departureTime }}</span>
                             <span class="date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
-                            <span class="terminal">{{ flight.segments[0].departureAirport.name }} (T3)</span>
+                            <span class="terminal">
+                              {{ flight.segments[0].departureAirport.name }}
+                              @if (flight.segments[0].departureAirport.terminal) {
+                                ({{ formatTerminal(flight.segments[0].departureAirport.terminal) }})
+                              }
+                            </span>
                           </div>
                           <div class="duration-box">
                             <span class="duration-bubble">{{ flight.totalDurationMinutes | duration }}</span>
                             <span class="line"></span>
-                            <span class="class-label">{{ appliedSearch().cabinClass }} &bull; {{ flight.segments[0].aircraft }}</span>
+                            <span class="class-label">{{ flight.fareClass || appliedSearch().cabinClass }} &bull; {{ flight.segments[0].aircraft }}</span>
                           </div>
                           <div class="point-box">
-                            <span class="city">{{ flight.segments[0].arrivalAirport.city }}</span>
-                            <span class="time">{{ flight.segments[0].arrivalTime }}</span>
+                            <span class="city">{{ flight.segments[flight.segments.length - 1].arrivalAirport.city }}</span>
+                            <span class="time">{{ flight.segments[flight.segments.length - 1].arrivalTime }}</span>
                             <span class="date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
-                            <span class="terminal">{{ flight.segments[0].arrivalAirport.name }} (T2)</span>
+                            <span class="terminal">
+                              {{ flight.segments[flight.segments.length - 1].arrivalAirport.name }}
+                              @if (flight.segments[flight.segments.length - 1].arrivalAirport.terminal) {
+                                ({{ formatTerminal(flight.segments[flight.segments.length - 1].arrivalAirport.terminal) }})
+                              }
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -909,21 +932,19 @@
                     @if (getActiveTab(flight.id) === 'fare') {
                       <div class="drawer-content tab-fare">
                         <div class="fare-breakdown-card">
+                          @if (flight.fareClass) {
+                            <div class="breakdown-row fare-class-row">
+                              <span>Fare Type</span>
+                              <span class="fare-class-tag">{{ flight.fareClass }}</span>
+                            </div>
+                          }
                           <div class="breakdown-row">
                             <span>Base Fare (1 Adult)</span>
                             <span>{{ flight.price.basePrice | currencyFormat }}</span>
                           </div>
                           <div class="breakdown-row">
-                            <span>Airline Fuel Surcharge (YQ)</span>
-                            <span>{{ (flight.price.taxes * 0.6) | currencyFormat }}</span>
-                          </div>
-                          <div class="breakdown-row">
-                            <span>Airport Security &amp; Development Fee</span>
-                            <span>{{ (flight.price.taxes * 0.25) | currencyFormat }}</span>
-                          </div>
-                          <div class="breakdown-row">
-                            <span>Goods and Services Tax (GST)</span>
-                            <span>{{ (flight.price.taxes * 0.15) | currencyFormat }}</span>
+                            <span>Taxes &amp; Surcharges</span>
+                            <span>{{ flight.price.taxes | currencyFormat }}</span>
                           </div>
                           <div class="breakdown-row total-row">
                             <strong>Total Fare (all taxes included)</strong>

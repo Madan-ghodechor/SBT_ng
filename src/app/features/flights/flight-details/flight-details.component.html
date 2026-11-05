@@ -18,14 +18,14 @@
           <div class="schedule-timeline">
             <div class="timeline-point">
               <h4>{{ f.segments[0].departureTime }}</h4>
-              <p>{{ f.segments[0].departureAirport.name }} ({{ f.segments[0].departureAirport.code }})</p>
+              <p>{{ f.segments[0].departureAirport.name }} ({{ f.segments[0].departureAirport.code }}){{ f.segments[0].departureAirport.terminal ? ' • ' + f.segments[0].departureAirport.terminal : '' }}</p>
             </div>
             <div class="timeline-duration">
               <span>{{ f.totalDurationMinutes }} mins</span>
             </div>
             <div class="timeline-point">
               <h4>{{ f.segments[0].arrivalTime }}</h4>
-              <p>{{ f.segments[0].arrivalAirport.name }} ({{ f.segments[0].arrivalAirport.code }})</p>
+              <p>{{ f.segments[0].arrivalAirport.name }} ({{ f.segments[0].arrivalAirport.code }}){{ f.segments[0].arrivalAirport.terminal ? ' • ' + f.segments[0].arrivalAirport.terminal : '' }}</p>
             </div>
           </div>
 

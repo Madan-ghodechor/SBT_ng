@@ -8,6 +8,7 @@ export interface Airport {
   name: string;
   city: string;
   country: string;
+  terminal?: string;
 }
 
 export interface CityDestination {
