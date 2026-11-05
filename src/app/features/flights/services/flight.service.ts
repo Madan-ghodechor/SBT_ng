@@ -5,10 +5,11 @@ import { StorageService } from '../../../core/services/storage.service';
 import { API_ENDPOINTS, FLIGHT_API_BASE_URL } from '../../../core/constants/api-endpoints.constant';
 import { environment } from '../../../../environments/environment';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult } from '../models/flight.model';
+import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult, CachedSearchState } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 
 const STORAGE_AIRPORTS_KEY = 'sbt_airports_cache';
+const STORAGE_SEARCH_CACHE_KEY = 'sbt_flight_search_state_cache';
 
 export const POPULAR_AIRPORTS_FALLBACK: AirportOption[] = [
   { code: 'DEL', city: 'Delhi', airport: 'Indira Gandhi International Airport', country: 'India' },
@@ -44,6 +45,11 @@ export class FlightService {
   readonly returnSearchResults = signal<FlightOffer[]>([]);
   readonly isLoading = signal<boolean>(false);
 
+  // SEARCH RESULTS STATE MANAGEMENT CACHE
+  readonly searchCache = signal<Record<string, CachedSearchState>>({});
+  readonly lastSearchKey = signal<string | null>(null);
+  readonly isServingFromState = signal<boolean>(false);
+
   // AIRPORT AUTOCOMPLETE STATE MANAGEMENT
   readonly airports = signal<AirportOption[]>([]);
   readonly isLoadingAirports = signal<boolean>(false);
@@ -52,6 +58,18 @@ export class FlightService {
 
   constructor() {
     this.hydrateAirportsFromState();
+    this.hydrateSearchCacheFromState();
+  }
+
+  /**
+   * Hydrates previous search results from session/local storage into state management
+   */
+  private hydrateSearchCacheFromState(): void {
+    const cached = this.storageService.getSessionItem<Record<string, CachedSearchState>>(STORAGE_SEARCH_CACHE_KEY)
+      || this.storageService.getItem<Record<string, CachedSearchState>>(STORAGE_SEARCH_CACHE_KEY);
+    if (cached && typeof cached === 'object') {
+      this.searchCache.set(cached);
+    }
   }
 
   /**
@@ -266,6 +284,115 @@ export class FlightService {
         this.isLoading.set(false);
         console.warn('searchFlights_new API call failed or returned error:', error);
         return of({ onward: [], returnFlights: [] });
+      })
+    );
+  }
+
+  /**
+   * Generates a deterministic unique key for a flight search request
+   */
+  generateRequestKey(payload: FlightSearchApiPayload): string {
+    const parts = [
+      (payload.origin || '').trim().toUpperCase(),
+      (payload.destination || '').trim().toUpperCase(),
+      (payload.departureDate || '').trim(),
+      (payload.returnDate || '').trim(),
+      payload.JourneyType ?? 1,
+      payload.adultCount ?? 1,
+      payload.childCount ?? 0,
+      payload.infantCount ?? 0,
+      (payload.cabinClass || 'Economy').trim().toLowerCase(),
+      (payload.flighttype || 'Domestic').trim().toLowerCase()
+    ];
+    return parts.join('_');
+  }
+
+  /**
+   * Checks if state contains valid cached results for this exact request
+   */
+  hasCachedResult(payload: FlightSearchApiPayload): boolean {
+    const key = this.generateRequestKey(payload);
+    const cache = this.searchCache();
+    const entry = cache[key];
+    if (!entry || !entry.result) {
+      return false;
+    }
+    // Consider state valid for 30 minutes
+    const isFresh = Date.now() - entry.timestamp < 30 * 60 * 1000;
+    return isFresh;
+  }
+
+  /**
+   * Retrieves cached results from state for this request
+   */
+  getCachedResult(payload: FlightSearchApiPayload): SearchFlightsResult | null {
+    const key = this.generateRequestKey(payload);
+    const cache = this.searchCache();
+    return cache[key]?.result || null;
+  }
+
+  /**
+   * Persists search result into state management (signal state + persistent session storage)
+   */
+  saveSearchResultToState(payload: FlightSearchApiPayload, result: SearchFlightsResult): void {
+    const key = this.generateRequestKey(payload);
+    const entry: CachedSearchState = {
+      requestKey: key,
+      payload,
+      result,
+      timestamp: Date.now()
+    };
+    const current = this.searchCache();
+    const updated = {
+      ...current,
+      [key]: entry
+    };
+    this.searchCache.set(updated);
+    this.lastSearchKey.set(key);
+    this.storageService.setSessionItem(STORAGE_SEARCH_CACHE_KEY, updated);
+    this.storageService.setItem(STORAGE_SEARCH_CACHE_KEY, updated);
+  }
+
+  /**
+   * Executes flight search using state management:
+   * - If the user reloads or re-submits the SAME request:
+   *   Emits results from state with a 3-second delay (setTimeout).
+   * - If it is a NEW request:
+   *   Fetches from API, saves to state management, and emits fresh results.
+   */
+  searchFlightsWithState(payload: FlightSearchApiPayload): Observable<{ result: SearchFlightsResult; fromState: boolean }> {
+    const key = this.generateRequestKey(payload);
+    this.lastSearchKey.set(key);
+
+    if (this.hasCachedResult(payload)) {
+      const cached = this.getCachedResult(payload)!;
+      this.isServingFromState.set(true);
+      this.isLoading.set(true);
+
+      return new Observable<{ result: SearchFlightsResult; fromState: boolean }>((observer) => {
+        const timerId = setTimeout(() => {
+          this.isLoading.set(false);
+          this.isServingFromState.set(false);
+          this.searchResults.set(cached.onward);
+          this.returnSearchResults.set(cached.returnFlights);
+          observer.next({ result: cached, fromState: true });
+          observer.complete();
+        }, 3000);
+
+        return () => {
+          clearTimeout(timerId);
+          this.isLoading.set(false);
+          this.isServingFromState.set(false);
+        };
+      });
+    }
+
+    // New request: fetch fresh results from remote API
+    this.isServingFromState.set(false);
+    return this.searchFlightsFromApi(payload).pipe(
+      map((result) => {
+        this.saveSearchResultToState(payload, result);
+        return { result, fromState: false };
       })
     );
   }

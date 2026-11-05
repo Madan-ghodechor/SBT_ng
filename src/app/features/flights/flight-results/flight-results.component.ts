@@ -1,7 +1,8 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { FlightService } from '../services/flight.service';
 import { FlightOffer, TripType, AirportOption, SearchFlightsResult } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
@@ -48,12 +49,17 @@ export interface AppliedSearchState {
   templateUrl: './flight-results.component.html',
   styleUrl: './flight-results.component.scss'
 })
-export class FlightResultsComponent implements OnInit {
+export class FlightResultsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
 
   readonly todayIso = new Date().toISOString().split('T')[0];
+
+  // State management tracking
+  readonly isLoadedFromState = signal<boolean>(false);
+  readonly loadingMessage = signal<string>('Fetching real-time airfares & seat availability...');
+  private searchSubscription?: Subscription;
 
   // -------------------------------------------------------------
   // 1. SEARCH MODIFICATION BAR STATE (Input Forms)
@@ -551,7 +557,17 @@ export class FlightResultsComponent implements OnInit {
     }
   }
 
+  ngOnDestroy(): void {
+    if (this.searchSubscription) {
+      this.searchSubscription.unsubscribe();
+    }
+  }
+
   private loadFlightResults(orig: string, dest: string): void {
+    if (this.searchSubscription) {
+      this.searchSubscription.unsubscribe();
+    }
+
     this.isLoading.set(true);
 
     const payload = this.flightService.createFlightSearchPayload({
@@ -566,8 +582,17 @@ export class FlightResultsComponent implements OnInit {
       cabinClass: this.cabinClass()
     });
 
-    this.flightService.searchFlightsFromApi(payload).subscribe({
-      next: (result: SearchFlightsResult) => {
+    const isCached = this.flightService.hasCachedResult(payload);
+    if (isCached) {
+      this.loadingMessage.set('Loading cached flights from state management...');
+    } else {
+      this.loadingMessage.set('Fetching real-time airfares & seat availability...');
+    }
+
+    this.searchSubscription = this.flightService.searchFlightsWithState(payload).subscribe({
+      next: ({ result, fromState }) => {
+        this.isLoadedFromState.set(fromState);
+
         // Synchronize applied search state to match the searched criteria
         this.appliedSearch.set({
           origin: { ...this.origin() },
@@ -585,18 +610,32 @@ export class FlightResultsComponent implements OnInit {
         const onward = result.onward || [];
         const returnFlights = result.returnFlights || [];
 
+        let resolvedOnward = onward;
+        let resolvedReturn = returnFlights;
+
         if (onward.length > 0) {
           this.allFlights.set(onward);
         } else {
-          this.allFlights.set(this.generateRealisticFlights(orig, dest, false));
+          resolvedOnward = this.generateRealisticFlights(orig, dest, false);
+          this.allFlights.set(resolvedOnward);
         }
 
         if (returnFlights.length > 0) {
           this.allReturnFlights.set(returnFlights);
         } else if (this.isRoundTrip()) {
-          this.allReturnFlights.set(this.generateRealisticFlights(dest, orig, true));
+          resolvedReturn = this.generateRealisticFlights(dest, orig, true);
+          this.allReturnFlights.set(resolvedReturn);
         } else {
+          resolvedReturn = [];
           this.allReturnFlights.set([]);
+        }
+
+        // Cache the fully resolved offers if newly fetched
+        if (!fromState) {
+          this.flightService.saveSearchResultToState(payload, {
+            onward: resolvedOnward,
+            returnFlights: resolvedReturn
+          });
         }
 
         const combined = [...this.allFlights(), ...this.allReturnFlights()];
@@ -619,14 +658,20 @@ export class FlightResultsComponent implements OnInit {
         const generatedOn = this.generateRealisticFlights(orig, dest, false);
         this.allFlights.set(generatedOn);
 
+        let generatedRet: FlightOffer[] = [];
         if (this.isRoundTrip()) {
-          const generatedRet = this.generateRealisticFlights(dest, orig, true);
+          generatedRet = this.generateRealisticFlights(dest, orig, true);
           this.allReturnFlights.set(generatedRet);
           this.selectedOnwardFlight.set(generatedOn[0] || null);
           this.selectedReturnFlight.set(generatedRet[0] || null);
         } else {
           this.allReturnFlights.set([]);
         }
+
+        this.flightService.saveSearchResultToState(payload, {
+          onward: generatedOn,
+          returnFlights: generatedRet
+        });
 
         const combined = [...this.allFlights(), ...this.allReturnFlights()];
         this.maxPrice.set(Math.max(...combined.map((f) => f.price.total)) + 500);

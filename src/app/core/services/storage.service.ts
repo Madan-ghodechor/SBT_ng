@@ -44,5 +44,37 @@ export class StorageService {
     }
     localStorage.clear();
   }
+
+  getSessionItem<T>(key: string): T | null {
+    if (!this.isBrowser) {
+      return null;
+    }
+    try {
+      const item = sessionStorage.getItem(key);
+      return item ? (JSON.parse(item) as T) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  setSessionItem(key: string, value: unknown): void {
+    if (!this.isBrowser) {
+      return;
+    }
+    try {
+      sessionStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Handle storage quota exceeded or disabled storage safely
+    }
+  }
+
+  removeSessionItem(key: string): void {
+    if (!this.isBrowser) {
+      return;
+    }
+    try {
+      sessionStorage.removeItem(key);
+    } catch {}
+  }
 }
 

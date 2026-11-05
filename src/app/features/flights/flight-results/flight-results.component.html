@@ -568,6 +568,9 @@
             </p>
           </div>
           <div class="banner-right">
+            @if (isLoadedFromState()) {
+              <span class="state-cache-badge" title="Results served from state management">⚡ Served from State</span>
+            }
             <span class="available-badge">
               @if (isRoundTrip()) {
                 <strong>{{ filteredFlights().length }}</strong> onward &bull; <strong>{{ filteredReturnFlights().length }}</strong> return flights
@@ -638,7 +641,7 @@
         <!-- Flight Cards List -->
         @if (isLoading()) {
           <div class="loading-wrapper">
-            <app-loading-spinner message="Fetching real-time airfares & seat availability..." />
+            <app-loading-spinner [message]="loadingMessage()" />
           </div>
         } @else if (filteredFlights().length === 0 && (!isRoundTrip() || filteredReturnFlights().length === 0)) {
           <div class="empty-results-card">

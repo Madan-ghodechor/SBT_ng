@@ -83,6 +83,13 @@ export interface SearchFlightsResult {
   returnFlights: FlightOffer[];
 }
 
+export interface CachedSearchState {
+  requestKey: string;
+  payload: FlightSearchApiPayload;
+  result: SearchFlightsResult;
+  timestamp: number;
+}
+
 export interface Passenger {
   title: 'Mr' | 'Ms' | 'Mrs' | 'Master';
   firstName: string;
