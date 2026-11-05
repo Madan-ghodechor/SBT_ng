@@ -1,4 +1,4 @@
-<div class="mmt-results-page">
+<div class="mmt-results-page" [class.has-round-trip-bar]="isRoundTrip() && (activeSelectedOnward() || activeSelectedReturn())">
   <!-- ------------------------------------------------------------- -->
   <!-- 1. SEARCH MODIFICATION BAR (MakeMyTrip Signature Input Forms) -->
   <!-- ------------------------------------------------------------- -->
@@ -601,15 +601,27 @@
         <div class="results-banner">
           <div class="banner-left">
             <h2 class="route-heading">
-              Flights from {{ appliedSearch().origin.city }} to {{ appliedSearch().destination.city }}
+              @if (isRoundTrip()) {
+                Round Trip Flights: {{ appliedSearch().origin.city }} ⇄ {{ appliedSearch().destination.city }}
+              } @else {
+                Flights from {{ appliedSearch().origin.city }} to {{ appliedSearch().destination.city }}
+              }
             </h2>
             <p class="search-meta">
-              {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
+              @if (isRoundTrip()) {
+                Departure: {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; Return: {{ formatDateDisplay(appliedSearch().returnDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
+              } @else {
+                {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
+              }
             </p>
           </div>
           <div class="banner-right">
             <span class="available-badge">
-              <strong>{{ filteredFlights().length }}</strong> flights available
+              @if (isRoundTrip()) {
+                <strong>{{ filteredFlights().length }}</strong> onward &bull; <strong>{{ filteredReturnFlights().length }}</strong> return flights
+              } @else {
+                <strong>{{ filteredFlights().length }}</strong> flights available
+              }
             </span>
           </div>
         </div>
@@ -674,7 +686,7 @@
           <div class="loading-wrapper">
             <app-loading-spinner message="Fetching real-time airfares & seat availability..." />
           </div>
-        } @else if (filteredFlights().length === 0) {
+        } @else if (filteredFlights().length === 0 && (!isRoundTrip() || filteredReturnFlights().length === 0)) {
           <div class="empty-results-card">
             <span class="empty-icon">✈️</span>
             <h3>No flights found matching your filter criteria</h3>
@@ -683,7 +695,7 @@
               Reset All Filters
             </button>
           </div>
-        } @else {
+        } @else if (!isRoundTrip()) {
           <div class="flight-cards-list">
             @for (flight of filteredFlights(); track flight.id) {
               <article class="mmt-flight-card" [class.drawer-open]="expandedFlightId() === flight.id">
@@ -958,8 +970,364 @@
               </article>
             }
           </div>
+        } @else {
+          <!-- ROUND TRIP SIDE-BY-SIDE SPLIT VIEW -->
+          <div class="round-trip-split-layout">
+            <!-- 1. LEFT COLUMN: ONWARD / DEPARTURE FLIGHTS -->
+            <div class="split-column onward-column">
+              <div class="split-column-header">
+                <div class="col-title-wrap">
+                  <span class="col-badge departure">DEPARTURE</span>
+                  <h3 class="col-route">{{ appliedSearch().origin.city }} → {{ appliedSearch().destination.city }}</h3>
+                  <span class="col-date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
+                </div>
+                <div class="col-count-pill">
+                  <strong>{{ filteredFlights().length }}</strong> flights
+                </div>
+              </div>
+
+              <div class="split-cards-scroll">
+                @for (flight of filteredFlights(); track flight.id) {
+                  <article
+                    class="split-flight-card"
+                    [class.selected]="activeSelectedOnward()?.id === flight.id"
+                    (click)="selectOnwardFlight(flight)"
+                  >
+                    <!-- Top row: Radio + Airline Info + Price -->
+                    <div class="split-card-top">
+                      <div class="radio-wrap">
+                        <span class="round-radio" [class.checked]="activeSelectedOnward()?.id === flight.id">
+                          <span class="inner-dot"></span>
+                        </span>
+                      </div>
+
+                      <div class="airline-wrap">
+                        <div class="airline-logo-box" [attr.data-airline]="flight.segments[0].airlineCode">
+                          @if (flight.segments[0].airlineLogoUrl) {
+                            <img
+                              [src]="flight.segments[0].airlineLogoUrl"
+                              [alt]="flight.segments[0].airlineName"
+                              class="airline-logo-img"
+                              loading="lazy"
+                              (error)="onImageError($event)"
+                            />
+                          }
+                          <span class="airline-code-badge" [class.badge-fallback]="flight.segments[0].airlineLogoUrl">{{ flight.segments[0].airlineCode }}</span>
+                        </div>
+                        <div class="airline-meta">
+                          <strong class="name">{{ flight.segments[0].airlineName }}</strong>
+                          <span class="flight-no">{{ flight.segments[0].flightNumber }}</span>
+                        </div>
+                      </div>
+
+                      <div class="price-wrap">
+                        <span class="price-value">{{ flight.price.total | currencyFormat }}</span>
+                        <span class="price-note">per adult</span>
+                      </div>
+                    </div>
+
+                    <!-- Middle row: Timeline & Route -->
+                    <div class="split-card-middle">
+                      <div class="time-block dep">
+                        <span class="flight-time">{{ flight.segments[0].departureTime }}</span>
+                        <span class="airport-code">{{ flight.segments[0].departureAirport.code }}</span>
+                        @if (flight.segments[0].departureAirport.terminal) {
+                          <span class="terminal-badge">{{ formatTerminal(flight.segments[0].departureAirport.terminal) }}</span>
+                        }
+                      </div>
+
+                      <div class="flight-duration-center">
+                        <span class="duration-text">{{ flight.totalDurationMinutes | duration }}</span>
+                        <div class="route-line-graphic">
+                          <span class="dot start"></span>
+                          <span class="line"></span>
+                          <span class="dot end"></span>
+                        </div>
+                        <span class="stops-tag" [class.non-stop]="flight.stops === 0">
+                          {{ flight.stops === 0 ? 'Non Stop' : flight.stops + ' Stop' }}
+                        </span>
+                      </div>
+
+                      <div class="time-block arr">
+                        <span class="flight-time">{{ flight.segments[flight.segments.length - 1].arrivalTime }}</span>
+                        <span class="airport-code">{{ flight.segments[flight.segments.length - 1].arrivalAirport.code }}</span>
+                        @if (flight.segments[flight.segments.length - 1].arrivalAirport.terminal) {
+                          <span class="terminal-badge">{{ formatTerminal(flight.segments[flight.segments.length - 1].arrivalAirport.terminal) }}</span>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- Bottom row: Deal tag & Details toggle -->
+                    <div class="split-card-bottom">
+                      <span class="deal-pill">⚡ {{ flight.fareClass || 'SuperSaver' }}</span>
+                      <button
+                        type="button"
+                        class="btn-toggle-split-details"
+                        (click)="toggleFlightDrawer(flight.id); $event.stopPropagation()"
+                      >
+                        Details {{ expandedFlightId() === flight.id ? '▲' : '▼' }}
+                      </button>
+                    </div>
+
+                    <!-- Expandable Drawer in Split Card -->
+                    @if (expandedFlightId() === flight.id) {
+                      <div class="split-drawer-panel" (click)="$event.stopPropagation()">
+                        <div class="split-drawer-tabs">
+                          <button
+                            type="button"
+                            class="split-tab-btn"
+                            [class.active]="getActiveTab(flight.id) === 'flight'"
+                            (click)="setFlightDrawerTab(flight.id, 'flight')"
+                          >Flight</button>
+                          <button
+                            type="button"
+                            class="split-tab-btn"
+                            [class.active]="getActiveTab(flight.id) === 'baggage'"
+                            (click)="setFlightDrawerTab(flight.id, 'baggage')"
+                          >Baggage</button>
+                          <button
+                            type="button"
+                            class="split-tab-btn"
+                            [class.active]="getActiveTab(flight.id) === 'fare'"
+                            (click)="setFlightDrawerTab(flight.id, 'fare')"
+                          >Fare</button>
+                        </div>
+
+                        @if (getActiveTab(flight.id) === 'flight') {
+                          <div class="split-drawer-info">
+                            <p><strong>{{ flight.segments[0].departureAirport.name }}</strong> ({{ flight.segments[0].departureAirport.code }}) → <strong>{{ flight.segments[flight.segments.length - 1].arrivalAirport.name }}</strong> ({{ flight.segments[flight.segments.length - 1].arrivalAirport.code }})</p>
+                            <p><small>Aircraft: {{ flight.segments[0].aircraft }} &bull; Class: {{ flight.fareClass || appliedSearch().cabinClass }}</small></p>
+                          </div>
+                        }
+                        @if (getActiveTab(flight.id) === 'baggage') {
+                          <div class="split-drawer-info">
+                            <p>🧳 Cabin: {{ flight.baggageAllowance.cabin }} &bull; 🎒 Check-in: {{ flight.baggageAllowance.checkIn }}</p>
+                          </div>
+                        }
+                        @if (getActiveTab(flight.id) === 'fare') {
+                          <div class="split-drawer-info">
+                            <p>Base Fare: {{ flight.price.basePrice | currencyFormat }} | Taxes: {{ flight.price.taxes | currencyFormat }} | <strong>Total: {{ flight.price.total | currencyFormat }}</strong></p>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </article>
+                }
+              </div>
+            </div>
+
+            <!-- 2. RIGHT COLUMN: RETURN FLIGHTS -->
+            <div class="split-column return-column">
+              <div class="split-column-header">
+                <div class="col-title-wrap">
+                  <span class="col-badge return">RETURN</span>
+                  <h3 class="col-route">{{ appliedSearch().destination.city }} → {{ appliedSearch().origin.city }}</h3>
+                  <span class="col-date">{{ formatDateDisplay(appliedSearch().returnDate) }}</span>
+                </div>
+                <div class="col-count-pill">
+                  <strong>{{ filteredReturnFlights().length }}</strong> flights
+                </div>
+              </div>
+
+              <div class="split-cards-scroll">
+                @for (flight of filteredReturnFlights(); track flight.id) {
+                  <article
+                    class="split-flight-card"
+                    [class.selected]="activeSelectedReturn()?.id === flight.id"
+                    (click)="selectReturnFlight(flight)"
+                  >
+                    <!-- Top row: Radio + Airline Info + Price -->
+                    <div class="split-card-top">
+                      <div class="radio-wrap">
+                        <span class="round-radio" [class.checked]="activeSelectedReturn()?.id === flight.id">
+                          <span class="inner-dot"></span>
+                        </span>
+                      </div>
+
+                      <div class="airline-wrap">
+                        <div class="airline-logo-box" [attr.data-airline]="flight.segments[0].airlineCode">
+                          @if (flight.segments[0].airlineLogoUrl) {
+                            <img
+                              [src]="flight.segments[0].airlineLogoUrl"
+                              [alt]="flight.segments[0].airlineName"
+                              class="airline-logo-img"
+                              loading="lazy"
+                              (error)="onImageError($event)"
+                            />
+                          }
+                          <span class="airline-code-badge" [class.badge-fallback]="flight.segments[0].airlineLogoUrl">{{ flight.segments[0].airlineCode }}</span>
+                        </div>
+                        <div class="airline-meta">
+                          <strong class="name">{{ flight.segments[0].airlineName }}</strong>
+                          <span class="flight-no">{{ flight.segments[0].flightNumber }}</span>
+                        </div>
+                      </div>
+
+                      <div class="price-wrap">
+                        <span class="price-value">{{ flight.price.total | currencyFormat }}</span>
+                        <span class="price-note">per adult</span>
+                      </div>
+                    </div>
+
+                    <!-- Middle row: Timeline & Route -->
+                    <div class="split-card-middle">
+                      <div class="time-block dep">
+                        <span class="flight-time">{{ flight.segments[0].departureTime }}</span>
+                        <span class="airport-code">{{ flight.segments[0].departureAirport.code }}</span>
+                        @if (flight.segments[0].departureAirport.terminal) {
+                          <span class="terminal-badge">{{ formatTerminal(flight.segments[0].departureAirport.terminal) }}</span>
+                        }
+                      </div>
+
+                      <div class="flight-duration-center">
+                        <span class="duration-text">{{ flight.totalDurationMinutes | duration }}</span>
+                        <div class="route-line-graphic">
+                          <span class="dot start"></span>
+                          <span class="line"></span>
+                          <span class="dot end"></span>
+                        </div>
+                        <span class="stops-tag" [class.non-stop]="flight.stops === 0">
+                          {{ flight.stops === 0 ? 'Non Stop' : flight.stops + ' Stop' }}
+                        </span>
+                      </div>
+
+                      <div class="time-block arr">
+                        <span class="flight-time">{{ flight.segments[flight.segments.length - 1].arrivalTime }}</span>
+                        <span class="airport-code">{{ flight.segments[flight.segments.length - 1].arrivalAirport.code }}</span>
+                        @if (flight.segments[flight.segments.length - 1].arrivalAirport.terminal) {
+                          <span class="terminal-badge">{{ formatTerminal(flight.segments[flight.segments.length - 1].arrivalAirport.terminal) }}</span>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- Bottom row: Deal tag & Details toggle -->
+                    <div class="split-card-bottom">
+                      <span class="deal-pill">⚡ {{ flight.fareClass || 'SuperSaver' }}</span>
+                      <button
+                        type="button"
+                        class="btn-toggle-split-details"
+                        (click)="toggleFlightDrawer(flight.id); $event.stopPropagation()"
+                      >
+                        Details {{ expandedFlightId() === flight.id ? '▲' : '▼' }}
+                      </button>
+                    </div>
+
+                    <!-- Expandable Drawer in Split Card -->
+                    @if (expandedFlightId() === flight.id) {
+                      <div class="split-drawer-panel" (click)="$event.stopPropagation()">
+                        <div class="split-drawer-tabs">
+                          <button
+                            type="button"
+                            class="split-tab-btn"
+                            [class.active]="getActiveTab(flight.id) === 'flight'"
+                            (click)="setFlightDrawerTab(flight.id, 'flight')"
+                          >Flight</button>
+                          <button
+                            type="button"
+                            class="split-tab-btn"
+                            [class.active]="getActiveTab(flight.id) === 'baggage'"
+                            (click)="setFlightDrawerTab(flight.id, 'baggage')"
+                          >Baggage</button>
+                          <button
+                            type="button"
+                            class="split-tab-btn"
+                            [class.active]="getActiveTab(flight.id) === 'fare'"
+                            (click)="setFlightDrawerTab(flight.id, 'fare')"
+                          >Fare</button>
+                        </div>
+
+                        @if (getActiveTab(flight.id) === 'flight') {
+                          <div class="split-drawer-info">
+                            <p><strong>{{ flight.segments[0].departureAirport.name }}</strong> ({{ flight.segments[0].departureAirport.code }}) → <strong>{{ flight.segments[flight.segments.length - 1].arrivalAirport.name }}</strong> ({{ flight.segments[flight.segments.length - 1].arrivalAirport.code }})</p>
+                            <p><small>Aircraft: {{ flight.segments[0].aircraft }} &bull; Class: {{ flight.fareClass || appliedSearch().cabinClass }}</small></p>
+                          </div>
+                        }
+                        @if (getActiveTab(flight.id) === 'baggage') {
+                          <div class="split-drawer-info">
+                            <p>🧳 Cabin: {{ flight.baggageAllowance.cabin }} &bull; 🎒 Check-in: {{ flight.baggageAllowance.checkIn }}</p>
+                          </div>
+                        }
+                        @if (getActiveTab(flight.id) === 'fare') {
+                          <div class="split-drawer-info">
+                            <p>Base Fare: {{ flight.price.basePrice | currencyFormat }} | Taxes: {{ flight.price.taxes | currencyFormat }} | <strong>Total: {{ flight.price.total | currencyFormat }}</strong></p>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </article>
+                }
+              </div>
+            </div>
+          </div>
         }
       </section>
     </div>
   </main>
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- STICKY BOTTOM BAR FOR ROUND TRIP COMBINATIONS                  -->
+  <!-- ------------------------------------------------------------- -->
+  @if (isRoundTrip() && (activeSelectedOnward() || activeSelectedReturn())) {
+    <aside class="round-trip-bottom-bar" aria-label="Selected flight combination">
+      <div class="bottom-bar-inner">
+        <!-- Onward Flight Preview -->
+        @if (activeSelectedOnward(); as onward) {
+          <div class="leg-summary-card departure">
+            <span class="leg-tag dep">DEPARTURE &bull; {{ formatDateDisplay(appliedSearch().departureDate) }}</span>
+            <div class="leg-info-row">
+              <div class="leg-airline">
+                <strong>{{ onward.segments[0].airlineName }}</strong>
+                <span class="flight-no">{{ onward.segments[0].flightNumber }}</span>
+              </div>
+              <div class="leg-time-route">
+                <span class="time">{{ onward.segments[0].departureTime }}</span>
+                <span class="arrow">→</span>
+                <span class="time">{{ onward.segments[onward.segments.length - 1].arrivalTime }}</span>
+                <span class="route-codes">({{ onward.segments[0].departureAirport.code }} - {{ onward.segments[onward.segments.length - 1].arrivalAirport.code }})</span>
+              </div>
+              <div class="leg-fare">
+                <strong class="fare-num">{{ onward.price.total | currencyFormat }}</strong>
+              </div>
+            </div>
+          </div>
+        }
+
+        <div class="combo-plus-badge">+</div>
+
+        <!-- Return Flight Preview -->
+        @if (activeSelectedReturn(); as ret) {
+          <div class="leg-summary-card return">
+            <span class="leg-tag ret">RETURN &bull; {{ formatDateDisplay(appliedSearch().returnDate) }}</span>
+            <div class="leg-info-row">
+              <div class="leg-airline">
+                <strong>{{ ret.segments[0].airlineName }}</strong>
+                <span class="flight-no">{{ ret.segments[0].flightNumber }}</span>
+              </div>
+              <div class="leg-time-route">
+                <span class="time">{{ ret.segments[0].departureTime }}</span>
+                <span class="arrow">→</span>
+                <span class="time">{{ ret.segments[ret.segments.length - 1].arrivalTime }}</span>
+                <span class="route-codes">({{ ret.segments[0].departureAirport.code }} - {{ ret.segments[ret.segments.length - 1].arrivalAirport.code }})</span>
+              </div>
+              <div class="leg-fare">
+                <strong class="fare-num">{{ ret.price.total | currencyFormat }}</strong>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Combined Total & Action CTA -->
+        <div class="combo-action-box">
+          <div class="combo-price-details">
+            <span class="combo-label">Total Combo Fare</span>
+            <strong class="combo-total-amount">{{ totalRoundTripPrice() | currencyFormat }}</strong>
+            <span class="combo-sub">for {{ appliedTotalTravellers() }} adult{{ appliedTotalTravellers() > 1 ? 's' : '' }} (all taxes incl.)</span>
+          </div>
+          <button type="button" class="btn-book-combo" (click)="bookCombo()">
+            CONTINUE
+          </button>
+        </div>
+      </div>
+    </aside>
+  }
 </div>

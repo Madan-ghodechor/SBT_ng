@@ -35,6 +35,34 @@
           </div>
         </div>
 
+        @if (returnFlight(); as rf) {
+          <div class="card flight-info-card return-card" style="margin-top: 1rem;">
+            <div class="airline-meta">
+              <strong>RETURN: {{ rf.segments[0].airlineName }} ({{ rf.segments[0].flightNumber }})</strong>
+              <span class="aircraft-type">Aircraft: {{ rf.segments[0].aircraft }}</span>
+            </div>
+
+            <div class="schedule-timeline">
+              <div class="timeline-point">
+                <h4>{{ rf.segments[0].departureTime }}</h4>
+                <p>{{ rf.segments[0].departureAirport.name }} ({{ rf.segments[0].departureAirport.code }}){{ rf.segments[0].departureAirport.terminal ? ' • ' + rf.segments[0].departureAirport.terminal : '' }}</p>
+              </div>
+              <div class="timeline-duration">
+                <span>{{ rf.totalDurationMinutes }} mins</span>
+              </div>
+              <div class="timeline-point">
+                <h4>{{ rf.segments[0].arrivalTime }}</h4>
+                <p>{{ rf.segments[0].arrivalAirport.name }} ({{ rf.segments[0].arrivalAirport.code }}){{ rf.segments[0].arrivalAirport.terminal ? ' • ' + rf.segments[0].arrivalAirport.terminal : '' }}</p>
+              </div>
+            </div>
+
+            <div class="baggage-info">
+              <span>Cabin Baggage: {{ rf.baggageAllowance.cabin }}</span> |
+              <span>Check-in Baggage: {{ rf.baggageAllowance.checkIn }}</span>
+            </div>
+          </div>
+        }
+
         <div class="action-bar">
           <a [routerLink]="['/flights/passenger-details', f.id]" class="btn-proceed">
             CONTINUE TO PASSENGER DETAILS
@@ -44,9 +72,9 @@
 
       <div class="summary-sidebar">
         <app-price-summary-card
-          [baseFare]="f.price.basePrice"
-          [taxes]="f.price.taxes"
-          [totalAmount]="f.price.total"
+          [baseFare]="totalBaseFare()"
+          [taxes]="totalTaxes()"
+          [totalAmount]="totalAmount()"
           [currency]="f.price.currency" />
       </div>
     </div>

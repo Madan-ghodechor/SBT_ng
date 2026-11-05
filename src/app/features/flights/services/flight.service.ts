@@ -5,7 +5,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { API_ENDPOINTS, FLIGHT_API_BASE_URL } from '../../../core/constants/api-endpoints.constant';
 import { environment } from '../../../../environments/environment';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType } from '../models/flight.model';
+import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 
 const STORAGE_AIRPORTS_KEY = 'sbt_airports_cache';
@@ -39,7 +39,9 @@ export class FlightService {
   // Signal state for active search parameters and search results
   readonly currentSearch = signal<FlightSearchParams | null>(null);
   readonly selectedFlight = signal<FlightOffer | null>(null);
+  readonly selectedReturnFlight = signal<FlightOffer | null>(null);
   readonly searchResults = signal<FlightOffer[]>([]);
+  readonly returnSearchResults = signal<FlightOffer[]>([]);
   readonly isLoading = signal<boolean>(false);
 
   // AIRPORT AUTOCOMPLETE STATE MANAGEMENT
@@ -227,7 +229,7 @@ export class FlightService {
    * Base URL: https://www.nirixak.com/uapi/api/flights/
    * Endpoint: /searchFlights_new
    */
-  searchFlightsFromApi(payload: FlightSearchApiPayload): Observable<FlightOffer[]> {
+  searchFlightsFromApi(payload: FlightSearchApiPayload): Observable<SearchFlightsResult> {
     const cleanBase = this.flightApiBaseUrl.endsWith('/')
       ? this.flightApiBaseUrl.slice(0, -1)
       : this.flightApiBaseUrl;
@@ -242,17 +244,28 @@ export class FlightService {
       map((response) => {
         this.isLoading.set(false);
         const onward = response?.data?.Onward;
-        if (Array.isArray(onward) && onward.length > 0) {
-          const mapped = this.mapApiFlightsToOffers(onward);
-          this.searchResults.set(mapped);
-          return mapped;
-        }
-        return [];
+        const returnData = response?.data?.Return;
+
+        const onwardMapped = Array.isArray(onward) && onward.length > 0
+          ? this.mapApiFlightsToOffers(onward)
+          : [];
+
+        const returnMapped = Array.isArray(returnData) && returnData.length > 0
+          ? this.mapApiFlightsToOffers(returnData)
+          : [];
+
+        this.searchResults.set(onwardMapped);
+        this.returnSearchResults.set(returnMapped);
+
+        return {
+          onward: onwardMapped,
+          returnFlights: returnMapped
+        };
       }),
       catchError((error) => {
         this.isLoading.set(false);
         console.warn('searchFlights_new API call failed or returned error:', error);
-        return of([]);
+        return of({ onward: [], returnFlights: [] });
       })
     );
   }

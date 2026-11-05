@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FlightService } from '../services/flight.service';
-import { FlightOffer, TripType, AirportOption } from '../models/flight.model';
+import { FlightOffer, TripType, AirportOption, SearchFlightsResult } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -178,8 +178,13 @@ export class FlightResultsComponent implements OnInit {
     { type: 'ROUND_TRIP', label: 'Round Trip' }
   ];
 
+  readonly isRoundTrip = computed<boolean>(() => {
+    const applied = this.appliedSearch();
+    return applied.tripType === 'ROUND_TRIP' || Boolean(applied.returnDate);
+  });
+
   readonly tripTypeDisplay = computed(() => {
-    return this.tripType() === 'ROUND_TRIP' ? 'Round Trip' : 'One Way';
+    return this.isRoundTrip() ? 'Round Trip' : 'One Way';
   });
 
   // Active Dropdowns
@@ -203,6 +208,9 @@ export class FlightResultsComponent implements OnInit {
   // 3. FLIGHTS & FILTERING / SORTING STATE
   // -------------------------------------------------------------
   readonly allFlights = signal<FlightOffer[]>([]);
+  readonly allReturnFlights = signal<FlightOffer[]>([]);
+  readonly selectedOnwardFlight = signal<FlightOffer | null>(null);
+  readonly selectedReturnFlight = signal<FlightOffer | null>(null);
   readonly isLoading = signal<boolean>(false);
 
   // Filters
@@ -243,21 +251,21 @@ export class FlightResultsComponent implements OnInit {
 
   // Min price in all flights
   readonly minFlightPrice = computed(() => {
-    const flights = this.allFlights();
+    const flights = [...this.allFlights(), ...(this.isRoundTrip() ? this.allReturnFlights() : [])];
     if (!flights.length) return 3000;
     return Math.min(...flights.map((f) => f.price.total));
   });
 
   // Max price in all flights
   readonly maxFlightPrice = computed(() => {
-    const flights = this.allFlights();
+    const flights = [...this.allFlights(), ...(this.isRoundTrip() ? this.allReturnFlights() : [])];
     if (!flights.length) return 15000;
     return Math.max(...flights.map((f) => f.price.total));
   });
 
   // Airline summary with counts and lowest fares for filter checkboxes
   readonly airlineFilters = computed(() => {
-    const flights = this.allFlights();
+    const flights = [...this.allFlights(), ...(this.isRoundTrip() ? this.allReturnFlights() : [])];
     const map = new Map<string, { code: string; name: string; count: number; minPrice: number }>();
 
     for (const f of flights) {
@@ -348,6 +356,95 @@ export class FlightResultsComponent implements OnInit {
     }
 
     return list;
+  });
+
+  // Filtered & Sorted Return Flights for Round Trip side-by-side view
+  readonly filteredReturnFlights = computed(() => {
+    let list = [...this.allReturnFlights()];
+
+    // Stops filter
+    const stops = this.selectedStops();
+    if (stops.length > 0) {
+      list = list.filter((f) => stops.includes(f.stops));
+    }
+
+    // Departure time filter
+    const depTimes = this.selectedDepTimes();
+    if (depTimes.length > 0) {
+      list = list.filter((f) => {
+        const hour = parseInt(f.segments[0].departureTime.split(':')[0], 10);
+        return depTimes.some((slot) => this.isHourInSlot(hour, slot));
+      });
+    }
+
+    // Arrival time filter
+    const arrTimes = this.selectedArrTimes();
+    if (arrTimes.length > 0) {
+      list = list.filter((f) => {
+        const hour = parseInt(f.segments[0].arrivalTime.split(':')[0], 10);
+        return arrTimes.some((slot) => this.isHourInSlot(hour, slot));
+      });
+    }
+
+    // Airline filter
+    const airlines = this.selectedAirlines();
+    if (airlines.length > 0) {
+      list = list.filter((f) => airlines.includes(f.segments[0].airlineCode));
+    }
+
+    // Max price filter
+    const max = this.maxPrice();
+    list = list.filter((f) => f.price.total <= max);
+
+    // Refundable filter
+    if (this.refundableOnly()) {
+      list = list.filter((f) => f.refundable);
+    }
+
+    // Sorting
+    const sort = this.sortBy();
+    switch (sort) {
+      case 'CHEAPEST':
+        list.sort((a, b) => a.price.total - b.price.total);
+        break;
+      case 'NON_STOP':
+        list.sort((a, b) => a.stops - b.stops || a.price.total - b.price.total);
+        break;
+      case 'FASTEST':
+        list.sort((a, b) => a.totalDurationMinutes - b.totalDurationMinutes);
+        break;
+      case 'EARLY_DEP':
+        list.sort((a, b) => a.segments[0].departureTime.localeCompare(b.segments[0].departureTime));
+        break;
+      case 'LATE_DEP':
+        list.sort((a, b) => b.segments[0].departureTime.localeCompare(a.segments[0].departureTime));
+        break;
+    }
+
+    return list;
+  });
+
+  // Active selections for round trip combinations
+  readonly activeSelectedOnward = computed<FlightOffer | null>(() => {
+    const sel = this.selectedOnwardFlight();
+    const list = this.filteredFlights();
+    if (!list.length) return null;
+    if (sel && list.some((f) => f.id === sel.id)) return sel;
+    return list[0];
+  });
+
+  readonly activeSelectedReturn = computed<FlightOffer | null>(() => {
+    const sel = this.selectedReturnFlight();
+    const list = this.filteredReturnFlights();
+    if (!list.length) return null;
+    if (sel && list.some((f) => f.id === sel.id)) return sel;
+    return list[0];
+  });
+
+  readonly totalRoundTripPrice = computed<number>(() => {
+    const on = this.activeSelectedOnward()?.price.total || 0;
+    const ret = this.activeSelectedReturn()?.price.total || 0;
+    return on + ret;
   });
 
   // 7-day Carousel computed around appliedSearch().departureDate
@@ -506,7 +603,7 @@ export class FlightResultsComponent implements OnInit {
     });
 
     this.flightService.searchFlightsFromApi(payload).subscribe({
-      next: (flights) => {
+      next: (result: SearchFlightsResult) => {
         // Synchronize applied search state to match the searched criteria
         this.appliedSearch.set({
           origin: { ...this.origin() },
@@ -521,31 +618,89 @@ export class FlightResultsComponent implements OnInit {
           selectedFare: this.selectedFare()
         });
 
-        if (flights && flights.length > 0) {
-          this.allFlights.set(flights);
-          const maxP = Math.max(...flights.map((f) => f.price.total));
-          this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
+        const onward = result.onward || [];
+        const returnFlights = result.returnFlights || [];
+
+        if (onward.length > 0) {
+          this.allFlights.set(onward);
         } else {
-          // Fallback if API returns empty list
-          const generated = this.generateRealisticFlights(orig, dest);
-          this.allFlights.set(generated);
-          this.maxPrice.set(Math.max(...generated.map((f) => f.price.total)) + 500);
+          this.allFlights.set(this.generateRealisticFlights(orig, dest, false));
         }
+
+        if (returnFlights.length > 0) {
+          this.allReturnFlights.set(returnFlights);
+        } else if (this.isRoundTrip()) {
+          this.allReturnFlights.set(this.generateRealisticFlights(dest, orig, true));
+        } else {
+          this.allReturnFlights.set([]);
+        }
+
+        const combined = [...this.allFlights(), ...this.allReturnFlights()];
+        const maxP = Math.max(...combined.map((f) => f.price.total));
+        this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
+
+        if (this.isRoundTrip()) {
+          const firstOn = this.filteredFlights()[0] || null;
+          const firstRet = this.filteredReturnFlights()[0] || null;
+          this.selectedOnwardFlight.set(firstOn);
+          this.selectedReturnFlight.set(firstRet);
+          if (firstOn) this.flightService.selectedFlight.set(firstOn);
+          if (firstRet) this.flightService.selectedReturnFlight.set(firstRet);
+        }
+
         this.isLoading.set(false);
       },
       error: (err) => {
         console.warn('Flight search API error, serving fallback:', err);
-        const generated = this.generateRealisticFlights(orig, dest);
-        this.allFlights.set(generated);
-        this.maxPrice.set(Math.max(...generated.map((f) => f.price.total)) + 500);
+        const generatedOn = this.generateRealisticFlights(orig, dest, false);
+        this.allFlights.set(generatedOn);
+
+        if (this.isRoundTrip()) {
+          const generatedRet = this.generateRealisticFlights(dest, orig, true);
+          this.allReturnFlights.set(generatedRet);
+          this.selectedOnwardFlight.set(generatedOn[0] || null);
+          this.selectedReturnFlight.set(generatedRet[0] || null);
+        } else {
+          this.allReturnFlights.set([]);
+        }
+
+        const combined = [...this.allFlights(), ...this.allReturnFlights()];
+        this.maxPrice.set(Math.max(...combined.map((f) => f.price.total)) + 500);
         this.isLoading.set(false);
       }
     });
   }
 
-  private generateRealisticFlights(orig: string, dest: string): FlightOffer[] {
-    const o = this.appliedSearch().origin;
-    const d = this.appliedSearch().destination;
+  selectOnwardFlight(flight: FlightOffer): void {
+    this.selectedOnwardFlight.set(flight);
+    this.flightService.selectedFlight.set(flight);
+  }
+
+  selectReturnFlight(flight: FlightOffer): void {
+    this.selectedReturnFlight.set(flight);
+    this.flightService.selectedReturnFlight.set(flight);
+  }
+
+  bookCombo(onward?: FlightOffer | null, ret?: FlightOffer | null): void {
+    const on = onward || this.activeSelectedOnward();
+    const r = ret || this.activeSelectedReturn();
+    if (!on) return;
+
+    this.flightService.selectedFlight.set(on);
+    if (r) {
+      this.flightService.selectedReturnFlight.set(r);
+      this.router.navigate(['/flights/details', on.id], {
+        queryParams: { returnFlightId: r.id }
+      });
+    } else {
+      this.router.navigate(['/flights/details', on.id]);
+    }
+  }
+
+  private generateRealisticFlights(orig: string, dest: string, isReturn: boolean = false): FlightOffer[] {
+    const o = isReturn ? this.appliedSearch().destination : this.appliedSearch().origin;
+    const d = isReturn ? this.appliedSearch().origin : this.appliedSearch().destination;
+    const prefix = isReturn ? 'RET-' : 'FL-';
 
     return [
       {

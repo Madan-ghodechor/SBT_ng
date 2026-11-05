@@ -78,6 +78,11 @@ export interface FlightOffer {
   };
 }
 
+export interface SearchFlightsResult {
+  onward: FlightOffer[];
+  returnFlights: FlightOffer[];
+}
+
 export interface Passenger {
   title: 'Mr' | 'Ms' | 'Mrs' | 'Master';
   firstName: string;

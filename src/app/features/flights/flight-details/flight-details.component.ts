@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FlightService } from '../services/flight.service';
 import { FlightOffer } from '../models/flight.model';
@@ -18,12 +18,34 @@ export class FlightDetailsComponent implements OnInit {
 
   readonly flightId = signal<string>('');
   readonly flight = signal<FlightOffer | null>(null);
+  readonly returnFlight = signal<FlightOffer | null>(null);
   readonly isLoading = signal<boolean>(false);
+
+  readonly totalBaseFare = computed(() => {
+    return (this.flight()?.price?.basePrice || 0) + (this.returnFlight()?.price?.basePrice || 0);
+  });
+
+  readonly totalTaxes = computed(() => {
+    return (this.flight()?.price?.taxes || 0) + (this.returnFlight()?.price?.taxes || 0);
+  });
+
+  readonly totalAmount = computed(() => {
+    return (this.flight()?.price?.total || 0) + (this.returnFlight()?.price?.total || 0);
+  });
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') || 'FL-101';
     this.flightId.set(id);
     this.loadDetails(id);
+
+    const returnId = this.route.snapshot.queryParamMap.get('returnFlightId');
+    if (returnId) {
+      const retCached = this.flightService.returnSearchResults().find(f => f.id === returnId)
+        || this.flightService.selectedReturnFlight();
+      if (retCached) {
+        this.returnFlight.set(retCached);
+      }
+    }
   }
 
   private loadDetails(id: string): void {

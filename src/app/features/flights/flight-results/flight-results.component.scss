@@ -1921,3 +1921,556 @@
     .sort-tab { min-width: 100px; }
   }
 }
+
+// =============================================================================
+// ROUND TRIP SIDE-BY-SIDE SPLIT VIEW & STICKY BOTTOM BAR
+// =============================================================================
+.mmt-results-page.has-round-trip-bar {
+  padding-bottom: 115px;
+}
+
+.round-trip-split-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+
+  .split-column {
+    display: flex;
+    flex-direction: column;
+
+    .split-column-header {
+      position: sticky;
+      top: 122px;
+      z-index: 10;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      margin-bottom: 0.75rem;
+
+      .col-title-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+
+        .col-badge {
+          align-self: flex-start;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.5px;
+          padding: 2px 7px;
+          border-radius: 4px;
+
+          &.departure {
+            background: #e0f2fe;
+            color: #0369a1;
+          }
+
+          &.return {
+            background: #fef3c7;
+            color: #b45309;
+          }
+        }
+
+        .col-route {
+          margin: 0;
+          font-size: 14px;
+          font-weight: 800;
+          color: #0f172a;
+          line-height: 1.2;
+        }
+
+        .col-date {
+          font-size: 11px;
+          color: #64748b;
+          font-weight: 600;
+        }
+      }
+
+      .col-count-pill {
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 12px;
+      }
+    }
+
+    .split-cards-scroll {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+  }
+
+  // Individual Split Flight Card
+  .split-flight-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+
+    &:hover {
+      border-color: #94a3b8;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    }
+
+    &.selected {
+      border-color: #0084ff;
+      background: #f8fbff;
+      box-shadow: 0 4px 16px rgba(0, 132, 255, 0.12);
+    }
+
+    .split-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 0.6rem;
+
+      .radio-wrap {
+        display: flex;
+        align-items: center;
+
+        .round-radio {
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          border: 2px solid #cbd5e1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: all 0.15s ease;
+
+          &.checked {
+            border-color: #0084ff;
+
+            .inner-dot {
+              width: 8px;
+              height: 8px;
+              border-radius: 50%;
+              background: #0084ff;
+            }
+          }
+        }
+      }
+
+      .airline-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+
+        .airline-logo-box {
+          width: 30px;
+          height: 30px;
+          border-radius: 6px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 11px;
+          font-weight: 800;
+          color: #ffffff;
+          overflow: hidden;
+          background: #f1f5f9;
+
+          .airline-logo-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+          }
+
+          .airline-code-badge.badge-fallback {
+            display: none;
+          }
+
+          &[data-airline="6E"] { background: linear-gradient(135deg, #001b94, #0044ff); }
+          &[data-airline="AI"] { background: linear-gradient(135deg, #ed1c24, #b30006); }
+          &[data-airline="UK"] { background: linear-gradient(135deg, #4a0d4c, #801d84); }
+          &[data-airline="QP"] { background: linear-gradient(135deg, #ff5722, #ff8a50); }
+          &[data-airline="SG"] { background: linear-gradient(135deg, #e61e2b, #ff4d4d); }
+          &[data-airline="9I"] { background: linear-gradient(135deg, #0284c7, #0369a1); }
+        }
+
+        .airline-meta {
+          display: flex;
+          flex-direction: column;
+
+          .name {
+            font-size: 13px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.1;
+          }
+
+          .flight-no {
+            font-size: 11px;
+            color: #64748b;
+          }
+        }
+      }
+
+      .price-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+
+        .price-value {
+          font-size: 17px;
+          font-weight: 900;
+          color: #0f172a;
+          line-height: 1.1;
+        }
+
+        .price-note {
+          font-size: 10px;
+          color: #94a3b8;
+        }
+      }
+    }
+
+    .split-card-middle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 0;
+      border-top: 1px dashed #e2e8f0;
+      border-bottom: 1px dashed #e2e8f0;
+
+      .time-block {
+        display: flex;
+        flex-direction: column;
+
+        &.arr {
+          text-align: right;
+        }
+
+        .flight-time {
+          font-size: 18px;
+          font-weight: 900;
+          color: #0f172a;
+          line-height: 1;
+        }
+
+        .airport-code {
+          font-size: 12px;
+          font-weight: 800;
+          color: #334155;
+          margin-top: 2px;
+        }
+
+        .terminal-badge {
+          font-size: 10px;
+          color: #94a3b8;
+          font-weight: 600;
+        }
+      }
+
+      .flight-duration-center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+
+        .duration-text {
+          font-size: 11px;
+          color: #64748b;
+          font-weight: 700;
+        }
+
+        .route-line-graphic {
+          display: flex;
+          align-items: center;
+          gap: 3px;
+          width: 58px;
+          margin: 3px 0;
+
+          .dot {
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #94a3b8;
+          }
+
+          .line {
+            flex: 1;
+            height: 1px;
+            background: #cbd5e1;
+          }
+        }
+
+        .stops-tag {
+          font-size: 10px;
+          font-weight: 700;
+          color: #f59e0b;
+
+          &.non-stop {
+            color: #10b981;
+          }
+        }
+      }
+    }
+
+    .split-card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.5rem;
+
+      .deal-pill {
+        font-size: 11px;
+        font-weight: 700;
+        color: #0284c7;
+        background: #e0f2fe;
+        padding: 2px 7px;
+        border-radius: 4px;
+      }
+
+      .btn-toggle-split-details {
+        background: none;
+        border: none;
+        font-size: 11px;
+        font-weight: 700;
+        color: #0084ff;
+        cursor: pointer;
+        padding: 2px 4px;
+
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+    }
+
+    .split-drawer-panel {
+      margin-top: 0.6rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid #e2e8f0;
+      animation: drawerSlideDown 0.2s ease-out;
+
+      .split-drawer-tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 6px;
+
+        .split-tab-btn {
+          padding: 2px 8px;
+          border: 1px solid #cbd5e1;
+          background: #f8fafc;
+          border-radius: 4px;
+          font-size: 10px;
+          font-weight: 700;
+          cursor: pointer;
+          color: #475569;
+
+          &.active {
+            background: #0084ff;
+            color: #ffffff;
+            border-color: #0084ff;
+          }
+        }
+      }
+
+      .split-drawer-info {
+        font-size: 11px;
+        color: #475569;
+        line-height: 1.4;
+
+        p {
+          margin: 2px 0;
+        }
+      }
+    }
+  }
+}
+
+// -----------------------------------------------------------------------------
+// STICKY BOTTOM BAR FOR ROUND TRIP COMBINATIONS
+// -----------------------------------------------------------------------------
+.round-trip-bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: #ffffff;
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.12);
+  border-top: 1px solid #e2e8f0;
+  animation: popupFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+
+  .bottom-bar-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0.75rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .leg-summary-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    max-width: 380px;
+    padding: 0.45rem 0.85rem;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+
+    .leg-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+
+      &.dep {
+        color: #0284c7;
+      }
+
+      &.ret {
+        color: #b45309;
+      }
+    }
+
+    .leg-info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 2px;
+
+      .leg-airline {
+        display: flex;
+        flex-direction: column;
+
+        strong {
+          font-size: 12px;
+          color: #0f172a;
+          line-height: 1.2;
+        }
+
+        .flight-no {
+          font-size: 10px;
+          color: #64748b;
+        }
+      }
+
+      .leg-time-route {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+
+        .time {
+          font-size: 14px;
+          font-weight: 800;
+          color: #0f172a;
+        }
+
+        .arrow {
+          color: #94a3b8;
+          font-size: 12px;
+        }
+
+        .route-codes {
+          font-size: 11px;
+          color: #64748b;
+        }
+      }
+
+      .leg-fare {
+        .fare-num {
+          font-size: 15px;
+          font-weight: 900;
+          color: #0f172a;
+        }
+      }
+    }
+  }
+
+  .combo-plus-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+
+  .combo-action-box {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+
+    .combo-price-details {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+
+      .combo-label {
+        font-size: 11px;
+        color: #64748b;
+        font-weight: 600;
+      }
+
+      .combo-total-amount {
+        font-size: 22px;
+        font-weight: 900;
+        color: #0084ff;
+        line-height: 1.1;
+      }
+
+      .combo-sub {
+        font-size: 10px;
+        color: #94a3b8;
+      }
+    }
+
+    .btn-book-combo {
+      background: linear-gradient(135deg, #0084ff 0%, #0066cc 100%);
+      color: #ffffff;
+      border: none;
+      padding: 0.75rem 1.85rem;
+      font-size: 14px;
+      font-weight: 900;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 132, 255, 0.35);
+      transition: all 0.2s ease;
+      letter-spacing: 0.5px;
+
+      &:hover {
+        background: linear-gradient(135deg, #0073e6 0%, #0052a3 100%);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(0, 132, 255, 0.45);
+      }
+    }
+  }
+}
+
+@media (max-width: 1024px) {
+  .round-trip-split-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .round-trip-bottom-bar {
+    .bottom-bar-inner {
+      flex-wrap: wrap;
+    }
+
+    .leg-summary-card {
+      max-width: none;
+    }
+  }
+}
