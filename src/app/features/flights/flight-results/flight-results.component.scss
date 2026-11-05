@@ -2001,9 +2001,9 @@
   .split-column {
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 195px);
-    min-height: 560px;
-    max-height: 850px;
+    height: 1200px;
+    min-height: 1120px;
+    max-height: 1700px;
     background: #ffffff;
     border: 1.5px solid #e2e8f0;
     border-radius: 12px;
@@ -2652,7 +2652,7 @@
       }
 
       .split-cards-scroll {
-        max-height: 540px;
+        max-height: 1080px;
       }
     }
   }
