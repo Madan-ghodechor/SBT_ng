@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { FlightService } from '../services/flight.service';
 import { FlightOffer, TripType, AirportOption, SearchFlightsResult } from '../models/flight.model';
@@ -38,7 +38,6 @@ export interface AppliedSearchState {
   imports: [
     CommonModule,
     FormsModule,
-    RouterLink,
     CurrencyFormatPipe,
     DurationPipe,
     LoadingSpinnerComponent,
@@ -227,6 +226,12 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   // Flight Card Accordion State
   readonly expandedFlightId = signal<string | null>(null);
   readonly activeTabByFlight = signal<Record<string, FlightDetailsTab>>({});
+
+  // View Prices Collapsible Card State (Live API Pricing)
+  readonly viewingPriceFlightId = signal<string | null>(null);
+  readonly priceLoadingFlightId = signal<string | null>(null);
+  readonly flightPricesData = signal<Record<string, any>>({});
+  readonly showRawApiResponse = signal<Record<string, boolean>>({});
 
   // Popular Special Fares
   readonly specialFares = [
@@ -688,6 +693,58 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   selectReturnFlight(flight: FlightOffer): void {
     this.selectedReturnFlight.set(flight);
     this.flightService.selectedReturnFlight.set(flight);
+  }
+
+  toggleViewPrices(flight: FlightOffer, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+
+    if (this.viewingPriceFlightId() === flight.id) {
+      this.viewingPriceFlightId.set(null);
+      return;
+    }
+
+    this.viewingPriceFlightId.set(flight.id);
+
+    // If already loaded for this flight, serve from local state
+    if (this.flightPricesData()[flight.id]) {
+      return;
+    }
+
+    this.priceLoadingFlightId.set(flight.id);
+    this.flightService.fetchFlightPriceDetails(flight).subscribe({
+      next: (response) => {
+        this.flightPricesData.update((map) => ({ ...map, [flight.id]: response }));
+        this.priceLoadingFlightId.set(null);
+      },
+      error: () => {
+        this.priceLoadingFlightId.set(null);
+      }
+    });
+  }
+
+  toggleRawApiResponse(flightId: string, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    this.showRawApiResponse.update((map) => ({
+      ...map,
+      [flightId]: !map[flightId]
+    }));
+  }
+
+  selectFareTierAndBook(flight: FlightOffer, tier: any, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    this.flightService.selectedFlight.set(flight);
+    this.router.navigate(['/flights/details', flight.id], {
+      queryParams: {
+        fareClass: tier.fareClass || flight.fareClass,
+        price: tier.totalPrice || flight.price.total
+      }
+    });
   }
 
   bookCombo(onward?: FlightOffer | null, ret?: FlightOffer | null): void {
