@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, AfterViewInit, inject, signal, computed, ViewChild, ElementRef, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -56,7 +56,9 @@ export interface AppliedSearchState {
   templateUrl: './flight-results.component.html',
   styleUrl: './flight-results.component.scss'
 })
-export class FlightResultsComponent implements OnInit {
+export class FlightResultsComponent implements OnInit, AfterViewInit {
+  @ViewChild('searchStripWrapper') searchStripWrapper?: ElementRef<HTMLElement>;
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
@@ -552,6 +554,24 @@ export class FlightResultsComponent implements OnInit {
         destination: { ...this.destination() }
       });
     });
+  }
+
+  ngAfterViewInit(): void {
+    if (typeof window !== 'undefined' && this.searchStripWrapper?.nativeElement) {
+      const el = this.searchStripWrapper.nativeElement;
+      const updateStickyOffset = () => {
+        const height = el.getBoundingClientRect().height || el.offsetHeight || 69;
+        // The fixed navbar is 56px high
+        const topOffset = Math.round(56 + height);
+        document.documentElement.style.setProperty('--search-strip-bottom', `${topOffset}px`);
+      };
+      updateStickyOffset();
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => updateStickyOffset());
+        ro.observe(el);
+        this.destroyRef.onDestroy(() => ro.disconnect());
+      }
+    }
   }
 
   // -------------------------------------------------------------
