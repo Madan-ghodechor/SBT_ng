@@ -12,7 +12,8 @@ export const API_ENDPOINTS = {
   },
   FLIGHTS: {
     SEARCH_FLIGHTS_NEW: '/searchFlights_new',
-    VIEW_PRICES: '/fare_quote',
+    SEARCH_PRICES: '/searchPrices',
+    VIEW_PRICES: '/searchPrices',
     SEARCH: '/flights/search',
     DETAILS: (id: string | number) => `/flights/${id}`,
     SEAT_MAP: (id: string | number) => `/flights/${id}/seats`,

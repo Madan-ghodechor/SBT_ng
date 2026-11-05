@@ -969,7 +969,7 @@
                       <div class="prices-card-loading">
                         <div class="mini-spinner"></div>
                         <div class="loading-text">
-                          <strong>Calling Pricing API (https://www.nirixak.com/uapi/api/flights/fare_quote)...</strong>
+                          <strong>Calling Pricing API (https://www.nirixak.com/uapi/api/flights/searchPrices)...</strong>
                           <small>Querying real-time supplier fare rules, taxes and benefits</small>
                         </div>
                       </div>
@@ -1050,7 +1050,7 @@
                       @if (showRawApiResponse()[flight.id]) {
                         <div class="raw-api-json-viewer">
                           <div class="json-header">
-                            <span>HTTP 200 OK &bull; Response from API <code>/fare_quote</code></span>
+                            <span>HTTP 200 OK &bull; Response from API <code>/searchPrices</code></span>
                             <span class="json-note">Live API Response Payload</span>
                           </div>
                           <pre class="json-pre"><code>{{ priceData | json }}</code></pre>

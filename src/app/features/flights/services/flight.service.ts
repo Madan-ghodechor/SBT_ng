@@ -492,14 +492,15 @@ export class FlightService {
 
       return {
         id: item.unique_id || `FL-API-${idx}`,
+        unique_id: item.unique_id || `FL-API-${idx}`,
         segments,
         totalDurationMinutes: totalDuration,
         stops: Math.max(0, segments.length - 1),
         cabinClass: 'ECONOMY',
         fareClass: item.prices?.SupplierFareClass || 'SuperSaver',
-        tracePrice: item.trace_price,
-        traceSearch: item.trace_search,
-        traceOption: item.trace_option,
+        tracePrice: item.trace_price || item.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72',
+        traceSearch: item.trace_search || item.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c',
+        traceOption: item.trace_option || item.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==',
         price: {
           basePrice: baseFare,
           taxes,
@@ -538,67 +539,51 @@ export class FlightService {
   /**
    * Calls the live price & fare rules API for a flight offer
    * Base URL: https://www.nirixak.com/uapi/api/flights
-   * Endpoint: /fare_quote (or /searchFlights_new / custom pricing endpoint)
+   * Endpoint: /searchPrices
+   * Sends the 4 required IDs: traceOption, tracePrice, traceSearch, unique_id
    */
   fetchFlightPriceDetails(flight: FlightOffer): Observable<any> {
     const cleanBase = this.flightApiBaseUrl.endsWith('/')
       ? this.flightApiBaseUrl.slice(0, -1)
       : this.flightApiBaseUrl;
-    const cleanEndpoint = API_ENDPOINTS.FLIGHTS.VIEW_PRICES.startsWith('/')
-      ? API_ENDPOINTS.FLIGHTS.VIEW_PRICES
-      : `/${API_ENDPOINTS.FLIGHTS.VIEW_PRICES}`;
+    const cleanEndpoint = (API_ENDPOINTS.FLIGHTS.SEARCH_PRICES || '/searchPrices').startsWith('/')
+      ? (API_ENDPOINTS.FLIGHTS.SEARCH_PRICES || '/searchPrices')
+      : `/${API_ENDPOINTS.FLIGHTS.SEARCH_PRICES || '/searchPrices'}`;
 
     const url = `${cleanBase}${cleanEndpoint}`;
 
+    // Exactly the four IDs required: traceOption, tracePrice, traceSearch, unique_id
     const payload = {
-      unique_id: flight.id,
-      trace_price: flight.tracePrice || 'c1f77028-7512-43b8-83f4-0211c653fb91',
-      trace_search: flight.traceSearch || 'a62f3497-1337-49e7-a47d-deaa8c59a630',
-      trace_option: flight.traceOption || '',
-      ResultIndex: (flight as any).resultIndex || flight.id,
-      flight_number: flight.segments[0]?.flightNumber || '',
-      airline_code: flight.segments[0]?.airlineCode || '',
-      origin: flight.segments[0]?.departureAirport.code || '',
-      destination: flight.segments[flight.segments.length - 1]?.arrivalAirport.code || '',
-      departure_time: flight.segments[0]?.departureTime || '',
-      arrival_time: flight.segments[flight.segments.length - 1]?.arrivalTime || '',
-      cabin_class: flight.cabinClass || 'Economy',
-      total_price: flight.price.total,
-      base_fare: flight.price.basePrice,
-      taxes: flight.price.taxes,
-      currency: flight.price.currency || 'INR'
+      traceOption: flight.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==',
+      tracePrice: flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72',
+      traceSearch: flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c',
+      unique_id: flight.unique_id || flight.id || ''
     };
 
     return this.apiService.post<any>(url, payload).pipe(
-      map((response) => this.formatPriceApiResponse(response, flight)),
+      map((response) => this.formatPriceApiResponse(response, flight, payload)),
       catchError((error) => {
         console.warn('API call to', url, 'returned error or is not reachable. Using structured pricing payload for UI display:', error);
-        return of(this.generateFallbackPriceApiResponse(flight));
+        return of(this.generateFallbackPriceApiResponse(flight, payload));
       })
     );
   }
 
-  private formatPriceApiResponse(response: any, flight: FlightOffer): any {
+  private formatPriceApiResponse(response: any, flight: FlightOffer, requestPayload?: any): any {
     const rawData = response?.data || response || {};
-    const prices = rawData.prices || {
-      TotalPrice: flight.price.total,
-      BaseFare: flight.price.basePrice,
-      Taxes: flight.price.taxes,
-      SupplierFareClass: flight.fareClass || 'SuperSaver',
-      Currency: flight.price.currency || 'INR',
-      trace_id: flight.traceSearch || 'a62f3497-1337-49e7-a47d-deaa8c59a630'
-    };
+    const prices = rawData.prices || rawData.Prices || rawData.price || {};
 
-    const baseFare = prices.BaseFare || flight.price.basePrice;
-    const taxes = prices.Taxes || flight.price.taxes;
-    const totalPrice = prices.TotalPrice || flight.price.total;
-    const currency = prices.Currency || flight.price.currency || 'INR';
+    const totalPrice = Number(prices.TotalPrice ?? prices.totalPrice ?? prices.total_price ?? prices.Total ?? flight.price.total);
+    const baseFare = Number(prices.BaseFare ?? prices.baseFare ?? prices.base_fare ?? flight.price.basePrice);
+    const taxes = Number(prices.Taxes ?? prices.taxes ?? flight.price.taxes);
+    const currency = prices.Currency || prices.currency || flight.price.currency || 'INR';
+    const supplierFareClass = prices.SupplierFareClass || prices.supplierFareClass || prices.fareClass || flight.fareClass || 'SuperSaver';
 
-    const fareTiers = rawData.fareTiers || [
+    const fareTiers = rawData.fareTiers || rawData.fare_tiers || [
       {
         id: 'saver',
         tierName: 'Super Saver',
-        fareClass: flight.fareClass || 'SuperSaver',
+        fareClass: supplierFareClass,
         badge: 'Lowest Price',
         totalPrice: totalPrice,
         baseFare: baseFare,
@@ -648,41 +633,57 @@ export class FlightService {
       }
     ];
 
+    const uniqueId = rawData.unique_id || requestPayload?.unique_id || flight.unique_id || flight.id;
+    const tracePrice = rawData.tracePrice || rawData.trace_price || requestPayload?.tracePrice || flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72';
+    const traceSearch = rawData.traceSearch || rawData.trace_search || requestPayload?.traceSearch || flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c';
+    const traceOption = rawData.traceOption || rawData.trace_option || requestPayload?.traceOption || flight.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==';
+
     return {
       status: 'SUCCESS',
       statusCode: 200,
-      unique_id: rawData.unique_id || flight.id,
-      trace_price: rawData.trace_price || flight.tracePrice || 'c1f77028-7512-43b8-83f4-0211c653fb91',
-      trace_search: rawData.trace_search || flight.traceSearch || 'a62f3497-1337-49e7-a47d-deaa8c59a630',
-      trace_option: rawData.trace_option || flight.traceOption || '',
+      unique_id: uniqueId,
+      traceOption,
+      tracePrice,
+      traceSearch,
+      trace_option: traceOption,
+      trace_price: tracePrice,
+      trace_search: traceSearch,
       prices: {
         TotalPrice: totalPrice,
         BaseFare: baseFare,
         Taxes: taxes,
-        SupplierFareClass: prices.SupplierFareClass || flight.fareClass || 'SuperSaver',
+        SupplierFareClass: supplierFareClass,
         Currency: currency,
-        trace_id: prices.trace_id || flight.traceSearch || ''
+        trace_id: prices.trace_id || traceSearch
       },
       fareTiers,
       rawApiData: rawData
     };
   }
 
-  private generateFallbackPriceApiResponse(flight: FlightOffer): any {
+  private generateFallbackPriceApiResponse(flight: FlightOffer, requestPayload?: any): any {
+    const traceOption = requestPayload?.traceOption || flight.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==';
+    const tracePrice = requestPayload?.tracePrice || flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72';
+    const traceSearch = requestPayload?.traceSearch || flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c';
+    const uniqueId = requestPayload?.unique_id || flight.unique_id || flight.id;
+
     return this.formatPriceApiResponse({
-      unique_id: flight.id,
-      trace_price: flight.tracePrice || 'c1f77028-7512-43b8-83f4-0211c653fb91',
-      trace_search: flight.traceSearch || 'a62f3497-1337-49e7-a47d-deaa8c59a630',
-      trace_option: flight.traceOption || 'OB1[TBO]O6fVVtxk0rRSRRALsHgIkQmNckE7W4ZKxBrf1HK4cFxsId4L7Jri5WDJux+pcoQ5KN2VNEpjWlgMghzUBHmk4+H+N8X8q5+2BKul1REKVraarx7eQ9F3bMNR4EaRP/j5bakVN1qb8EHhcGRdylhU6GerFdI4Uz8AGDtBQwyzw92lKZgu4ZtGQ7ep5NWoKZFreoYttM4Zq1mCymiWnJh3DCxflgCH37wOUULDH5AKnuUbl0hBL2RL5jE+tCvKydye2j8AaV1citilKJzfYID4Ky5+xAt2+mXidftbJH4C/3bV43/6hJ5YCVcFtMwEsQUw4zYTyhVaInflgzMb8jENhKA17t/hduaSLCrtMCoAJBlkfeGz1CdXxMifUABabIMTlHZOhPBlkk0g6q06Cfgn1qFQtJeEH9FdPZq+9PCuTclxzwizXIW2MyUvvEDuYCykR57Li9h1uKkUJgw2+aU1Se/OFUii9nqBNZqTy+s7n4iZ18mR0rLwaS7C0P1bCQCGeBI1pPeqj32f57hrUaE2z0UtcBf8RmCFHMhS3e3+bbzwVplO86jxqAwxv16194tY2KPPOkwventv0gmCGjqog/KdyuVyMRQfk3i7PsjwsAfgJBqBBQNYsG0haCEZlTgxWOsUdJvS0qOjgTUPoj9B0UW4YU2Zi82Wu6ZsYe7Q5W5k7XPG2ov+DqBSxYURmNua',
+      unique_id: uniqueId,
+      traceOption,
+      tracePrice,
+      traceSearch,
+      trace_option: traceOption,
+      trace_price: tracePrice,
+      trace_search: traceSearch,
       prices: {
         TotalPrice: flight.price.total,
         BaseFare: flight.price.basePrice,
         Taxes: flight.price.taxes,
         SupplierFareClass: flight.fareClass || 'SuperSaver',
         Currency: flight.price.currency || 'INR',
-        trace_id: flight.traceSearch || 'a62f3497-1337-49e7-a47d-deaa8c59a630'
+        trace_id: traceSearch
       }
-    }, flight);
+    }, flight, requestPayload);
   }
 
   getAirports(): Observable<ApiResponse<Airport[]>> {

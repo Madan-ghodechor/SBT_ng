@@ -69,6 +69,7 @@ export interface FlightOffer {
   availableSeats: number;
   refundable: boolean;
   fareClass?: string;
+  unique_id?: string;
   tracePrice?: string;
   traceSearch?: string;
   traceOption?: string;
