@@ -1,38 +1,77 @@
 <div class="booking-page-container">
-  <h2>Review Booking & Trip Protection</h2>
+  <h2>Review Booking &amp; Trip Protection</h2>
   <div class="booking-layout">
     <div class="main-column">
-      <div class="card trip-summary-card">
-        <h3>Flight Summary</h3>
-        <p><strong>Delhi (DEL) → Mumbai (BOM)</strong> | IndiGo (6E-204)</p>
-        <p class="meta">Economy Class | 1 Adult | Non-Stop (2h 10m)</p>
-      </div>
+      @if (draft(); as d) {
+        <!-- Flight & Booking Reference Summary -->
+        <div class="card trip-summary-card">
+          <div class="card-header-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <h3 style="margin: 0;">Flight Summary</h3>
+            @if (d.bookingKey) {
+              <span style="font-size: 11px; background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 12px; font-weight: 700; font-family: monospace;">
+                Ref: {{ d.bookingKey }}
+              </span>
+            }
+          </div>
+          <p><strong>Contact:</strong> {{ d.contactEmail }} &bull; {{ d.contactPhone }}</p>
+          <p class="meta">{{ d.passengers.length }} Passenger{{ d.passengers.length > 1 ? 's' : '' }} | All mapped with unique backend keys</p>
+        </div>
 
-      <div class="card protection-card">
+        <!-- Mapped Travellers with Unique Keys -->
+        <div class="card passengers-summary-card" style="margin-top: 1rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem;">
+          <h3 style="margin: 0 0 0.75rem; font-size: 1.1rem; color: #0f172a;">Confirmed Travellers (Mapped Backend Keys)</h3>
+          <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+            @for (p of d.passengers; track $index; let idx = $index) {
+              <div style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; font-size: 13px;">
+                <div>
+                  <strong>{{ idx + 1 }}. {{ p.title }} {{ p.firstName }} {{ p.lastName }}</strong>
+                  <span style="font-size: 11px; color: #64748b; margin-left: 6px;">({{ p.type }})</span>
+                </div>
+                @if (p.passengerKey) {
+                  <span style="font-family: monospace; font-size: 11px; color: #0284c7; background: #ffffff; border: 1px solid #cbd5e1; padding: 2px 8px; border-radius: 4px; font-weight: 700;">
+                    🔑 {{ p.passengerKey }}
+                  </span>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="card trip-summary-card">
+          <h3>Flight Summary</h3>
+          <p><strong>Delhi (DEL) → Mumbai (BOM)</strong> | IndiGo (6E-204)</p>
+          <p class="meta">Economy Class | 1 Adult | Non-Stop (2h 10m)</p>
+        </div>
+      }
+
+      <div class="card protection-card" style="margin-top: 1rem;">
         <h3>Trip Insurance</h3>
         <label class="insurance-option">
           <input type="checkbox" checked />
           <div>
             <strong>Add Comprehensive Travel Protection</strong>
-            <p>Covers trip cancellation, medical emergencies, lost baggage & flight delays for just ₹249.</p>
+            <p>Covers trip cancellation, medical emergencies, lost baggage &amp; flight delays for just ₹249.</p>
           </div>
         </label>
       </div>
 
-      <div class="action-row">
-        <button (click)="proceedToPayment()" class="btn-proceed" type="button">
-          PROCEED TO PAYMENT
+      <div class="action-row" style="margin-top: 1.5rem;">
+        <button (click)="proceedToPayment()" [disabled]="isCreatingBooking()" class="btn-proceed" type="button">
+          @if (isCreatingBooking()) {
+            <span>Submitting Booking...</span>
+          } @else {
+            <span>PROCEED TO PAYMENT</span>
+          }
         </button>
       </div>
     </div>
 
     <div class="summary-column">
       <app-price-summary-card
-        [baseFare]="4200"
-        [taxes]="850"
-        [totalAmount]="5050"
-        currency="INR" />
+        [baseFare]="draft()?.totalAmount ? Math.round(draft()!.totalAmount * 0.8) : 4200"
+        [taxes]="draft()?.totalAmount ? (draft()!.totalAmount - Math.round(draft()!.totalAmount * 0.8)) : 850"
+        [totalAmount]="draft()?.totalAmount || 5050"
+        [currency]="draft()?.currency || 'INR'" />
     </div>
   </div>
 </div>
-

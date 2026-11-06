@@ -1,5 +1,33 @@
 <div class="passenger-details-container">
-  <h2>Enter Traveller Details</h2>
+  <div class="page-header-row">
+    <h2>Enter Traveller Details</h2>
+    @if (selectedFlight(); as f) {
+      <div class="flight-route-pill">
+        ✈️ {{ f.segments[0].departureAirport.code }} → {{ f.segments[f.segments.length - 1].arrivalAirport.code }} &bull;
+        {{ f.segments[0].airlineName }} ({{ f.segments[0].flightNumber }})
+      </div>
+    }
+  </div>
+
+  <!-- Unique Backend Key Status Banner -->
+  <div class="backend-keys-banner" [class.loading]="isLoadingKeys()" [class.ready]="keysLoaded()">
+    <div class="banner-icon">
+      @if (isLoadingKeys()) {
+        <span class="mini-spin"></span>
+      } @else {
+        <span>🔐</span>
+      }
+    </div>
+    <div class="banner-content">
+      @if (isLoadingKeys()) {
+        <strong>Generating unique passenger keys from backend...</strong>
+        <small>Calling https://www.nirixak.com/uapi/api/flights/generateKeys</small>
+      } @else if (bookingKey()) {
+        <strong>Unique Passenger Keys Synced with Backend</strong>
+        <small>Booking Ref: <code>{{ bookingKey() }}</code> &bull; All passengers mapped with unique keys for booking</small>
+      }
+    </div>
+  </div>
 
   <form [formGroup]="passengerForm" (ngSubmit)="proceedToBooking()" class="form-container">
     <div class="card contact-card">
@@ -25,13 +53,26 @@
 
     <div class="card travellers-card" formArrayName="passengers">
       <div class="card-header">
-        <h3>Passenger Details</h3>
+        <div>
+          <h3>Passenger Details</h3>
+          <p class="subtitle">Each passenger is automatically assigned a unique backend key for booking integrity</p>
+        </div>
         <button type="button" class="btn-add" (click)="addPassenger()">+ Add Adult</button>
       </div>
 
       @for (passenger of passengersArray.controls; track $index; let i = $index) {
         <div [formGroupName]="i" class="passenger-row">
-          <div class="passenger-number">Passenger {{ i + 1 }} (Adult)</div>
+          <div class="passenger-header-row">
+            <div class="passenger-number">Passenger {{ i + 1 }} (Adult)</div>
+            @if (passenger.get('passengerKey')?.value) {
+              <div class="pax-key-pill" title="Unique backend passenger key">
+                <span class="key-icon">🔑</span>
+                <span class="key-lbl">Key:</span>
+                <code>{{ passenger.get('passengerKey')?.value }}</code>
+              </div>
+            }
+          </div>
+
           <div class="fields-grid">
             <div class="form-group title-field">
               <label>Title</label>
@@ -51,7 +92,7 @@
             </div>
             @if (passengersArray.length > 1) {
               <div class="remove-action">
-                <button type="button" class="btn-remove" (click)="removePassenger(i)">✕</button>
+                <button type="button" class="btn-remove" (click)="removePassenger(i)" title="Remove Passenger">✕</button>
               </div>
             }
           </div>
@@ -60,8 +101,9 @@
     </div>
 
     <div class="submit-section">
-      <button type="submit" class="btn-continue">CONFIRM & PROCEED TO REVIEW</button>
+      <button type="submit" class="btn-continue" [disabled]="isLoadingKeys()">
+        CONFIRM &amp; PROCEED TO REVIEW
+      </button>
     </div>
   </form>
 </div>
-

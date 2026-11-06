@@ -92,6 +92,7 @@ export interface CachedSearchState {
 }
 
 export interface Passenger {
+  passengerKey?: string;
   title: 'Mr' | 'Ms' | 'Mrs' | 'Master';
   firstName: string;
   lastName: string;

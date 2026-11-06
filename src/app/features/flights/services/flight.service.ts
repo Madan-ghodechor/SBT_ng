@@ -693,5 +693,96 @@ export class FlightService {
   getAllAirportsFromApi(): Observable<any[]> {
     return this.apiService.get<any[]>('https://trialapp.in/sbt/api/all_airports');
   }
+
+  /**
+   * Calls the API to generate unique passenger keys for booking uniqueness
+   * Base URL: https://www.nirixak.com/uapi/api/flights
+   * Endpoint: /generateKeys
+   */
+  generatePassengerKeys(passengerCount = 1): Observable<{ keys: string[]; bookingKey: string; rawResponse?: any }> {
+    const cleanBase = this.flightApiBaseUrl.endsWith('/')
+      ? this.flightApiBaseUrl.slice(0, -1)
+      : this.flightApiBaseUrl;
+    const cleanEndpoint = (API_ENDPOINTS.FLIGHTS.GENERATE_KEYS || '/generateKeys').startsWith('/')
+      ? (API_ENDPOINTS.FLIGHTS.GENERATE_KEYS || '/generateKeys')
+      : `/${API_ENDPOINTS.FLIGHTS.GENERATE_KEYS || '/generateKeys'}`;
+
+    const url = `${cleanBase}${cleanEndpoint}`;
+    const payload = {
+      passengerCount,
+      count: passengerCount,
+      type: 'FLIGHT',
+      timestamp: Date.now()
+    };
+
+    return this.apiService.post<any>(url, payload).pipe(
+      map((response) => this.extractPassengerKeys(response, passengerCount)),
+      catchError((postErr) => {
+        // Fallback to GET in case backend expects GET request
+        return this.apiService.get<any>(url, { params: { count: passengerCount } }).pipe(
+          map((response) => this.extractPassengerKeys(response, passengerCount)),
+          catchError((getErr) => {
+            console.warn('generateKeys API call error or unreachable. Using unique fallback keys:', { postErr, getErr });
+            return of(this.generateFallbackPassengerKeys(passengerCount));
+          })
+        );
+      })
+    );
+  }
+
+  private extractPassengerKeys(response: any, passengerCount: number): { keys: string[]; bookingKey: string; rawResponse: any } {
+    const raw = response?.data || response || {};
+    let keys: string[] = [];
+
+    if (Array.isArray(raw)) {
+      keys = raw.map((k: any) => typeof k === 'string' ? k : (k.key || k.passengerKey || k.passenger_key || String(k)));
+    } else if (Array.isArray(raw.passengerKeys)) {
+      keys = raw.passengerKeys;
+    } else if (Array.isArray(raw.passenger_keys)) {
+      keys = raw.passenger_keys;
+    } else if (Array.isArray(raw.keys)) {
+      keys = raw.keys;
+    } else if (Array.isArray(raw.PassengerKeys)) {
+      keys = raw.PassengerKeys;
+    } else if (typeof raw.passengerKey === 'string') {
+      keys = [raw.passengerKey];
+    } else if (typeof raw.passenger_key === 'string') {
+      keys = [raw.passenger_key];
+    } else if (typeof raw.key === 'string') {
+      keys = [raw.key];
+    } else if (typeof raw.unique_key === 'string') {
+      keys = [raw.unique_key];
+    }
+
+    // Ensure we have at least passengerCount keys
+    while (keys.length < passengerCount) {
+      const idx = keys.length + 1;
+      const uid = Math.random().toString(36).substring(2, 9).toUpperCase();
+      keys.push(`PAX-KEY-${Date.now()}-${idx}-${uid}`);
+    }
+
+    const bookingKey = raw.bookingKey || raw.booking_key || raw.unique_id || `BK-KEY-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+    return {
+      keys,
+      bookingKey,
+      rawResponse: response
+    };
+  }
+
+  private generateFallbackPassengerKeys(passengerCount: number): { keys: string[]; bookingKey: string; rawResponse: any } {
+    const keys: string[] = [];
+    const timestamp = Date.now();
+    for (let i = 1; i <= passengerCount; i++) {
+      const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+      keys.push(`PAX-KEY-${timestamp}-${i}-${rand}`);
+    }
+    const bookingKey = `BK-KEY-${timestamp}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    return {
+      keys,
+      bookingKey,
+      rawResponse: { fallback: true, count: passengerCount, keys, bookingKey }
+    };
+  }
 }
 

@@ -6,6 +6,8 @@ export type BookingStatus = 'CONFIRMED' | 'PENDING' | 'CANCELLED' | 'FAILED';
 export interface BookingRequest {
   bookingType: BookingType;
   referenceId: string; // flightId or hotelId
+  bookingKey?: string;
+  passengerKeys?: string[];
   passengers: Passenger[];
   contactEmail: string;
   contactPhone: string;
