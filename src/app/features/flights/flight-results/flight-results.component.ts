@@ -506,6 +506,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
       // Load flights for this route
       this.loadFlightResults(oCode, dCode);
+
+      // Pre-fetch passenger keys from /generateKeys API for subsequent /searchPrices calls
+      const paxCount = Math.max(1, this.adults() + this.children());
+      this.flightService.generatePassengerKeys(paxCount).subscribe();
     });
 
     // Ensure airports are loaded in background without blocking or looping

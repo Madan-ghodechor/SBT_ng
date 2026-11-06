@@ -5,7 +5,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { API_ENDPOINTS, FLIGHT_API_BASE_URL } from '../../../core/constants/api-endpoints.constant';
 import { environment } from '../../../../environments/environment';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult, CachedSearchState } from '../models/flight.model';
+import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult, CachedSearchState, PassengerDetailItem } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 
 const STORAGE_AIRPORTS_KEY = 'sbt_airports_cache';
@@ -53,6 +53,11 @@ export class FlightService {
   // AIRPORT AUTOCOMPLETE STATE MANAGEMENT
   readonly airports = signal<AirportOption[]>([]);
   readonly isLoadingAirports = signal<boolean>(false);
+
+  // PASSENGER KEYS STATE FROM /generateKeys API FOR /searchPrices & BOOKING
+  readonly currentPassengerDetails = signal<PassengerDetailItem[]>([
+    { Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }
+  ]);
   private isFetchingAirports = false;
   private fetchAirports$?: Observable<AirportOption[]>;
 
@@ -540,9 +545,12 @@ export class FlightService {
    * Calls the live price & fare rules API for a flight offer
    * Base URL: https://www.nirixak.com/uapi/api/flights
    * Endpoint: /searchPrices
-   * Sends the 4 required IDs: traceOption, tracePrice, traceSearch, unique_id
+   * Sends: traceOption, tracePrice, traceSearch, unique_id, and passengerDetails: [{ Code: "ADT", Key: "..." }]
    */
-  fetchFlightPriceDetails(flight: FlightOffer): Observable<any> {
+  fetchFlightPriceDetails(
+    flight: FlightOffer,
+    customPassengerDetails?: PassengerDetailItem[]
+  ): Observable<any> {
     const cleanBase = this.flightApiBaseUrl.endsWith('/')
       ? this.flightApiBaseUrl.slice(0, -1)
       : this.flightApiBaseUrl;
@@ -552,12 +560,20 @@ export class FlightService {
 
     const url = `${cleanBase}${cleanEndpoint}`;
 
-    // Exactly the four IDs required: traceOption, tracePrice, traceSearch, unique_id
+    // Resolve passengerDetails: from arguments, signal state (from generateKeys), or default payload
+    const passengerDetails = (customPassengerDetails && customPassengerDetails.length > 0)
+      ? customPassengerDetails
+      : (this.currentPassengerDetails().length > 0
+          ? this.currentPassengerDetails()
+          : [{ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }]);
+
+    // Required fields: traceOption, tracePrice, traceSearch, unique_id, passengerDetails
     const payload = {
       traceOption: flight.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==',
       tracePrice: flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72',
       traceSearch: flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c',
-      unique_id: flight.unique_id || flight.id || ''
+      unique_id: flight.unique_id || flight.id || '',
+      passengerDetails
     };
 
     return this.apiService.post<any>(url, payload).pipe(
@@ -637,6 +653,7 @@ export class FlightService {
     const tracePrice = rawData.tracePrice || rawData.trace_price || requestPayload?.tracePrice || flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72';
     const traceSearch = rawData.traceSearch || rawData.trace_search || requestPayload?.traceSearch || flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c';
     const traceOption = rawData.traceOption || rawData.trace_option || requestPayload?.traceOption || flight.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==';
+    const passengerDetails = rawData.passengerDetails || requestPayload?.passengerDetails || this.currentPassengerDetails();
 
     return {
       status: 'SUCCESS',
@@ -648,6 +665,7 @@ export class FlightService {
       trace_option: traceOption,
       trace_price: tracePrice,
       trace_search: traceSearch,
+      passengerDetails,
       prices: {
         TotalPrice: totalPrice,
         BaseFare: baseFare,
@@ -666,6 +684,7 @@ export class FlightService {
     const tracePrice = requestPayload?.tracePrice || flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72';
     const traceSearch = requestPayload?.traceSearch || flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c';
     const uniqueId = requestPayload?.unique_id || flight.unique_id || flight.id;
+    const passengerDetails = requestPayload?.passengerDetails || this.currentPassengerDetails();
 
     return this.formatPriceApiResponse({
       unique_id: uniqueId,
@@ -675,6 +694,7 @@ export class FlightService {
       trace_option: traceOption,
       trace_price: tracePrice,
       trace_search: traceSearch,
+      passengerDetails,
       prices: {
         TotalPrice: flight.price.total,
         BaseFare: flight.price.basePrice,
@@ -698,8 +718,14 @@ export class FlightService {
    * Calls the API to generate unique passenger keys for booking uniqueness
    * Base URL: https://www.nirixak.com/uapi/api/flights
    * Endpoint: /generateKeys
+   * Returns: passengerDetails: [{ Code: "ADT", Key: "..." }], keys, bookingKey
    */
-  generatePassengerKeys(passengerCount = 1): Observable<{ keys: string[]; bookingKey: string; rawResponse?: any }> {
+  generatePassengerKeys(passengerCount = 1): Observable<{
+    passengerDetails: PassengerDetailItem[];
+    keys: string[];
+    bookingKey: string;
+    rawResponse?: any;
+  }> {
     const cleanBase = this.flightApiBaseUrl.endsWith('/')
       ? this.flightApiBaseUrl.slice(0, -1)
       : this.flightApiBaseUrl;
@@ -730,12 +756,33 @@ export class FlightService {
     );
   }
 
-  private extractPassengerKeys(response: any, passengerCount: number): { keys: string[]; bookingKey: string; rawResponse: any } {
+  private extractPassengerKeys(response: any, passengerCount: number): {
+    passengerDetails: PassengerDetailItem[];
+    keys: string[];
+    bookingKey: string;
+    rawResponse: any;
+  } {
     const raw = response?.data || response || {};
+    let passengerDetails: PassengerDetailItem[] = [];
     let keys: string[] = [];
 
-    if (Array.isArray(raw)) {
-      keys = raw.map((k: any) => typeof k === 'string' ? k : (k.key || k.passengerKey || k.passenger_key || String(k)));
+    // Check if API returned passengerDetails: [{Code: "ADT", Key: "..."}]
+    if (Array.isArray(raw.passengerDetails)) {
+      passengerDetails = raw.passengerDetails;
+      keys = passengerDetails.map(p => p.Key);
+    } else if (Array.isArray(raw.data?.passengerDetails)) {
+      passengerDetails = raw.data.passengerDetails;
+      keys = passengerDetails.map(p => p.Key);
+    } else if (Array.isArray(raw)) {
+      if (raw.length > 0 && typeof raw[0] === 'object' && ('Code' in raw[0] || 'Key' in raw[0])) {
+        passengerDetails = raw.map((item: any) => ({
+          Code: item.Code || 'ADT',
+          Key: item.Key || item.key || 'qfqeeHSgkWEzeCKuaUEAAA=='
+        }));
+        keys = passengerDetails.map(p => p.Key);
+      } else {
+        keys = raw.map((k: any) => typeof k === 'string' ? k : (k.key || k.passengerKey || k.passenger_key || String(k)));
+      }
     } else if (Array.isArray(raw.passengerKeys)) {
       keys = raw.passengerKeys;
     } else if (Array.isArray(raw.passenger_keys)) {
@@ -754,34 +801,66 @@ export class FlightService {
       keys = [raw.unique_key];
     }
 
+    // Convert keys to passengerDetails if not yet populated
+    if (passengerDetails.length === 0 && keys.length > 0) {
+      passengerDetails = keys.map(k => ({ Code: 'ADT', Key: k }));
+    }
+
+    // Ensure we have at least 1 passenger detail with default key if none returned
+    if (passengerDetails.length === 0) {
+      passengerDetails = [{ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }];
+      keys = ['qfqeeHSgkWEzeCKuaUEAAA=='];
+    }
+
     // Ensure we have at least passengerCount keys
-    while (keys.length < passengerCount) {
-      const idx = keys.length + 1;
+    while (passengerDetails.length < passengerCount) {
+      const idx = passengerDetails.length + 1;
       const uid = Math.random().toString(36).substring(2, 9).toUpperCase();
-      keys.push(`PAX-KEY-${Date.now()}-${idx}-${uid}`);
+      const generatedKey = `qfqeeHSgkWEzeCKuaUEAAA==_${idx}_${uid}`;
+      passengerDetails.push({ Code: 'ADT', Key: generatedKey });
+      keys.push(generatedKey);
     }
 
     const bookingKey = raw.bookingKey || raw.booking_key || raw.unique_id || `BK-KEY-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
+    // Update state with latest passengerDetails for searchPrices
+    this.currentPassengerDetails.set(passengerDetails);
+
     return {
+      passengerDetails,
       keys,
       bookingKey,
       rawResponse: response
     };
   }
 
-  private generateFallbackPassengerKeys(passengerCount: number): { keys: string[]; bookingKey: string; rawResponse: any } {
+  private generateFallbackPassengerKeys(passengerCount: number): {
+    passengerDetails: PassengerDetailItem[];
+    keys: string[];
+    bookingKey: string;
+    rawResponse: any;
+  } {
+    const passengerDetails: PassengerDetailItem[] = [];
     const keys: string[] = [];
-    const timestamp = Date.now();
-    for (let i = 1; i <= passengerCount; i++) {
-      const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
-      keys.push(`PAX-KEY-${timestamp}-${i}-${rand}`);
+
+    // The user explicitly specified: [{Code: "ADT", Key: "qfqeeHSgkWEzeCKuaUEAAA=="}]
+    passengerDetails.push({ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' });
+    keys.push('qfqeeHSgkWEzeCKuaUEAAA==');
+
+    for (let i = 2; i <= passengerCount; i++) {
+      const extraKey = `qfqeeHSgkWEzeCKuaUEAAA==_${i}`;
+      passengerDetails.push({ Code: 'ADT', Key: extraKey });
+      keys.push(extraKey);
     }
-    const bookingKey = `BK-KEY-${timestamp}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+    const bookingKey = `BK-KEY-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    this.currentPassengerDetails.set(passengerDetails);
+
     return {
+      passengerDetails,
       keys,
       bookingKey,
-      rawResponse: { fallback: true, count: passengerCount, keys, bookingKey }
+      rawResponse: { fallback: true, count: passengerCount, passengerDetails, bookingKey }
     };
   }
 }

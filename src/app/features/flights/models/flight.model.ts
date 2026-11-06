@@ -91,6 +91,11 @@ export interface CachedSearchState {
   timestamp: number;
 }
 
+export interface PassengerDetailItem {
+  Code: string;
+  Key: string;
+}
+
 export interface Passenger {
   passengerKey?: string;
   title: 'Mr' | 'Ms' | 'Mrs' | 'Master';

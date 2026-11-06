@@ -77,7 +77,8 @@ export class PassengerDetailsComponent implements OnInit {
 
         // Map unique keys to each passenger in the form
         this.passengersArray.controls.forEach((group, index) => {
-          const key = res.keys[index] || this.generateFallbackKey(index + 1);
+          const detail = res.passengerDetails?.[index];
+          const key = detail?.Key || res.keys[index] || this.generateFallbackKey(index + 1);
           group.patchValue({ passengerKey: key });
         });
 
@@ -121,7 +122,8 @@ export class PassengerDetailsComponent implements OnInit {
         // Fetch an additional unique key from backend for this new passenger
         this.flightService.generatePassengerKeys(1).subscribe({
           next: (res) => {
-            const key = res.keys[0] || this.generateFallbackKey(nextIndex + 1);
+            const detail = res.passengerDetails?.[0];
+            const key = detail?.Key || res.keys[0] || this.generateFallbackKey(nextIndex + 1);
             this.backendPassengerKeys.update((keys) => [...keys, key]);
             const group = this.createPassengerGroup('ADULT', key);
             this.passengersArray.push(group);
@@ -188,9 +190,12 @@ export class PassengerDetailsComponent implements OnInit {
   }
 
   private generateFallbackKey(index: number): string {
+    if (index === 1) {
+      return 'qfqeeHSgkWEzeCKuaUEAAA==';
+    }
     const timestamp = Date.now();
     const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
-    return `PAX-KEY-${timestamp}-${index}-${rand}`;
+    return `qfqeeHSgkWEzeCKuaUEAAA==_${index}_${rand}`;
   }
 
   private generateFallbackKeySet(count: number): { keys: string[]; bookingKey: string } {
