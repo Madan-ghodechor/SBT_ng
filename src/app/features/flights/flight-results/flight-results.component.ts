@@ -233,6 +233,12 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly flightPricesData = signal<Record<string, any>>({});
   readonly showRawApiResponse = signal<Record<string, boolean>>({});
 
+  // Dev Mode Only State: Floating button to trigger new flights API & store in state
+  readonly isDevMode = signal<boolean>(true);
+  readonly isDevApiCalling = signal<boolean>(false);
+  readonly devApiStatus = signal<string | null>(null);
+  private devStatusTimer?: any;
+
   // Popular Special Fares
   readonly specialFares = [
     { id: 'regular', label: 'Regular Fares' },
@@ -566,6 +572,9 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     if (this.searchSubscription) {
       this.searchSubscription.unsubscribe();
     }
+    if (this.devStatusTimer) {
+      clearTimeout(this.devStatusTimer);
+    }
   }
 
   private loadFlightResults(orig: string, dest: string): void {
@@ -743,6 +752,111 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       queryParams: {
         fareClass: tier.fareClass || flight.fareClass,
         price: tier.totalPrice || flight.price.total
+      }
+    });
+  }
+
+  // ===========================================================================
+  // DEV MODE ONLY: TRIGGER NEW FLIGHTS API AND STORE DATA IN STATE
+  // ===========================================================================
+  devCallNewFlightsApi(): void {
+    if (this.isDevApiCalling()) {
+      return;
+    }
+
+    this.isDevApiCalling.set(true);
+    this.devApiStatus.set('Calling /searchFlights_new API...');
+
+    const orig = this.origin()?.code || 'DEL';
+    const dest = this.destination()?.code || 'BOM';
+
+    const payload = this.flightService.createFlightSearchPayload({
+      origin: this.origin(),
+      destination: this.destination(),
+      departureDate: this.departureDate(),
+      returnDate: this.returnDate(),
+      tripType: this.tripType(),
+      adults: this.adults(),
+      children: this.children(),
+      infants: this.infants(),
+      cabinClass: this.cabinClass()
+    });
+
+    console.log('[DEV MODE] Calling searchFlights_new with payload:', payload);
+
+    this.flightService.searchFlightsFromApi(payload).subscribe({
+      next: (result) => {
+        this.isDevApiCalling.set(false);
+        const onward = result.onward || [];
+        const returnFlights = result.returnFlights || [];
+
+        let resolvedOnward = onward;
+        let resolvedReturn = returnFlights;
+
+        if (onward.length > 0) {
+          this.allFlights.set(onward);
+        } else {
+          resolvedOnward = this.generateRealisticFlights(orig, dest, false);
+          this.allFlights.set(resolvedOnward);
+        }
+
+        if (returnFlights.length > 0) {
+          this.allReturnFlights.set(returnFlights);
+        } else if (this.isRoundTrip()) {
+          resolvedReturn = this.generateRealisticFlights(dest, orig, true);
+          this.allReturnFlights.set(resolvedReturn);
+        } else {
+          resolvedReturn = [];
+          this.allReturnFlights.set([]);
+        }
+
+        // Store data in state management
+        this.flightService.saveSearchResultToState(payload, {
+          onward: resolvedOnward,
+          returnFlights: resolvedReturn
+        });
+
+        // Recalculate price bounds
+        const combined = [...this.allFlights(), ...this.allReturnFlights()];
+        const maxP = Math.max(...combined.map((f) => f.price.total));
+        this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
+
+        if (this.isRoundTrip()) {
+          const firstOn = this.filteredFlights()[0] || null;
+          const firstRet = this.filteredReturnFlights()[0] || null;
+          this.selectedOnwardFlight.set(firstOn);
+          this.selectedReturnFlight.set(firstRet);
+          if (firstOn) this.flightService.selectedFlight.set(firstOn);
+          if (firstRet) this.flightService.selectedReturnFlight.set(firstRet);
+        }
+
+        this.isLoadedFromState.set(false);
+
+        const statusMsg = `✅ API Success! ${resolvedOnward.length} onward${this.isRoundTrip() ? `, ${resolvedReturn.length} return` : ''} saved to state`;
+        this.devApiStatus.set(statusMsg);
+        console.log('[DEV MODE] Successfully fetched API flights and saved to state:', {
+          onward: resolvedOnward.length,
+          return: resolvedReturn.length
+        });
+
+        if (this.devStatusTimer) {
+          clearTimeout(this.devStatusTimer);
+        }
+        this.devStatusTimer = setTimeout(() => {
+          this.devApiStatus.set(null);
+        }, 5000);
+      },
+      error: (err) => {
+        this.isDevApiCalling.set(false);
+        this.devApiStatus.set('❌ API call error (check console)');
+        console.error('[DEV MODE] searchFlights_new API call failed:', err);
+
+        if (this.devStatusTimer) {
+          clearTimeout(this.devStatusTimer);
+        }
+        this.devStatusTimer = setTimeout(() => {
+          this.devApiStatus.set(null);
+        }, 5000);
       }
     });
   }

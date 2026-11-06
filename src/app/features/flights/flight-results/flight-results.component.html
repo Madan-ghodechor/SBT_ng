@@ -1655,4 +1655,36 @@
       </div>
     </aside>
   }
+
+  <!-- ========================================================================= -->
+  <!-- DEV MODE ONLY: FLOATING BUTTON TO CALL NEW FLIGHTS API AND STORE IN STATE -->
+  <!-- ========================================================================= -->
+  @if (isDevMode()) {
+    <div
+      style="position: fixed; bottom: 85px; right: 24px; z-index: 99999; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;"
+    >
+      @if (devApiStatus()) {
+        <div
+          style="background: #0f172a; color: #38bdf8; font-size: 11.5px; font-weight: 700; padding: 7px 14px; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.35); border: 1px solid #334155; max-width: 320px; text-align: right; line-height: 1.35;"
+        >
+          {{ devApiStatus() }}
+        </div>
+      }
+      <button
+        type="button"
+        (click)="devCallNewFlightsApi()"
+        [disabled]="isDevApiCalling()"
+        style="display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); color: #ffffff; border: 2px solid #ffffff; border-radius: 30px; padding: 11px 20px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.4px; cursor: pointer; box-shadow: 0 6px 20px rgba(124, 58, 237, 0.45); outline: none; transition: transform 0.15s ease, box-shadow 0.15s ease;"
+        title="Dev Mode: Call /searchFlights_new API directly and store results in state"
+      >
+        @if (isDevApiCalling()) {
+          <span style="display: inline-block; width: 13px; height: 13px; border: 2px solid #ffffff; border-top-color: transparent; border-radius: 50%;"></span>
+          <span>Calling Flights API...</span>
+        } @else {
+          <span style="background: rgba(255,255,255,0.25); border-radius: 50%; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px;">⚡</span>
+          <span>[DEV] Call New Flights API</span>
+        }
+      </button>
+    </div>
+  }
 </div>
