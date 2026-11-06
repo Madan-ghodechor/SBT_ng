@@ -96,6 +96,22 @@ export interface PassengerDetailItem {
   Key: string;
 }
 
+export interface GenerateKeysRequestPayload {
+  ADT: number;
+  CNN: number;
+  INF: number;
+}
+
+export interface GeneratePassengerKeysOptions {
+  ADT?: number;
+  CNN?: number;
+  INF?: number;
+  adt?: number;
+  cnn?: number;
+  inf?: number;
+  passengerCount?: number;
+}
+
 export interface Passenger {
   passengerKey?: string;
   title: 'Mr' | 'Ms' | 'Mrs' | 'Master';

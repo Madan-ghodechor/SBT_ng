@@ -66,9 +66,30 @@ export class PassengerDetailsComponent implements OnInit {
   loadPassengerKeysFromApi(): void {
     this.isLoadingKeys.set(true);
     this.keyGenerationStatus.set('Requesting unique passenger keys from backend (https://www.nirixak.com/uapi/api/flights/generateKeys)...');
-    const initialCount = this.passengersArray.length;
 
-    this.flightService.generatePassengerKeys(initialCount).subscribe({
+    let adt = 0;
+    let cnn = 0;
+    let inf = 0;
+
+    this.passengersArray.controls.forEach((group) => {
+      const type = (group.get('type')?.value || 'ADULT').toUpperCase();
+      if (type.includes('CHILD') || type === 'CNN' || type === 'CHD') {
+        cnn++;
+      } else if (type.includes('INFANT') || type === 'INF') {
+        inf++;
+      } else {
+        adt++;
+      }
+    });
+
+    if (adt === 0 && cnn === 0 && inf === 0) {
+      adt = 1;
+    }
+
+    const payload = { ADT: adt, CNN: cnn, INF: inf };
+    const initialCount = adt + cnn + inf;
+
+    this.flightService.generatePassengerKeys(payload).subscribe({
       next: (res) => {
         this.isLoadingKeys.set(false);
         this.keysLoaded.set(true);
@@ -120,7 +141,7 @@ export class PassengerDetailsComponent implements OnInit {
         this.passengersArray.push(group);
       } else {
         // Fetch an additional unique key from backend for this new passenger
-        this.flightService.generatePassengerKeys(1).subscribe({
+        this.flightService.generatePassengerKeys({ ADT: 1, CNN: 0, INF: 0 }).subscribe({
           next: (res) => {
             const detail = res.passengerDetails?.[0];
             const key = detail?.Key || res.keys[0] || this.generateFallbackKey(nextIndex + 1);

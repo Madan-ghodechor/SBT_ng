@@ -5,7 +5,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { API_ENDPOINTS, FLIGHT_API_BASE_URL } from '../../../core/constants/api-endpoints.constant';
 import { environment } from '../../../../environments/environment';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult, CachedSearchState, PassengerDetailItem } from '../models/flight.model';
+import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult, CachedSearchState, PassengerDetailItem, GenerateKeysRequestPayload, GeneratePassengerKeysOptions } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 
 const STORAGE_AIRPORTS_KEY = 'sbt_airports_cache';
@@ -718,9 +718,17 @@ export class FlightService {
    * Calls the API to generate unique passenger keys for booking uniqueness
    * Base URL: https://www.nirixak.com/uapi/api/flights
    * Endpoint: /generateKeys
+   * Request Payload format:
+   * {
+   *   ADT: 1,
+   *   CNN: 0,
+   *   INF: 0
+   * }
    * Returns: passengerDetails: [{ Code: "ADT", Key: "..." }], keys, bookingKey
    */
-  generatePassengerKeys(passengerCount = 1): Observable<{
+  generatePassengerKeys(
+    paxInput: GeneratePassengerKeysOptions | number = { ADT: 1, CNN: 0, INF: 0 }
+  ): Observable<{
     passengerDetails: PassengerDetailItem[];
     keys: string[];
     bookingKey: string;
@@ -734,29 +742,53 @@ export class FlightService {
       : `/${API_ENDPOINTS.FLIGHTS.GENERATE_KEYS || '/generateKeys'}`;
 
     const url = `${cleanBase}${cleanEndpoint}`;
-    const payload = {
-      passengerCount,
-      count: passengerCount,
-      type: 'FLIGHT',
-      timestamp: Date.now()
+
+    let adt = 1;
+    let cnn = 0;
+    let inf = 0;
+
+    if (typeof paxInput === 'number') {
+      adt = Math.max(1, paxInput);
+      cnn = 0;
+      inf = 0;
+    } else if (paxInput && typeof paxInput === 'object') {
+      adt = paxInput.ADT ?? paxInput.adt ?? (paxInput.passengerCount ? Math.max(1, paxInput.passengerCount) : 1);
+      cnn = paxInput.CNN ?? paxInput.cnn ?? 0;
+      inf = paxInput.INF ?? paxInput.inf ?? 0;
+    }
+
+    // Exact payload structure required by backend:
+    // ADT : 1
+    // CNN : 0
+    // INF : 0
+    const payload: GenerateKeysRequestPayload = {
+      ADT: adt,
+      CNN: cnn,
+      INF: inf
     };
 
+    const totalPassengerCount = Math.max(1, adt + cnn + inf);
+
     return this.apiService.post<any>(url, payload).pipe(
-      map((response) => this.extractPassengerKeys(response, passengerCount)),
+      map((response) => this.extractPassengerKeys(response, totalPassengerCount, payload)),
       catchError((postErr) => {
-        // Fallback to GET in case backend expects GET request
-        return this.apiService.get<any>(url, { params: { count: passengerCount } }).pipe(
-          map((response) => this.extractPassengerKeys(response, passengerCount)),
+        // Fallback in case backend requires params or local fallback
+        return this.apiService.get<any>(url, { params: { ADT: adt, CNN: cnn, INF: inf } }).pipe(
+          map((response) => this.extractPassengerKeys(response, totalPassengerCount, payload)),
           catchError((getErr) => {
             console.warn('generateKeys API call error or unreachable. Using unique fallback keys:', { postErr, getErr });
-            return of(this.generateFallbackPassengerKeys(passengerCount));
+            return of(this.generateFallbackPassengerKeys(payload));
           })
         );
       })
     );
   }
 
-  private extractPassengerKeys(response: any, passengerCount: number): {
+  private extractPassengerKeys(
+    response: any,
+    totalPassengerCount: number,
+    requestPayload?: GenerateKeysRequestPayload
+  ): {
     passengerDetails: PassengerDetailItem[];
     keys: string[];
     bookingKey: string;
@@ -776,7 +808,7 @@ export class FlightService {
     } else if (Array.isArray(raw)) {
       if (raw.length > 0 && typeof raw[0] === 'object' && ('Code' in raw[0] || 'Key' in raw[0])) {
         passengerDetails = raw.map((item: any) => ({
-          Code: item.Code || 'ADT',
+          Code: item.Code || item.code || 'ADT',
           Key: item.Key || item.key || 'qfqeeHSgkWEzeCKuaUEAAA=='
         }));
         keys = passengerDetails.map(p => p.Key);
@@ -801,9 +833,15 @@ export class FlightService {
       keys = [raw.unique_key];
     }
 
+    const adt = requestPayload?.ADT ?? 1;
+    const cnn = requestPayload?.CNN ?? 0;
+
     // Convert keys to passengerDetails if not yet populated
     if (passengerDetails.length === 0 && keys.length > 0) {
-      passengerDetails = keys.map(k => ({ Code: 'ADT', Key: k }));
+      passengerDetails = keys.map((k, idx) => {
+        const code = idx < adt ? 'ADT' : (idx < adt + cnn ? 'CNN' : 'INF');
+        return { Code: code, Key: k };
+      });
     }
 
     // Ensure we have at least 1 passenger detail with default key if none returned
@@ -812,12 +850,13 @@ export class FlightService {
       keys = ['qfqeeHSgkWEzeCKuaUEAAA=='];
     }
 
-    // Ensure we have at least passengerCount keys
-    while (passengerDetails.length < passengerCount) {
-      const idx = passengerDetails.length + 1;
+    // Ensure we have at least totalPassengerCount keys
+    while (passengerDetails.length < totalPassengerCount) {
+      const idx = passengerDetails.length;
+      const code = idx < adt ? 'ADT' : (idx < adt + cnn ? 'CNN' : 'INF');
       const uid = Math.random().toString(36).substring(2, 9).toUpperCase();
-      const generatedKey = `qfqeeHSgkWEzeCKuaUEAAA==_${idx}_${uid}`;
-      passengerDetails.push({ Code: 'ADT', Key: generatedKey });
+      const generatedKey = `qfqeeHSgkWEzeCKuaUEAAA==_${code}_${idx + 1}_${uid}`;
+      passengerDetails.push({ Code: code, Key: generatedKey });
       keys.push(generatedKey);
     }
 
@@ -834,7 +873,7 @@ export class FlightService {
     };
   }
 
-  private generateFallbackPassengerKeys(passengerCount: number): {
+  private generateFallbackPassengerKeys(payload: GenerateKeysRequestPayload): {
     passengerDetails: PassengerDetailItem[];
     keys: string[];
     bookingKey: string;
@@ -843,14 +882,27 @@ export class FlightService {
     const passengerDetails: PassengerDetailItem[] = [];
     const keys: string[] = [];
 
-    // The user explicitly specified: [{Code: "ADT", Key: "qfqeeHSgkWEzeCKuaUEAAA=="}]
-    passengerDetails.push({ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' });
-    keys.push('qfqeeHSgkWEzeCKuaUEAAA==');
+    const adtCount = Math.max(payload.ADT ?? 1, 1);
+    const cnnCount = Math.max(payload.CNN ?? 0, 0);
+    const infCount = Math.max(payload.INF ?? 0, 0);
 
-    for (let i = 2; i <= passengerCount; i++) {
-      const extraKey = `qfqeeHSgkWEzeCKuaUEAAA==_${i}`;
-      passengerDetails.push({ Code: 'ADT', Key: extraKey });
-      keys.push(extraKey);
+    // Primary ADT key: [{Code: "ADT", Key: "qfqeeHSgkWEzeCKuaUEAAA=="}]
+    for (let i = 0; i < adtCount; i++) {
+      const key = i === 0 ? 'qfqeeHSgkWEzeCKuaUEAAA==' : `qfqeeHSgkWEzeCKuaUEAAA==_ADT_${i + 1}`;
+      passengerDetails.push({ Code: 'ADT', Key: key });
+      keys.push(key);
+    }
+
+    for (let i = 0; i < cnnCount; i++) {
+      const key = `qfqeeHSgkWEzeCKuaUEAAA==_CNN_${i + 1}`;
+      passengerDetails.push({ Code: 'CNN', Key: key });
+      keys.push(key);
+    }
+
+    for (let i = 0; i < infCount; i++) {
+      const key = `qfqeeHSgkWEzeCKuaUEAAA==_INF_${i + 1}`;
+      passengerDetails.push({ Code: 'INF', Key: key });
+      keys.push(key);
     }
 
     const bookingKey = `BK-KEY-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
@@ -860,7 +912,7 @@ export class FlightService {
       passengerDetails,
       keys,
       bookingKey,
-      rawResponse: { fallback: true, count: passengerCount, passengerDetails, bookingKey }
+      rawResponse: { fallback: true, payload, passengerDetails, bookingKey }
     };
   }
 }
