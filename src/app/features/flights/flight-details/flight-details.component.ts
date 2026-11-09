@@ -27,6 +27,11 @@ export class FlightDetailsComponent implements OnInit {
   readonly ssrPayload = signal<FlightSsrPayload | null>(null);
   readonly showSsrPayloadJson = signal<boolean>(false);
 
+  // makePriceRequest API State (calling https://www.nirixak.com/uapi/api/flights/makePriceRequest)
+  readonly isPriceRequestLoading = this.flightService.isMakePriceRequestLoading;
+  readonly priceRequestResponse = this.flightService.makePriceRequestResponse;
+  readonly showPriceResponseJson = signal<boolean>(false);
+
   readonly totalBaseFare = computed(() => {
     return (this.flight()?.price?.basePrice || 0) + (this.returnFlight()?.price?.basePrice || 0);
   });
@@ -44,15 +49,15 @@ export class FlightDetailsComponent implements OnInit {
     this.flightId.set(id);
     this.loadDetails(id);
 
-    // Retrieve and persist Seat, Meal & Baggage (SSR) payload carried from results page
-    const navStatePayload = (history.state?.ssrPayload as FlightSsrPayload) || null;
-    if (navStatePayload) {
-      this.ssrPayload.set(navStatePayload);
-      this.flightService.setSsrPayload(navStatePayload);
+    // 1. Retrieve and persist Seat, Meal & Baggage (SSR) payload carried from results page
+    let activePayload: FlightSsrPayload | null = (history.state?.ssrPayload as FlightSsrPayload) || null;
+    if (activePayload) {
+      this.ssrPayload.set(activePayload);
+      this.flightService.setSsrPayload(activePayload);
     } else {
-      const stored = this.flightService.getSsrPayload();
-      if (stored) {
-        this.ssrPayload.set(stored);
+      activePayload = this.flightService.getSsrPayload();
+      if (activePayload) {
+        this.ssrPayload.set(activePayload);
       }
     }
 
@@ -64,10 +69,45 @@ export class FlightDetailsComponent implements OnInit {
         this.returnFlight.set(retCached);
       }
     }
+
+    // 2. Call makePriceRequest API on details page with the generated payload
+    if (activePayload) {
+      this.executeMakePriceRequest(activePayload);
+    }
+  }
+
+  executeMakePriceRequest(payload: FlightSsrPayload): void {
+    if (!payload?.onwardKeys?.key) {
+      return;
+    }
+
+    this.flightService.makePriceRequest(payload).subscribe({
+      next: (response) => {
+        // If makePriceRequest returns confirmed/updated fare pricing, reflect it
+        const prices = response?.prices || response?.data?.prices || response?.price || response?.data?.price || response?.Fare;
+        const currentFlight = this.flight();
+        if (prices && currentFlight) {
+          const tot = Number(prices.TotalPrice ?? prices.PublishedFare ?? prices.OfferedFare ?? currentFlight.price.total);
+          const base = Number(prices.BaseFare ?? currentFlight.price.basePrice);
+          const tax = Number(prices.Taxes ?? prices.Tax ?? (tot - base));
+          currentFlight.price.total = tot;
+          currentFlight.price.basePrice = base;
+          currentFlight.price.taxes = tax;
+          if (prices.SupplierFareClass) {
+            currentFlight.fareClass = prices.SupplierFareClass;
+          }
+          this.flight.set({ ...currentFlight });
+        }
+      }
+    });
   }
 
   toggleSsrJson(): void {
     this.showSsrPayloadJson.update((v) => !v);
+  }
+
+  togglePriceResponseJson(): void {
+    this.showPriceResponseJson.update((v) => !v);
   }
 
   proceedToPassengerDetails(): void {
@@ -91,6 +131,7 @@ export class FlightDetailsComponent implements OnInit {
         const payload = this.flightService.createSsrPayload(cached, undefined, undefined, this.returnFlight() || undefined);
         this.ssrPayload.set(payload);
         this.flightService.setSsrPayload(payload);
+        this.executeMakePriceRequest(payload);
       }
       return;
     }
@@ -124,6 +165,7 @@ export class FlightDetailsComponent implements OnInit {
         const payload = this.flightService.createSsrPayload(fallbackFlight);
         this.ssrPayload.set(payload);
         this.flightService.setSsrPayload(payload);
+        this.executeMakePriceRequest(payload);
       }
       this.isLoading.set(false);
     }, 300);

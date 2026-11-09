@@ -63,6 +63,65 @@
           </div>
         }
 
+        <!-- Live makePriceRequest API Status & Response -->
+        <div class="card make-price-card">
+          <div class="make-price-header">
+            <div class="make-price-title-group">
+              @if (isPriceRequestLoading()) {
+                <span class="mini-spinner"></span>
+              } @else {
+                <span class="live-dot-pulse"></span>
+              }
+              <div class="make-price-text">
+                <div class="title-row">
+                  <strong>makePriceRequest API (Live Price &amp; SSR Verification)</strong>
+                  @if (isPriceRequestLoading()) {
+                    <span class="status-badge loading">Querying API...</span>
+                  } @else if (priceRequestResponse()) {
+                    <span class="status-badge verified">✓ Price Verified</span>
+                  }
+                </div>
+                <small class="endpoint-sub">POST https://www.nirixak.com/uapi/api/flights/makePriceRequest</small>
+              </div>
+            </div>
+
+            <div class="make-price-actions">
+              @if (ssrPayload(); as ssr) {
+                <button
+                  type="button"
+                  class="btn-action-outline btn-reverify"
+                  (click)="executeMakePriceRequest(ssr)"
+                  [disabled]="isPriceRequestLoading()"
+                  title="Re-send makePriceRequest API call"
+                >
+                  ↻ Re-verify Price
+                </button>
+              }
+              @if (priceRequestResponse()) {
+                <button
+                  type="button"
+                  class="btn-action-outline"
+                  (click)="togglePriceResponseJson()"
+                >
+                  {{ showPriceResponseJson() ? 'Hide Response' : 'View API Response' }}
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (isPriceRequestLoading()) {
+            <div class="price-request-loading-banner">
+              <span>Sending generated payload to makePriceRequest to verify seats, meals, baggage and confirmed fare quote...</span>
+            </div>
+          }
+
+          @if (showPriceResponseJson() && priceRequestResponse()) {
+            <div class="make-price-json-viewer">
+              <pre><code>{{ priceRequestResponse() | json }}</code></pre>
+            </div>
+          }
+        </div>
+
         <!-- Seat, Meal & Baggage (SSR) Next API Payload Status -->
         @if (ssrPayload(); as ssr) {
           <div class="card ssr-payload-card">
@@ -70,7 +129,7 @@
               <div class="ssr-title-group">
                 <span class="ssr-icon">🍱💺🧳</span>
                 <div class="ssr-text">
-                  <strong>Seat, Meal &amp; Baggage API Payload Carried</strong>
+                  <strong>Generated Payload Sent to makePriceRequest</strong>
                   <small>{{ ssr.onwardKeys.source_type }} &bull; {{ ssr.onwardKeys.origin }} → {{ ssr.onwardKeys.destination }} &bull; Trace: {{ ssr.onwardKeys.traceId | slice:0:18 }}...</small>
                 </div>
               </div>

@@ -14,6 +14,7 @@ export const API_ENDPOINTS = {
     SEARCH_FLIGHTS_NEW: '/searchFlights_new',
     SEARCH_PRICES: '/searchPrices',
     VIEW_PRICES: '/searchPrices',
+    MAKE_PRICE_REQUEST: '/makePriceRequest',
     GENERATE_KEYS: '/generateKeys',
     CANCELLATIONS_POLICIES: '/cancellationsPolicies',
     SEARCH: '/flights/search',
