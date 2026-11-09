@@ -589,6 +589,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       this.searchSubscription.unsubscribe();
     }
 
+    this.closeAllFlightCollapseDetails();
     this.isLoading.set(true);
 
     const payload = this.flightService.createFlightSearchPayload({
@@ -717,10 +718,15 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     }
 
     if (this.viewingPriceFlightId() === flight.id) {
+      // Toggle closed
       this.viewingPriceFlightId.set(null);
+      this.expandedFlightId.set(null);
       return;
     }
 
+    // Close any other card's collapse details completely
+    this.expandedFlightId.set(null);
+    this.showRawApiResponse.set({});
     this.viewingPriceFlightId.set(flight.id);
 
     // If already loaded for this flight, serve from local state
@@ -911,7 +917,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
     return [
       {
-        id: 'FL-6E204',
+        id: `${prefix}6E204`,
         segments: [{
           flightNumber: '6E 204',
           airlineCode: '6E',
@@ -932,7 +938,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '15 Kg (1 pc)' }
       },
       {
-        id: 'FL-AI805',
+        id: `${prefix}AI805`,
         segments: [{
           flightNumber: 'AI 805',
           airlineCode: 'AI',
@@ -953,7 +959,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '20 Kg (1 pc)' }
       },
       {
-        id: 'FL-UK995',
+        id: `${prefix}UK995`,
         segments: [{
           flightNumber: 'UK 995',
           airlineCode: 'UK',
@@ -974,7 +980,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '15 Kg (1 pc)' }
       },
       {
-        id: 'FL-QP1302',
+        id: `${prefix}QP1302`,
         segments: [{
           flightNumber: 'QP 1302',
           airlineCode: 'QP',
@@ -995,7 +1001,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '15 Kg (1 pc)' }
       },
       {
-        id: 'FL-SG8169',
+        id: `${prefix}SG8169`,
         segments: [{
           flightNumber: 'SG 8169',
           airlineCode: 'SG',
@@ -1016,7 +1022,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '15 Kg (1 pc)' }
       },
       {
-        id: 'FL-6E5318',
+        id: `${prefix}6E5318`,
         segments: [{
           flightNumber: '6E 5318',
           airlineCode: '6E',
@@ -1037,7 +1043,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '15 Kg (1 pc)' }
       },
       {
-        id: 'FL-AI660',
+        id: `${prefix}AI660`,
         segments: [{
           flightNumber: 'AI 660',
           airlineCode: 'AI',
@@ -1058,7 +1064,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '20 Kg (1 pc)' }
       },
       {
-        id: 'FL-UK927',
+        id: `${prefix}UK927`,
         segments: [{
           flightNumber: 'UK 927',
           airlineCode: 'UK',
@@ -1079,7 +1085,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '15 Kg (1 pc)' }
       },
       {
-        id: 'FL-6E6512',
+        id: `${prefix}6E6512`,
         segments: [{
           flightNumber: '6E 6512',
           airlineCode: '6E',
@@ -1100,7 +1106,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         baggageAllowance: { cabin: '7 Kg (1 pc)', checkIn: '15 Kg (1 pc)' }
       },
       {
-        id: 'FL-QP1108',
+        id: `${prefix}QP1108`,
         segments: [{
           flightNumber: 'QP 1108',
           airlineCode: 'QP',
@@ -1301,6 +1307,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   }
 
   clearAllFilters(): void {
+    this.closeAllFlightCollapseDetails();
     this.selectedStops.set([]);
     this.selectedDepTimes.set([]);
     this.selectedArrTimes.set([]);
@@ -1314,15 +1321,25 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   }
 
   // -------------------------------------------------------------
-  // FLIGHT CARD DETAILS DRAWER
+  // FLIGHT CARD DETAILS DRAWER & ACCORDION STATE MANAGEMENT
   // -------------------------------------------------------------
   toggleFlightDrawer(flightId: string, defaultTab: FlightDetailsTab = 'flight'): void {
     if (this.expandedFlightId() === flightId) {
       this.expandedFlightId.set(null);
+      this.viewingPriceFlightId.set(null);
     } else {
+      // Close other cards' collapse details so only this card's drawer is open
+      this.viewingPriceFlightId.set(null);
+      this.showRawApiResponse.set({});
       this.expandedFlightId.set(flightId);
       this.setFlightDrawerTab(flightId, defaultTab);
     }
+  }
+
+  closeAllFlightCollapseDetails(): void {
+    this.viewingPriceFlightId.set(null);
+    this.expandedFlightId.set(null);
+    this.showRawApiResponse.set({});
   }
 
   setFlightDrawerTab(flightId: string, tab: FlightDetailsTab): void {

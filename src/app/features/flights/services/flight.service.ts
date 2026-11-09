@@ -270,11 +270,11 @@ export class FlightService {
         const returnData = response?.data?.Return;
 
         const onwardMapped = Array.isArray(onward) && onward.length > 0
-          ? this.mapApiFlightsToOffers(onward)
+          ? this.mapApiFlightsToOffers(onward, 'ON')
           : [];
 
         const returnMapped = Array.isArray(returnData) && returnData.length > 0
-          ? this.mapApiFlightsToOffers(returnData)
+          ? this.mapApiFlightsToOffers(returnData, 'RET')
           : [];
 
         this.searchResults.set(onwardMapped);
@@ -402,7 +402,7 @@ export class FlightService {
     );
   }
 
-  private mapApiFlightsToOffers(onwardList: any[]): FlightOffer[] {
+  private mapApiFlightsToOffers(onwardList: any[], legPrefix = 'ON'): FlightOffer[] {
     return onwardList.map((item, idx) => {
       const flightInfo = item.flight || {};
       const segmentsData: any[] = Array.isArray(flightInfo.segments) && flightInfo.segments.length > 0
@@ -495,9 +495,10 @@ export class FlightService {
       const baseFare = Number(item.prices?.BaseFare) || Math.round(totalPrice * 0.8);
       const taxes = Number(item.prices?.Taxes) || (totalPrice - baseFare);
 
+      const flightId = item.unique_id ? `${legPrefix}-${item.unique_id}` : `FL-${legPrefix}-${idx}`;
       return {
-        id: item.unique_id || `FL-API-${idx}`,
-        unique_id: item.unique_id || `FL-API-${idx}`,
+        id: flightId,
+        unique_id: item.unique_id || flightId,
         segments,
         totalDurationMinutes: totalDuration,
         stops: Math.max(0, segments.length - 1),
