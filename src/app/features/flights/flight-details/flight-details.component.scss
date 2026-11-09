@@ -458,6 +458,36 @@
           border-radius: 6px;
         }
       }
+
+      .no-addons-placeholder {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        margin: 1rem 0;
+
+        .placeholder-icon {
+          font-size: 2.5rem;
+          display: block;
+          margin-bottom: 0.75rem;
+        }
+
+        h4 {
+          margin: 0 0 0.5rem 0;
+          font-size: 1.1rem;
+          font-weight: 700;
+          color: #0f172a;
+        }
+
+        p {
+          margin: 0 auto;
+          font-size: 0.88rem;
+          color: #64748b;
+          max-width: 480px;
+          line-height: 1.5;
+        }
+      }
     }
 
     // TAB 1: SEAT MAP STYLES

@@ -102,7 +102,7 @@ export class FlightDetailsComponent implements OnInit {
   readonly aircraftRows = computed<ProcessedSeatRow[]>(() => {
     const rawRows = this.flightSsr()?.SeatDynamic?.[0]?.SegmentSeat?.[0]?.RowSeats;
     if (!Array.isArray(rawRows) || rawRows.length === 0) {
-      return this.generateFallbackSeatRows();
+      return [];
     }
 
     const processed: ProcessedSeatRow[] = [];
@@ -125,29 +125,16 @@ export class FlightDetailsComponent implements OnInit {
       });
     });
 
-    return processed.length > 0 ? processed : this.generateFallbackSeatRows();
+    return processed;
   });
 
-  // Excess Baggage Options
+  // Excess Baggage Options directly from FlightSSR_Response.Baggage
   readonly baggageOptions = computed<SsrBaggageOption[]>(() => {
     const rawBaggage = this.flightSsr()?.Baggage?.[0];
-    if (Array.isArray(rawBaggage) && rawBaggage.length > 0) {
-      return rawBaggage;
-    }
-    return [
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'NoBaggage', Weight: 0, Price: 0, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' },
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'XBPE', Weight: 3, Price: 2247, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' },
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'XBPA', Weight: 5, Price: 3745, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' },
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'XBPB', Weight: 10, Price: 7383, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' },
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'XBPC', Weight: 15, Price: 11021, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' },
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'XBPJ', Weight: 20, Price: 14124, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' },
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'XBPN', Weight: 25, Price: 18404, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' },
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'XBPD', Weight: 30, Price: 22470, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' },
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'XBPO', Weight: 40, Price: 29960, Currency: 'INR', Origin: 'DEL', Destination: 'NMI' }
-    ];
+    return Array.isArray(rawBaggage) ? rawBaggage : [];
   });
 
-  // In-flight Meal Options
+  // In-flight Meal Options directly from FlightSSR_Response.MealDynamic
   readonly mealOptions = computed<SsrMealOption[]>(() => {
     const rawMeals = this.flightSsr()?.MealDynamic?.[0];
     const parsed: SsrMealOption[] = [];
@@ -156,8 +143,8 @@ export class FlightDetailsComponent implements OnInit {
         const m = item?.Meal || item;
         if (m && m.Code && m.Code !== 'NoMeal') {
           parsed.push({
-            AirlineCode: m.AirlineCode || '6E',
-            FlightNumber: m.FlightNumber || '955',
+            AirlineCode: m.AirlineCode || this.flight()?.segments[0]?.airlineCode || '',
+            FlightNumber: m.FlightNumber || this.flight()?.segments[0]?.flightNumber || '',
             Code: m.Code,
             AirlineDescription: m.AirlineDescription || m.Code,
             Price: Number(m.Price) || 0,
@@ -169,40 +156,16 @@ export class FlightDetailsComponent implements OnInit {
         }
       });
     }
-
-    // Default authentic MakeMyTrip IndiGo 6E Menu
-    return [
-      { AirlineCode: '6E', FlightNumber: '955', Code: 'NoMeal', AirlineDescription: 'No In-flight Meal', Price: 0, Currency: 'INR', isVeg: true },
-      { AirlineCode: '6E', FlightNumber: '955', Code: '6E-VG1', AirlineDescription: 'Paneer Tikka Sandwich with Mint Mayo', Price: 350, Currency: 'INR', isVeg: true },
-      { AirlineCode: '6E', FlightNumber: '955', Code: '6E-NV1', AirlineDescription: 'Junglee Chicken Sandwich in Brown Bread', Price: 350, Currency: 'INR', isVeg: false },
-      { AirlineCode: '6E', FlightNumber: '955', Code: '6E-VG2', AirlineDescription: 'Roasted Almonds & Cashews Tin (50g)', Price: 200, Currency: 'INR', isVeg: true },
-      { AirlineCode: '6E', FlightNumber: '955', Code: '6E-NV2', AirlineDescription: 'Smoked Chicken & Cheddar Bagel', Price: 380, Currency: 'INR', isVeg: false },
-      { AirlineCode: '6E', FlightNumber: '955', Code: '6E-VG3', AirlineDescription: 'Gourmet Dark Chocolate Cookies Combo', Price: 250, Currency: 'INR', isVeg: true },
-      ...parsed
-    ];
+    return parsed;
   });
 
-  // Special Services (Priority CheckIn, etc.)
+  // Special Services directly from FlightSSR_Response.SpecialServices
   readonly specialServiceOptions = computed<SsrSpecialService[]>(() => {
     const rawServices = this.flightSsr()?.SpecialServices?.[0]?.SegmentSpecialService?.[0]?.SSRService;
-    if (Array.isArray(rawServices) && rawServices.length > 0) {
-      return rawServices;
-    }
-    return [
-      {
-        Origin: 'DEL',
-        Destination: 'NMI',
-        AirlineCode: '6E',
-        FlightNumber: '955',
-        Code: 'FFWD',
-        Text: 'Fast Forward (Priority Check-in & Baggage Handling)',
-        Price: 470,
-        Currency: 'INR'
-      }
-    ];
+    return Array.isArray(rawServices) ? rawServices : [];
   });
 
-  // Mini Fare Rules (Cancellation & Date Change)
+  // Mini Fare Rules directly from FareQuote_Response or FareRule_Response
   readonly miniFareRules = computed<MiniFareRuleItem[]>(() => {
     const rawMini = this.fareQuote()?.Results?.MiniFareRules?.[0];
     if (Array.isArray(rawMini) && rawMini.length > 0) {
@@ -211,34 +174,28 @@ export class FlightDetailsComponent implements OnInit {
     const rulesFromFareRule = this.fareRule()?.FareRules?.[0]?.MiniFareRules?.Rules;
     if (Array.isArray(rulesFromFareRule) && rulesFromFareRule.length > 0) {
       return rulesFromFareRule.map((r: any) => ({
-        JourneyPoints: 'DEL-NMI',
+        JourneyPoints: `${this.flight()?.segments[0]?.departureAirport?.code}-${this.flight()?.segments[0]?.arrivalAirport?.code}`,
         Type: r.Type === 0 ? 'Cancellation' : 'Reissue',
-        From: r.FromDuration || 'PT3H',
+        From: r.FromDuration || '3',
         To: r.ToDuration || '',
         Unit: 'HOURS',
-        Details: `INR ${r.PaxPenalties?.[0]?.AirlineFee || 4299}`
+        Details: `INR ${r.PaxPenalties?.[0]?.AirlineFee || 0}`
       }));
     }
-    return [
-      { JourneyPoints: 'DEL-NMI', Type: 'Cancellation', From: '3', To: '72', Unit: 'HOURS', Details: 'INR 4999' },
-      { JourneyPoints: 'DEL-NMI', Type: 'Cancellation', From: '72', To: '', Unit: 'HOURS', Details: 'INR 4299' },
-      { JourneyPoints: 'DEL-NMI', Type: 'Reissue', From: '3', To: '72', Unit: 'DAYS', Details: 'INR 3499' },
-      { JourneyPoints: 'DEL-NMI', Type: 'Reissue', From: '72', To: '', Unit: 'DAYS', Details: 'INR 3499' }
-    ];
+    return [];
   });
 
-  // Tax Breakup
+  readonly cancellationRules = computed(() => {
+    return this.miniFareRules().filter(r => (r.Type || '').toLowerCase().includes('cancel'));
+  });
+
+  readonly reissueRules = computed(() => {
+    return this.miniFareRules().filter(r => (r.Type || '').toLowerCase().includes('reissue') || (r.Type || '').toLowerCase().includes('change'));
+  });
+
+  // Tax Breakup directly from FareQuote_Response.Results.Fare.TaxBreakup
   readonly taxBreakup = computed(() => {
-    const breakup = this.confirmedFare()?.TaxBreakup;
-    if (Array.isArray(breakup) && breakup.length > 0) {
-      return breakup;
-    }
-    return [
-      { key: 'K3 (GST)', value: 234 },
-      { key: 'UDF (User Development Fee)', value: 471 },
-      { key: 'YQTax (Fuel Surcharge)', value: 900 },
-      { key: 'Other Airport Taxes', value: 236 }
-    ];
+    return this.confirmedFare()?.TaxBreakup || [];
   });
 
   // Dynamic Pricing Calculation
@@ -246,14 +203,14 @@ export class FlightDetailsComponent implements OnInit {
     if (this.confirmedFare()?.BaseFare) {
       return Number(this.confirmedFare().BaseFare);
     }
-    return (this.flight()?.price?.basePrice || 3782) + (this.returnFlight()?.price?.basePrice || 0);
+    return (this.flight()?.price?.basePrice || 0) + (this.returnFlight()?.price?.basePrice || 0);
   });
 
   readonly taxes = computed(() => {
     if (this.confirmedFare()?.Tax) {
       return Number(this.confirmedFare().Tax);
     }
-    return (this.flight()?.price?.taxes || 1841) + (this.returnFlight()?.price?.taxes || 0);
+    return (this.flight()?.price?.taxes || 0) + (this.returnFlight()?.price?.taxes || 0);
   });
 
   readonly seatPrice = computed(() => this.selectedSeat()?.Price || 0);
@@ -520,36 +477,14 @@ export class FlightDetailsComponent implements OnInit {
     }, 200);
   }
 
-  private generateFallbackSeatRows(): ProcessedSeatRow[] {
-    const rows: ProcessedSeatRow[] = [];
-    const seatPrices = [0, 0, 400, 400, 350, 350, 350, 300, 300, 300, 300, 1252, 1252, 350, 350, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300];
-
-    for (let r = 1; r <= 31; r++) {
-      const rStr = String(r);
-      const isExit = r === 1 || r === 12 || r === 13;
-      const price = isExit ? (r === 1 ? 1500 : 1252) : (seatPrices[r - 1] || 350);
-
-      const makeSeat = (col: string, type: number): SsrSeatItem => ({
-        AirlineCode: '6E',
-        FlightNumber: '955',
-        Origin: 'DEL',
-        Destination: 'NMI',
-        Code: `${rStr}${col}`,
-        RowNo: rStr,
-        SeatNo: col,
-        Price: price,
-        Currency: 'INR',
-        AvailablityType: (r === 4 && (col === 'A' || col === 'B')) || (r === 8 && col === 'C') ? 1 : 3,
-        SeatType: type
-      });
-
-      rows.push({
-        rowNo: rStr,
-        isExitRow: isExit,
-        leftSeats: [makeSeat('A', 1), makeSeat('B', 3), makeSeat('C', 2)],
-        rightSeats: [makeSeat('D', 2), makeSeat('E', 3), makeSeat('F', 1)]
-      });
+  formatRuleTimeframe(rule: MiniFareRuleItem): string {
+    const unit = (rule.Unit || 'HOURS').toLowerCase();
+    if (rule.From && rule.To) {
+      return `${rule.From} to ${rule.To} ${unit} before departure`;
     }
-    return rows;
+    if (rule.From && !rule.To) {
+      return `More than ${rule.From} ${unit} before departure`;
+    }
+    return 'Before departure';
   }
 }

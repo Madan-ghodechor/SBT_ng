@@ -306,7 +306,7 @@
               <div class="aircraft-container">
                 <div class="aircraft-nose">
                   <div class="cockpit-window"></div>
-                  <span class="aircraft-type-title">Airbus A320 (3 - 3 Layout) &bull; IndiGo 6E</span>
+                  <span class="aircraft-type-title">{{ f.segments[0].aircraft }} (3 - 3 Layout) &bull; {{ f.segments[0].airlineName }} ({{ f.segments[0].flightNumber }})</span>
                 </div>
 
                 <div class="galley-exit-row">
@@ -463,39 +463,47 @@
             <div class="tab-content meals-tab-content">
               <div class="tab-banner">
                 <div class="banner-text">
-                  <h4>Pre-book In-flight Dining &amp; Snacks</h4>
-                  <p>Guaranteed hot and fresh meals served right at your seat. Vegetarian and Non-Vegetarian options.</p>
+                  <h4>In-flight Dining &amp; Refreshments</h4>
+                  <p>Pre-book meals verified from the airline for flight {{ f.segments[0].flightNumber }}</p>
                 </div>
               </div>
 
-              <div class="meals-grid">
-                @for (meal of mealOptions(); track meal.Code) {
-                  <div
-                    class="meal-card"
-                    [class.selected]="selectedMeal()?.Code === meal.Code"
-                    (click)="selectMeal(meal)"
-                  >
-                    <div class="meal-indicator">
-                      @if (meal.Price > 0) {
-                        <span class="diet-dot" [class.veg]="meal.isVeg" [class.non-veg]="!meal.isVeg"></span>
-                      }
-                      <span class="diet-label">{{ meal.isVeg ? 'Vegetarian' : 'Non-Vegetarian' }}</span>
-                    </div>
+              @if (mealOptions().length > 0) {
+                <div class="meals-grid">
+                  @for (meal of mealOptions(); track meal.Code) {
+                    <div
+                      class="meal-card"
+                      [class.selected]="selectedMeal()?.Code === meal.Code"
+                      (click)="selectMeal(meal)"
+                    >
+                      <div class="meal-indicator">
+                        @if (meal.Price > 0) {
+                          <span class="diet-dot" [class.veg]="meal.isVeg" [class.non-veg]="!meal.isVeg"></span>
+                        }
+                        <span class="diet-label">{{ meal.isVeg ? 'Vegetarian' : 'Non-Vegetarian' }}</span>
+                      </div>
 
-                    <div class="meal-info">
-                      <h4>{{ meal.AirlineDescription }}</h4>
-                      <p class="meal-desc">Freshly prepared with standard airline hygienic packaging.</p>
-                    </div>
+                      <div class="meal-info">
+                        <h4>{{ meal.AirlineDescription }}</h4>
+                        <p class="meal-desc">Airline Meal Code: {{ meal.Code }}</p>
+                      </div>
 
-                    <div class="meal-footer">
-                      <span class="meal-price">{{ meal.Price === 0 ? 'FREE' : (meal.Price | currencyFormat) }}</span>
-                      <button type="button" class="btn-meal-toggle" [class.added]="selectedMeal()?.Code === meal.Code">
-                        {{ selectedMeal()?.Code === meal.Code ? '✓ Added' : '+ Add' }}
-                      </button>
+                      <div class="meal-footer">
+                        <span class="meal-price">{{ meal.Price === 0 ? 'FREE' : (meal.Price | currencyFormat) }}</span>
+                        <button type="button" class="btn-meal-toggle" [class.added]="selectedMeal()?.Code === meal.Code">
+                          {{ selectedMeal()?.Code === meal.Code ? '✓ Added' : '+ Add' }}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                }
-              </div>
+                  }
+                </div>
+              } @else {
+                <div class="no-addons-placeholder">
+                  <span class="placeholder-icon">🍱</span>
+                  <h4>No Pre-bookable Meals Available</h4>
+                  <p>{{ f.segments[0].airlineName }} does not provide advance online meal selection on this flight segment. Snacks and beverages can be purchased on board.</p>
+                </div>
+              }
             </div>
           }
 
@@ -505,36 +513,44 @@
               <div class="tab-banner">
                 <div class="banner-text">
                   <h4>Special Airport Services</h4>
-                  <p>Enjoy VIP check-in lines and prioritize your luggage on arrival conveyor belts.</p>
+                  <p>Verified SSR airport services from airline for {{ f.segments[0].flightNumber }}</p>
                 </div>
               </div>
 
-              <div class="services-list">
-                @for (service of specialServiceOptions(); track service.Code) {
-                  <div
-                    class="service-card"
-                    [class.selected]="isServiceSelected(service.Code)"
-                    (click)="toggleSpecialService(service)"
-                  >
-                    <div class="service-icon-box">⚡</div>
-                    <div class="service-details">
-                      <h4>{{ service.Text }}</h4>
-                      <p>Skip the long general airport check-in queues and receive your baggage first at the conveyor belt upon arrival.</p>
-                      <div class="service-perks">
-                        <span>✓ Dedicated Priority Counter</span>
-                        <span>✓ Priority Baggage Delivery</span>
-                        <span>✓ Quicker Boarding Gate Access</span>
+              @if (specialServiceOptions().length > 0) {
+                <div class="services-list">
+                  @for (service of specialServiceOptions(); track service.Code) {
+                    <div
+                      class="service-card"
+                      [class.selected]="isServiceSelected(service.Code)"
+                      (click)="toggleSpecialService(service)"
+                    >
+                      <div class="service-icon-box">⚡</div>
+                      <div class="service-details">
+                        <h4>{{ service.Text }}</h4>
+                        <p>Special service code: {{ service.Code }} &bull; Valid for route {{ service.Origin }} &rarr; {{ service.Destination }}</p>
+                        <div class="service-perks">
+                          <span>✓ Dedicated Priority Counter</span>
+                          <span>✓ Priority Baggage Delivery</span>
+                          <span>✓ Faster Boarding Gate Access</span>
+                        </div>
+                      </div>
+                      <div class="service-pricing">
+                        <span class="service-amount">{{ service.Price | currencyFormat: service.Currency }}</span>
+                        <button type="button" class="btn-service-add" [class.added]="isServiceSelected(service.Code)">
+                          {{ isServiceSelected(service.Code) ? '✓ Added' : '+ Add Service' }}
+                        </button>
                       </div>
                     </div>
-                    <div class="service-pricing">
-                      <span class="service-amount">{{ service.Price | currencyFormat: service.Currency }}</span>
-                      <button type="button" class="btn-service-add" [class.added]="isServiceSelected(service.Code)">
-                        {{ isServiceSelected(service.Code) ? '✓ Added' : '+ Add Service' }}
-                      </button>
-                    </div>
-                  </div>
-                }
-              </div>
+                  }
+                </div>
+              } @else {
+                <div class="no-addons-placeholder">
+                  <span class="placeholder-icon">⚡</span>
+                  <h4>No Special Services Available</h4>
+                  <p>Standard airport check-in and boarding procedures apply for this flight.</p>
+                </div>
+              }
             </div>
           }
 
@@ -544,7 +560,7 @@
               <div class="tab-banner">
                 <div class="banner-text">
                   <h4>Cancellation &amp; Date Change Policy</h4>
-                  <p>Verified airline penalties for IndiGo flight 6E 955 (Fare Basis: {{ fareRule()?.FareRules?.[0]?.FareBasisCode || 'R0IP' }})</p>
+                  <p>Live airline fare rules for {{ f.segments[0].airlineName }} {{ f.segments[0].flightNumber }} (Fare Basis: {{ fareRule()?.FareRules?.[0]?.FareBasisCode || f.fareClass || 'Standard' }})</p>
                 </div>
               </div>
 
@@ -560,21 +576,20 @@
                       </tr>
                     </thead>
                     <tbody>
-                      <tr>
-                        <td>0 hours to 3 hours before departure</td>
-                        <td class="fee-text">Non-Refundable (No Show)</td>
-                        <td><span class="status-pill no-refund">No Refund</span></td>
-                      </tr>
-                      <tr>
-                        <td>3 hours to 72 hours before departure</td>
-                        <td class="fee-text">₹4,999 per passenger</td>
-                        <td><span class="status-pill partial">Partial Refund</span></td>
-                      </tr>
-                      <tr>
-                        <td>More than 72 hours before departure</td>
-                        <td class="fee-text">₹4,299 per passenger</td>
-                        <td><span class="status-pill partial">Partial Refund</span></td>
-                      </tr>
+                      @for (rule of cancellationRules(); track $index) {
+                        <tr>
+                          <td>{{ formatRuleTimeframe(rule) }}</td>
+                          <td class="fee-text">{{ rule.Details }}</td>
+                          <td>
+                            <span class="status-pill partial">Partial Refund</span>
+                          </td>
+                        </tr>
+                      }
+                      @empty {
+                        <tr>
+                          <td colspan="3" class="text-muted">Standard airline cancellation rules apply.</td>
+                        </tr>
+                      }
                     </tbody>
                   </table>
                 </div>
@@ -590,16 +605,18 @@
                       </tr>
                     </thead>
                     <tbody>
-                      <tr>
-                        <td>3 days to 72 days before departure</td>
-                        <td class="fee-text">₹3,499 + Fare Difference</td>
-                        <td>Applicable if new flight fare is higher</td>
-                      </tr>
-                      <tr>
-                        <td>More than 72 days before departure</td>
-                        <td class="fee-text">₹3,499 + Fare Difference</td>
-                        <td>Applicable if new flight fare is higher</td>
-                      </tr>
+                      @for (rule of reissueRules(); track $index) {
+                        <tr>
+                          <td>{{ formatRuleTimeframe(rule) }}</td>
+                          <td class="fee-text">{{ rule.Details }}</td>
+                          <td>Applicable if new flight fare is higher</td>
+                        </tr>
+                      }
+                      @empty {
+                        <tr>
+                          <td colspan="3" class="text-muted">Standard airline reissue rules apply.</td>
+                        </tr>
+                      }
                     </tbody>
                   </table>
                 </div>
