@@ -284,5 +284,30 @@ export interface SsrBookingSelections {
   specialServices?: SsrSpecialService[];
 }
 
+export interface SeatMapPassengerItem {
+  Code: string;          // e.g. "ADT"
+  Key: string;           // e.g. "qfqMC1PXSBsqh0ln2TYAAA=="
+  Prefix: string;        // e.g. "Mr", "Ms", "Mrs", "Master"
+  First: string;         // e.g. "Madan"
+  Last: string;          // e.g. "Ghodechor"
+  DateOfBirth: string;   // ISO format e.g. "1927-11-09T00:00:00"
+  ContactNo: string;     // with country code e.g. "919191919399"
+  Email: string;         // e.g. "madan.ghodechor@cotrav.co"
+  PassportExpiry?: string;
+  PassportNo?: string;
+  Gender?: string;       // "Male" | "Female" | "Other"
+  selectedSeat?: SsrSeatItem | null;
+}
+
+export interface SeatMapRequestPayload {
+  onwardKeys: {
+    key: string;
+    traceId: string;
+    isLCC: boolean;
+  };
+  passengerDetails: SeatMapPassengerItem[];
+}
+
+
 
 

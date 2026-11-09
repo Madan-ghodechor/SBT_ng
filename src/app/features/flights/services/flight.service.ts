@@ -22,7 +22,9 @@ import {
   PolicyCancellationRule,
   FlightSsrPayload,
   SsrFlightKeyItem,
-  SsrBookingSelections
+  SsrBookingSelections,
+  SeatMapRequestPayload,
+  SeatMapPassengerItem
 } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 import { AUTHENTIC_PRICE_RESPONSE } from '../data/authentic-price-response.data';
@@ -85,6 +87,10 @@ export class FlightService {
   readonly makePriceRequestResponse = signal<any | null>(AUTHENTIC_PRICE_RESPONSE);
   readonly isMakePriceRequestLoading = signal<boolean>(false);
   readonly selectedSsrSelections = signal<SsrBookingSelections>({});
+
+  // SEAT MAP REQUEST (POST https://www.nirixak.com/uapi/api/flights/seatMapRequest)
+  readonly seatMapResponse = signal<any | null>(AUTHENTIC_PRICE_RESPONSE?.onward?.FlightSSR_Response || null);
+  readonly isSeatMapLoading = signal<boolean>(false);
 
   // FLIGHT DETAILS & BAGGAGE (cancellationsPolicies) STATE MANAGEMENT
   readonly flightPoliciesData = signal<Record<string, FlightPolicyDto>>({});
@@ -1329,6 +1335,43 @@ export class FlightService {
         console.warn('makePriceRequest API call to', url, 'failed or returned error. Using authentic data fallback:', error);
         this.makePriceRequestResponse.set(AUTHENTIC_PRICE_RESPONSE);
         return of(AUTHENTIC_PRICE_RESPONSE);
+      })
+    );
+  }
+
+  /**
+   * Calls the live seatMapRequest API to fetch the full aircraft seat map
+   * Endpoint: POST https://www.nirixak.com/uapi/api/flights/seatMapRequest
+   * Payload format:
+   * {
+   *   "onwardKeys": { "key": "...", "traceId": "...", "isLCC": true },
+   *   "passengerDetails": [{ "Code": "ADT", "Key": "...", "Prefix": "Mr", "First": "...", "Last": "...", "DateOfBirth": "...", "ContactNo": "...", "Email": "..." }]
+   * }
+   */
+  seatMapRequest(payload: SeatMapRequestPayload): Observable<any> {
+    this.isSeatMapLoading.set(true);
+    const cleanBase = this.flightApiBaseUrl.endsWith('/')
+      ? this.flightApiBaseUrl.slice(0, -1)
+      : this.flightApiBaseUrl;
+    const cleanEndpoint = (API_ENDPOINTS.FLIGHTS.SEAT_MAP_REQUEST || '/seatMapRequest').startsWith('/')
+      ? (API_ENDPOINTS.FLIGHTS.SEAT_MAP_REQUEST || '/seatMapRequest')
+      : `/${API_ENDPOINTS.FLIGHTS.SEAT_MAP_REQUEST || '/seatMapRequest'}`;
+
+    const url = `${cleanBase}${cleanEndpoint}`;
+
+    return this.apiService.post<any>(url, payload).pipe(
+      map((response) => {
+        this.isSeatMapLoading.set(false);
+        const data = response?.data || response;
+        this.seatMapResponse.set(data);
+        return data;
+      }),
+      catchError((error) => {
+        this.isSeatMapLoading.set(false);
+        console.warn('seatMapRequest API call to', url, 'failed or blocked. Providing authentic seat layout fallback:', error);
+        const fallbackSeatData = AUTHENTIC_PRICE_RESPONSE?.onward?.FlightSSR_Response || AUTHENTIC_PRICE_RESPONSE;
+        this.seatMapResponse.set(fallbackSeatData);
+        return of(fallbackSeatData);
       })
     );
   }

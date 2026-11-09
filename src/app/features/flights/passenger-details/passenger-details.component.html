@@ -1,109 +1,371 @@
 <div class="passenger-details-container">
+  <!-- Stepper -->
+  <div class="mmt-stepper-bar">
+    <div class="step completed">
+      <span class="step-num">✓</span>
+      <span class="step-label">Flight Selection</span>
+    </div>
+    <div class="step-divider active"></div>
+    <div class="step completed">
+      <span class="step-num">✓</span>
+      <span class="step-label">Review Itinerary</span>
+    </div>
+    <div class="step-divider active"></div>
+    <div class="step active">
+      <span class="step-num">3</span>
+      <span class="step-label">Traveller Details &amp; Seats</span>
+    </div>
+    <div class="step-divider"></div>
+    <div class="step pending">
+      <span class="step-num">4</span>
+      <span class="step-label">Payment</span>
+    </div>
+  </div>
+
   <div class="page-header-row">
-    <h2>Enter Traveller Details</h2>
+    <div class="header-titles">
+      <h2>Enter Traveller Details &amp; Select Seats</h2>
+      <p class="subtitle">Please enter passenger information as shown on government-issued ID to request the Seat Map.</p>
+    </div>
     @if (selectedFlight(); as f) {
       <div class="flight-route-pill">
-        ✈️ {{ f.segments[0].departureAirport.code }} → {{ f.segments[f.segments.length - 1].arrivalAirport.code }} &bull;
+        ✈️ {{ f.segments[0].departureAirport.city }} ({{ f.segments[0].departureAirport.code }}) &rarr;
+        {{ f.segments[f.segments.length - 1].arrivalAirport.city }} ({{ f.segments[f.segments.length - 1].arrivalAirport.code }}) &bull;
         {{ f.segments[0].airlineName }} ({{ f.segments[0].flightNumber }})
       </div>
     }
   </div>
 
-  <!-- Unique Backend Key Status Banner -->
-  <div class="backend-keys-banner" [class.loading]="isLoadingKeys()" [class.ready]="keysLoaded()">
-    <div class="banner-icon">
-      @if (isLoadingKeys()) {
-        <span class="mini-spin"></span>
-      } @else {
-        <span>🔐</span>
-      }
+  <div class="details-two-col-layout">
+    <!-- Left Column: Form & Seat Map -->
+    <div class="main-form-col">
+      <form [formGroup]="passengerForm">
+
+        <!-- 1. Primary Contact Information Card -->
+        <div class="card contact-card">
+          <div class="card-title-row">
+            <span class="card-icon">📞</span>
+            <div class="card-title-text">
+              <h3>Primary Contact Information</h3>
+              <p>Booking confirmation and flight status updates will be sent to this mobile &amp; email.</p>
+            </div>
+          </div>
+
+          <div class="form-grid-two">
+            <div class="form-group">
+              <label for="contactEmail">Email Address <span class="req">*</span></label>
+              <input
+                id="contactEmail"
+                type="email"
+                formControlName="contactEmail"
+                placeholder="e.g. user@example.com"
+              />
+              @if (passengerForm.get('contactEmail')?.touched && passengerForm.get('contactEmail')?.invalid) {
+                <span class="error-msg">Valid email address is required</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label>Mobile Number (with Country Code) <span class="req">*</span></label>
+              <app-phone-input
+                placeholder="10-digit mobile number"
+                [(countryCode)]="primaryCountryCode"
+                [(phoneNumber)]="primaryContactPhone"
+              />
+              @if (!primaryContactPhone() && passengerForm.get('contactEmail')?.touched) {
+                <span class="hint-text">Enter primary contact number for flight SMS updates</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Passenger Details Form Card -->
+        <div class="card travellers-card" formArrayName="passengers">
+          <div class="card-header-bar">
+            <div class="card-title-text">
+              <span class="card-icon">👥</span>
+              <div>
+                <h3>Passenger Details</h3>
+                <p>Enter details required by airline GDS before requesting the Seat Map.</p>
+              </div>
+            </div>
+            <button type="button" class="btn-add-pax" (click)="addPassenger()">+ Add Adult</button>
+          </div>
+
+          @for (passenger of passengersArray.controls; track $index; let i = $index) {
+            <div [formGroupName]="i" class="passenger-card-item">
+              <div class="passenger-item-header">
+                <div class="pax-id-group">
+                  <span class="pax-tag">Passenger {{ i + 1 }} (Adult)</span>
+                  @if (assignedSeats()[i]; as assignedSeat) {
+                    <span class="seat-badge-selected">
+                      💺 Seat {{ assignedSeat.Code }} ({{ assignedSeat.Price > 0 ? (assignedSeat.Price | currencyFormat) : 'FREE' }})
+                    </span>
+                  } @else {
+                    <span class="seat-badge-none">No seat selected</span>
+                  }
+                </div>
+
+                @if (passengersArray.length > 1) {
+                  <button type="button" class="btn-remove-pax" (click)="removePassenger(i)" title="Remove Passenger">
+                    ✕ Remove
+                  </button>
+                }
+              </div>
+
+              <div class="pax-form-grid">
+                <!-- Prefix / Title -->
+                <div class="form-group prefix-group">
+                  <label>Title <span class="req">*</span></label>
+                  <select formControlName="title">
+                    <option value="Mr">Mr</option>
+                    <option value="Ms">Ms</option>
+                    <option value="Mrs">Mrs</option>
+                    <option value="Master">Master</option>
+                  </select>
+                </div>
+
+                <!-- First Name -->
+                <div class="form-group">
+                  <label>First Name <span class="req">*</span></label>
+                  <input
+                    type="text"
+                    formControlName="firstName"
+                    placeholder="First name as on ID"
+                  />
+                  @if (passenger.get('firstName')?.touched && passenger.get('firstName')?.invalid) {
+                    <span class="error-msg">First name is required</span>
+                  }
+                </div>
+
+                <!-- Last Name -->
+                <div class="form-group">
+                  <label>Last Name <span class="req">*</span></label>
+                  <input
+                    type="text"
+                    formControlName="lastName"
+                    placeholder="Last name as on ID"
+                  />
+                  @if (passenger.get('lastName')?.touched && passenger.get('lastName')?.invalid) {
+                    <span class="error-msg">Last name is required</span>
+                  }
+                </div>
+
+                <!-- Gender -->
+                <div class="form-group gender-group">
+                  <label>Gender <span class="req">*</span></label>
+                  <select formControlName="gender">
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <!-- Date of Birth (DOB) -->
+                <div class="form-group">
+                  <label>Date of Birth <span class="req">*</span></label>
+                  <input
+                    type="date"
+                    formControlName="dateOfBirth"
+                  />
+                  @if (passenger.get('dateOfBirth')?.touched && passenger.get('dateOfBirth')?.invalid) {
+                    <span class="error-msg">DOB is required</span>
+                  }
+                </div>
+
+                <!-- Email (Optional per pax) -->
+                <div class="form-group">
+                  <label>Email Address</label>
+                  <input
+                    type="email"
+                    formControlName="email"
+                    placeholder="Passenger email (optional)"
+                  />
+                </div>
+
+                <!-- Contact Number with Phone Lib -->
+                <div class="form-group phone-group-col">
+                  <label>Contact Number with Phone Lib</label>
+                  <app-phone-input
+                    placeholder="Contact number"
+                    [countryCode]="passenger.get('countryCode')?.value || '91'"
+                    (countryCodeChange)="passenger.get('countryCode')?.setValue($event)"
+                    [phoneNumber]="passenger.get('contactNo')?.value || ''"
+                    (phoneNumberChange)="passenger.get('contactNo')?.setValue($event)"
+                  />
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- 3. Trigger Seat Map API Section (Call POST seatMapRequest) -->
+        <div class="card seat-trigger-card">
+          <div class="trigger-banner">
+            <div class="banner-left">
+              <span class="seat-big-icon">💺</span>
+              <div class="trigger-text">
+                <h3>Select Your Preferred Seats (Live Seat Map)</h3>
+                <p>
+                  Click below to fetch the real-time aircraft seat map via
+                  <code>POST https://www.nirixak.com/uapi/api/flights/seatMapRequest</code>
+                  using the traveller details filled above.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-trigger-seatmap"
+              (click)="openSeatMap()"
+              [disabled]="isSeatMapLoading()"
+            >
+              @if (isSeatMapLoading()) {
+                <span class="mini-spin"></span> Fetching Seat Map...
+              } @else {
+                <span>💺 Open Live Seat Map ↓</span>
+              }
+            </button>
+          </div>
+
+          <!-- Payload & Debug Viewer -->
+          @if (seatMapPayload(); as payload) {
+            <div class="seatmap-api-meta-bar">
+              <div class="meta-left">
+                <span class="live-dot-pulse"></span>
+                <span class="meta-label">seatMapRequest API Connected</span>
+                <small class="meta-sub">Trace: {{ payload.onwardKeys.traceId }}</small>
+              </div>
+              <div class="meta-actions">
+                <button type="button" class="btn-meta" (click)="togglePayloadJson()">
+                  {{ showPayloadJson() ? 'Hide Payload' : 'View Payload JSON' }}
+                </button>
+                @if (seatMapResponse()) {
+                  <button type="button" class="btn-meta" (click)="toggleResponseJson()">
+                    {{ showResponseJson() ? 'Hide Response' : 'View Response JSON' }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (showPayloadJson()) {
+              <div class="code-box">
+                <pre><code>{{ payload | json }}</code></pre>
+              </div>
+            }
+
+            @if (showResponseJson() && seatMapResponse()) {
+              <div class="code-box">
+                <pre><code>{{ seatMapResponse() | json }}</code></pre>
+              </div>
+            }
+          }
+        </div>
+
+        <!-- 4. The Interactive MakeMyTrip Aircraft Seat Map -->
+        @if (showSeatMapSection()) {
+          <div id="seat-map-section" class="card seat-map-card">
+            <div class="seat-map-section-header">
+              <div class="title-group">
+                <h3>Interactive Aircraft Seat Selection</h3>
+                <p>Click on any seat to assign it to the selected passenger. You can select different seats for each traveller.</p>
+              </div>
+
+              @if (totalSeatCharges() > 0) {
+                <div class="seat-charges-badge">
+                  <span>Total Seat Cost: <strong>{{ totalSeatCharges() | currencyFormat }}</strong></span>
+                </div>
+              }
+            </div>
+
+            @if (isSeatMapLoading()) {
+              <div class="seat-map-loading-box">
+                <span class="seat-spinner"></span>
+                <h4>Loading Live Seat Layout...</h4>
+                <p>Querying real-time aircraft seat availability from seatMapRequest API...</p>
+              </div>
+            } @else {
+              <app-seat-map
+                [seatMapData]="seatMapResponse()"
+                [passengers]="passengersForSeatMap()"
+                [flightMeta]="flightMeta()"
+                [(assignedSeats)]="assignedSeats"
+                (seatSelectionChanged)="onSeatSelectionChanged($event)"
+              />
+            }
+          </div>
+        }
+
+      </form>
     </div>
-    <div class="banner-content">
-      @if (isLoadingKeys()) {
-        <strong>Generating unique passenger keys from backend...</strong>
-        <small>Calling https://www.nirixak.com/uapi/api/flights/generateKeys</small>
-      } @else if (bookingKey()) {
-        <strong>Unique Passenger Keys Synced with Backend</strong>
-        <small>Booking Ref: <code>{{ bookingKey() }}</code> &bull; All passengers mapped with unique keys for booking</small>
-      }
+
+    <!-- Right Column: Fare Summary & Booking Action -->
+    <div class="sidebar-col">
+      <div class="card fare-summary-sidebar">
+        <div class="fare-header">
+          <h3>Fare Summary</h3>
+          <span class="pax-count-badge">{{ passengersArray.length }} Traveller(s)</span>
+        </div>
+
+        <div class="fare-rows">
+          <div class="fare-row">
+            <span>Base Fare</span>
+            <span>{{ baseFare() | currencyFormat }}</span>
+          </div>
+
+          <div class="fare-row">
+            <span>Taxes &amp; Surcharges</span>
+            <span>{{ taxes() | currencyFormat }}</span>
+          </div>
+
+          @if (otherAddons() > 0) {
+            <div class="fare-row">
+              <span>Baggage &amp; Meal Addons</span>
+              <span>{{ otherAddons() | currencyFormat }}</span>
+            </div>
+          }
+
+          @if (totalSeatCharges() > 0) {
+            <div class="fare-row seat-charge-row">
+              <span class="seat-label">
+                💺 Seat Charges ({{ passengersArray.length }} pax)
+              </span>
+              <span class="seat-price">{{ totalSeatCharges() | currencyFormat }}</span>
+            </div>
+
+            <div class="seats-assigned-list">
+              @for (p of passengersForSeatMap(); track $index; let idx = $index) {
+                @if (assignedSeats()[idx]; as s) {
+                  <div class="assigned-pax-seat">
+                    <span>{{ p.First || 'Pax ' + (idx + 1) }}: Seat {{ s.Code }}</span>
+                    <span>{{ s.Price > 0 ? (s.Price | currencyFormat) : 'FREE' }}</span>
+                  </div>
+                }
+              }
+            </div>
+          }
+
+          <div class="divider"></div>
+
+          <div class="fare-row grand-total-row">
+            <div>
+              <strong>Grand Total</strong>
+              <small>All taxes &amp; fees included</small>
+            </div>
+            <strong class="total-val">{{ grandTotal() | currencyFormat }}</strong>
+          </div>
+        </div>
+
+        <div class="proceed-action-box">
+          <button
+            type="button"
+            class="btn-proceed-booking"
+            (click)="proceedToBooking()"
+          >
+            CONTINUE TO PAYMENT &amp; BOOKING &rarr;
+          </button>
+          <span class="ssl-guarantee">🔒 100% Safe &amp; Secure 256-Bit SSL Checkout</span>
+        </div>
+      </div>
     </div>
   </div>
-
-  <form [formGroup]="passengerForm" (ngSubmit)="proceedToBooking()" class="form-container">
-    <div class="card contact-card">
-      <h3>Contact Information</h3>
-      <p class="subtitle">Your ticket & booking invoice will be sent to these details</p>
-      <div class="form-row">
-        <div class="form-group">
-          <label for="email">Email Address</label>
-          <input id="email" type="email" formControlName="contactEmail" placeholder="e.g. user@example.com" />
-          @if (passengerForm.get('contactEmail')?.touched && passengerForm.get('contactEmail')?.invalid) {
-            <span class="error">Valid email is required</span>
-          }
-        </div>
-        <div class="form-group">
-          <label for="phone">Mobile Number</label>
-          <input id="phone" type="tel" formControlName="contactPhone" placeholder="10-digit mobile number" />
-          @if (passengerForm.get('contactPhone')?.touched && passengerForm.get('contactPhone')?.invalid) {
-            <span class="error">Enter a valid 10-digit mobile number</span>
-          }
-        </div>
-      </div>
-    </div>
-
-    <div class="card travellers-card" formArrayName="passengers">
-      <div class="card-header">
-        <div>
-          <h3>Passenger Details</h3>
-          <p class="subtitle">Each passenger is automatically assigned a unique backend key for booking integrity</p>
-        </div>
-        <button type="button" class="btn-add" (click)="addPassenger()">+ Add Adult</button>
-      </div>
-
-      @for (passenger of passengersArray.controls; track $index; let i = $index) {
-        <div [formGroupName]="i" class="passenger-row">
-          <div class="passenger-header-row">
-            <div class="passenger-number">Passenger {{ i + 1 }} (Adult)</div>
-            @if (passenger.get('passengerKey')?.value) {
-              <div class="pax-key-pill" title="Unique backend passenger key">
-                <span class="key-icon">🔑</span>
-                <span class="key-lbl">Key:</span>
-                <code>{{ passenger.get('passengerKey')?.value }}</code>
-              </div>
-            }
-          </div>
-
-          <div class="fields-grid">
-            <div class="form-group title-field">
-              <label>Title</label>
-              <select formControlName="title">
-                <option value="Mr">Mr</option>
-                <option value="Ms">Ms</option>
-                <option value="Mrs">Mrs</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>First Name</label>
-              <input type="text" formControlName="firstName" placeholder="First Name as on ID" />
-            </div>
-            <div class="form-group">
-              <label>Last Name</label>
-              <input type="text" formControlName="lastName" placeholder="Last Name as on ID" />
-            </div>
-            @if (passengersArray.length > 1) {
-              <div class="remove-action">
-                <button type="button" class="btn-remove" (click)="removePassenger(i)" title="Remove Passenger">✕</button>
-              </div>
-            }
-          </div>
-        </div>
-      }
-    </div>
-
-    <div class="submit-section">
-      <button type="submit" class="btn-continue" [disabled]="isLoadingKeys()">
-        CONFIRM &amp; PROCEED TO REVIEW
-      </button>
-    </div>
-  </form>
 </div>

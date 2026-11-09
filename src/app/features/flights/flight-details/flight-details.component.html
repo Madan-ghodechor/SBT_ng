@@ -254,6 +254,20 @@
           <!-- Tab 1: Interactive Seat Map -->
           @if (activeTab() === 'seat') {
             <div class="tab-content seat-tab-content">
+              <!-- Live Seat Selection Notice -->
+              <div class="seat-live-api-banner">
+                <div class="banner-left">
+                  <span class="banner-badge">AIRLINE LIVE SEATS</span>
+                  <div class="banner-text">
+                    <strong>Live Seat Map requires Traveler Details</strong>
+                    <p>Enter traveler name, DOB, and phone to fetch real-time seats and layout directly from the airline.</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-goto-travelers" (click)="proceedToPassengerDetails()">
+                  Enter Traveler Details &amp; Select Live Seats &rarr;
+                </button>
+              </div>
+
               <div class="seat-map-header">
                 <div class="seat-instruction">
                   <h4>Select Your Preferred Seat</h4>

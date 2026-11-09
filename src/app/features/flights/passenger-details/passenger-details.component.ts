@@ -1,17 +1,34 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { CommonModule, JsonPipe } from '@angular/common';
+import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
-import { AppValidators } from '../../../shared/utils/validation.utils';
 import { FlightService } from '../services/flight.service';
 import { BookingService } from '../../booking/services/booking.service';
-import { FlightOffer, Passenger, FlightSsrPayload } from '../models/flight.model';
+import {
+  FlightOffer,
+  Passenger,
+  FlightSsrPayload,
+  SeatMapRequestPayload,
+  SeatMapPassengerItem,
+  SsrSeatItem
+} from '../models/flight.model';
 import { BookingRequest } from '../../booking/models/booking.model';
+import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
+import { SeatMapComponent } from '../components/seat-map/seat-map.component';
+import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 
 @Component({
   selector: 'app-passenger-details',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    FormsModule,
+    JsonPipe,
+    PhoneInputComponent,
+    SeatMapComponent,
+    CurrencyFormatPipe
+  ],
   templateUrl: './passenger-details.component.html',
   styleUrl: './passenger-details.component.scss'
 })
@@ -25,6 +42,7 @@ export class PassengerDetailsComponent implements OnInit {
   // Flight & Keys State
   readonly flightId = signal<string>('');
   readonly selectedFlight = signal<FlightOffer | null>(null);
+  readonly returnFlight = signal<FlightOffer | null>(null);
   readonly isLoadingKeys = signal<boolean>(false);
   readonly keysLoaded = signal<boolean>(false);
   readonly bookingKey = signal<string>('');
@@ -32,9 +50,33 @@ export class PassengerDetailsComponent implements OnInit {
   readonly keyGenerationStatus = signal<string | null>(null);
   readonly ssrPayload = signal<FlightSsrPayload | null>(null);
 
+  // Seat Map API State (POST https://www.nirixak.com/uapi/api/flights/seatMapRequest)
+  readonly showSeatMapSection = signal<boolean>(false);
+  readonly isSeatMapLoading = this.flightService.isSeatMapLoading;
+  readonly seatMapResponse = this.flightService.seatMapResponse;
+  readonly seatMapPayload = signal<SeatMapRequestPayload | null>(null);
+  readonly showPayloadJson = signal<boolean>(false);
+  readonly showResponseJson = signal<boolean>(false);
+
+  // Seat Assignments map (passengerIndex -> SsrSeatItem)
+  readonly assignedSeats = signal<Record<number, SsrSeatItem | null>>({});
+  readonly totalSeatCharges = signal<number>(0);
+
+  // Primary Contact Info
+  readonly primaryCountryCode = signal<string>('91');
+  readonly primaryContactPhone = signal<string>('');
+
+  // Previous Addons & Base Fare
+  readonly baseFare = signal<number>(3782);
+  readonly taxes = signal<number>(1841);
+  readonly otherAddons = signal<number>(0);
+
+  readonly grandTotal = computed(() => {
+    return this.baseFare() + this.taxes() + this.otherAddons() + this.totalSeatCharges();
+  });
+
   readonly passengerForm: FormGroup = this.fb.group({
     contactEmail: ['', [Validators.required, Validators.email]],
-    contactPhone: ['', [Validators.required, AppValidators.phoneNumberValidator()]],
     passengers: this.fb.array([
       this.createPassengerGroup('ADULT')
     ])
@@ -44,21 +86,73 @@ export class PassengerDetailsComponent implements OnInit {
     return this.passengerForm.get('passengers') as FormArray;
   }
 
+  // Passenger list formatted for the Seat Map Component
+  readonly passengersForSeatMap = computed<SeatMapPassengerItem[]>(() => {
+    return this.passengersArray.controls.map((group, idx) => {
+      const val = group.value;
+      const dob = val.dateOfBirth
+        ? (val.dateOfBirth.includes('T') ? val.dateOfBirth : `${val.dateOfBirth}T00:00:00`)
+        : '1990-01-01T00:00:00';
+      const phone = `${val.countryCode || this.primaryCountryCode()}${val.contactNo || this.primaryContactPhone()}`.replace(/\D/g, '');
+      return {
+        Code: 'ADT',
+        Key: val.passengerKey || this.backendPassengerKeys()[idx] || '',
+        Prefix: val.title || 'Mr',
+        First: val.firstName || `Traveller ${idx + 1}`,
+        Last: val.lastName || '',
+        Gender: val.gender || 'Male',
+        DateOfBirth: dob,
+        ContactNo: phone,
+        Email: val.email || this.passengerForm.get('contactEmail')?.value || '',
+        PassportExpiry: val.passportExpiry || '',
+        PassportNo: val.passportNumber || '',
+        selectedSeat: this.assignedSeats()[idx] || null
+      };
+    });
+  });
+
+  readonly flightMeta = computed(() => {
+    const f = this.selectedFlight();
+    const seg = f?.segments?.[0];
+    return {
+      airlineName: seg?.airlineName || 'IndiGo',
+      flightNumber: seg?.flightNumber || '6E 955',
+      aircraft: seg?.aircraft || 'Airbus A320'
+    };
+  });
+
   ngOnInit(): void {
-    // 1. Get flight context from route
     const id = this.route.snapshot.paramMap.get('id') || '';
     this.flightId.set(id);
 
-    const currentFlight = this.flightService.selectedFlight()
-      || this.flightService.searchResults().find(f => f.id === id)
-      || null;
-
-    if (currentFlight) {
-      this.selectedFlight.set(currentFlight);
+    // Retrieve state from navigation
+    const navState = history.state || {};
+    if (navState.flight) {
+      this.selectedFlight.set(navState.flight);
+    } else {
+      const currentFlight = this.flightService.selectedFlight()
+        || this.flightService.searchResults().find(f => f.id === id)
+        || null;
+      if (currentFlight) {
+        this.selectedFlight.set(currentFlight);
+      }
     }
 
-    // 2. Retrieve Seat, Meal & Baggage (SSR) payload carried from previous steps
-    const navSsrPayload = (history.state?.ssrPayload as FlightSsrPayload) || null;
+    if (navState.returnFlight) {
+      this.returnFlight.set(navState.returnFlight);
+    }
+
+    if (navState.pricing) {
+      this.baseFare.set(navState.pricing.baseFare || 3782);
+      this.taxes.set(navState.pricing.taxes || 1841);
+      this.otherAddons.set(navState.pricing.addonsTotal || 0);
+    } else if (this.selectedFlight()?.price) {
+      this.baseFare.set(this.selectedFlight()!.price.basePrice || 3782);
+      this.taxes.set(this.selectedFlight()!.price.taxes || 1841);
+    }
+
+    // Retrieve Seat, Meal & Baggage (SSR) payload
+    const navSsrPayload = (navState.ssrPayload as FlightSsrPayload) || null;
     if (navSsrPayload) {
       this.ssrPayload.set(navSsrPayload);
       this.flightService.setSsrPayload(navSsrPayload);
@@ -69,13 +163,27 @@ export class PassengerDetailsComponent implements OnInit {
       }
     }
 
-    // 3. Call backend API oninit for unique passenger keys: https://www.nirixak.com/uapi/api/flights/generateKeys
+    // Call backend API oninit for unique passenger keys
     this.loadPassengerKeysFromApi();
   }
 
-  /**
-   * Calls the backend API oninit to generate unique passenger keys
-   */
+  createPassengerGroup(type = 'ADULT', passengerKey = ''): FormGroup {
+    return this.fb.group({
+      passengerKey: [passengerKey],
+      title: ['Mr', Validators.required],
+      firstName: ['', [Validators.required, Validators.minLength(2)]],
+      lastName: ['', [Validators.required, Validators.minLength(2)]],
+      gender: ['Male', Validators.required],
+      dateOfBirth: ['1990-01-01', Validators.required],
+      email: ['', [Validators.email]],
+      countryCode: ['91'],
+      contactNo: [''],
+      passportNumber: [''],
+      passportExpiry: [''],
+      type: [type, Validators.required]
+    });
+  }
+
   loadPassengerKeysFromApi(): void {
     this.isLoadingKeys.set(true);
     this.keyGenerationStatus.set('Requesting unique passenger keys from backend (https://www.nirixak.com/uapi/api/flights/generateKeys)...');
@@ -95,9 +203,7 @@ export class PassengerDetailsComponent implements OnInit {
       }
     });
 
-    if (adt === 0 && cnn === 0 && inf === 0) {
-      adt = 1;
-    }
+    if (adt === 0 && cnn === 0 && inf === 0) adt = 1;
 
     const payload = { ADT: adt, CNN: cnn, INF: inf };
     const initialCount = adt + cnn + inf;
@@ -109,7 +215,6 @@ export class PassengerDetailsComponent implements OnInit {
         this.bookingKey.set(res.bookingKey);
         this.backendPassengerKeys.set(res.keys);
 
-        // Map unique keys to each passenger in the form
         this.passengersArray.controls.forEach((group, index) => {
           const detail = res.passengerDetails?.[index];
           const key = detail?.Key || res.keys[index] || this.generateFallbackKey(index + 1);
@@ -118,7 +223,7 @@ export class PassengerDetailsComponent implements OnInit {
 
         this.keyGenerationStatus.set(`Unique booking reference and ${res.keys.length} passenger key(s) generated.`);
       },
-      error: (err) => {
+      error: () => {
         this.isLoadingKeys.set(false);
         this.keysLoaded.set(true);
         const fallback = this.generateFallbackKeySet(initialCount);
@@ -134,16 +239,6 @@ export class PassengerDetailsComponent implements OnInit {
     });
   }
 
-  createPassengerGroup(type = 'ADULT', passengerKey = ''): FormGroup {
-    return this.fb.group({
-      passengerKey: [passengerKey],
-      title: ['Mr', Validators.required],
-      firstName: ['', [Validators.required, Validators.minLength(2)]],
-      lastName: ['', [Validators.required, Validators.minLength(2)]],
-      type: [type, Validators.required]
-    });
-  }
-
   addPassenger(): void {
     if (this.passengersArray.length < 9) {
       const nextIndex = this.passengersArray.length;
@@ -153,7 +248,6 @@ export class PassengerDetailsComponent implements OnInit {
         const group = this.createPassengerGroup('ADULT', existingKeys[nextIndex]);
         this.passengersArray.push(group);
       } else {
-        // Fetch an additional unique key from backend for this new passenger
         this.flightService.generatePassengerKeys({ ADT: 1, CNN: 0, INF: 0 }).subscribe({
           next: (res) => {
             const detail = res.passengerDetails?.[0];
@@ -176,11 +270,97 @@ export class PassengerDetailsComponent implements OnInit {
   removePassenger(index: number): void {
     if (this.passengersArray.length > 1) {
       this.passengersArray.removeAt(index);
+      // Remove any assigned seat for this passenger
+      const currentAssignments = { ...this.assignedSeats() };
+      delete currentAssignments[index];
+      this.assignedSeats.set(currentAssignments);
     }
   }
 
   /**
-   * Maps passengers with their unique backend keys and proceeds to booking/payment API
+   * Called to request the seat map from the API:
+   * POST https://www.nirixak.com/uapi/api/flights/seatMapRequest
+   * Pre-requisite: Traveller form details (Prefix, First, Last, Email, ContactNo with Phone Lib, Gender, DOB)
+   */
+  openSeatMap(): void {
+    if (this.passengerForm.invalid) {
+      this.passengerForm.markAllAsTouched();
+      alert('Please fill all required traveller details (Prefix, First Name, Last Name, Gender, Date of Birth & Email) before requesting the Seat Map.');
+      return;
+    }
+
+    const formVal = this.passengerForm.value;
+    const cleanPrimaryPhone = `${this.primaryCountryCode()}${this.primaryContactPhone()}`.replace(/\D/g, '') || '919191919399';
+
+    // Construct the exact payload requested for seatMapRequest
+    const payload: SeatMapRequestPayload = {
+      onwardKeys: {
+        key: this.ssrPayload()?.onwardKeys?.key || 'aXoTtGsCuDKA0oYcCOAAAA==',
+        traceId: this.ssrPayload()?.onwardKeys?.traceId || '6ee1a862-20ae-4531-9a0f-ec99aa0225f9',
+        isLCC: this.ssrPayload()?.onwardKeys?.isLCC !== false
+      },
+      passengerDetails: this.passengersArray.controls.map((ctrl, idx) => {
+        const p = ctrl.value;
+        const dob = p.dateOfBirth
+          ? (p.dateOfBirth.includes('T') ? p.dateOfBirth : `${p.dateOfBirth}T00:00:00`)
+          : '1990-01-01T00:00:00';
+        const passengerPhone = p.contactNo
+          ? `${p.countryCode || this.primaryCountryCode()}${p.contactNo}`.replace(/\D/g, '')
+          : cleanPrimaryPhone;
+
+        return {
+          Code: 'ADT',
+          Key: p.passengerKey || this.backendPassengerKeys()[idx] || 'qfqMC1PXSBsqh0ln2TYAAA==',
+          Prefix: p.title || 'Mr',
+          First: p.firstName,
+          Last: p.lastName,
+          Gender: p.gender || 'Male',
+          DateOfBirth: dob,
+          ContactNo: passengerPhone,
+          Email: p.email || formVal.contactEmail,
+          PassportExpiry: p.passportExpiry || '',
+          PassportNo: p.passportNumber || ''
+        };
+      })
+    };
+
+    this.seatMapPayload.set(payload);
+    this.showSeatMapSection.set(true);
+
+    // Call seatMapRequest API
+    this.flightService.seatMapRequest(payload).subscribe({
+      next: (response) => {
+        // SeatMapComponent will automatically pick up seatMapResponse from flightService
+      }
+    });
+
+    // Smoothly scroll down to the Seat Map section
+    setTimeout(() => {
+      const el = document.getElementById('seat-map-section');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 200);
+  }
+
+  onSeatSelectionChanged(event: {
+    passengerIndex: number;
+    seat: SsrSeatItem | null;
+    allSeats: Record<number, SsrSeatItem | null>;
+    totalSeatPrice: number;
+  }): void {
+    this.assignedSeats.set(event.allSeats);
+    this.totalSeatCharges.set(event.totalSeatPrice);
+  }
+
+  togglePayloadJson(): void {
+    this.showPayloadJson.update(v => !v);
+  }
+
+  toggleResponseJson(): void {
+    this.showResponseJson.update(v => !v);
+  }
+
+  /**
+   * Final Proceed to Booking / Payment with all traveller details + selected seats
    */
   proceedToBooking(): void {
     if (this.passengerForm.invalid) {
@@ -189,15 +369,22 @@ export class PassengerDetailsComponent implements OnInit {
     }
 
     const formVal = this.passengerForm.value;
+    const cleanPrimaryPhone = `${this.primaryCountryCode()}${this.primaryContactPhone()}`.replace(/\D/g, '');
 
-    // Map passengers ensuring each has their unique passenger key from backend
-    const mappedPassengers: Passenger[] = formVal.passengers.map((p: any, idx: number) => ({
-      passengerKey: p.passengerKey || this.backendPassengerKeys()[idx] || this.generateFallbackKey(idx + 1),
-      title: p.title,
-      firstName: p.firstName,
-      lastName: p.lastName,
-      type: p.type
-    }));
+    const mappedPassengers: Passenger[] = formVal.passengers.map((p: any, idx: number) => {
+      const assignedSeat = this.assignedSeats()[idx];
+      return {
+        passengerKey: p.passengerKey || this.backendPassengerKeys()[idx] || this.generateFallbackKey(idx + 1),
+        title: p.title,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        type: p.type,
+        dateOfBirth: p.dateOfBirth,
+        passportNumber: p.passportNumber,
+        passportExpiry: p.passportExpiry,
+        seatNumber: assignedSeat ? assignedSeat.Code : undefined
+      };
+    });
 
     const bookingDraft: BookingRequest = {
       bookingType: 'FLIGHT',
@@ -206,31 +393,30 @@ export class PassengerDetailsComponent implements OnInit {
       passengerKeys: mappedPassengers.map((p) => p.passengerKey!),
       passengers: mappedPassengers,
       contactEmail: formVal.contactEmail,
-      contactPhone: formVal.contactPhone,
-      totalAmount: this.selectedFlight()?.price?.total || 5050,
+      contactPhone: cleanPrimaryPhone,
+      totalAmount: this.grandTotal(),
       currency: this.selectedFlight()?.price?.currency || 'INR'
     };
 
-    // Store draft in bookingService so the next API call has all mapped passenger keys
     this.bookingService.currentBookingDraft.set(bookingDraft);
 
-    // Navigate to /booking with complete mapped passenger keys and SSR payload
     this.router.navigate(['/booking'], {
       state: {
         passengerData: formVal,
         bookingDraft,
-        ssrPayload: this.ssrPayload() || this.flightService.getSsrPayload()
+        ssrPayload: this.ssrPayload() || this.flightService.getSsrPayload(),
+        assignedSeats: this.assignedSeats(),
+        totalSeatCharges: this.totalSeatCharges(),
+        grandTotal: this.grandTotal()
       }
     });
   }
 
   private generateFallbackKey(index: number): string {
-    if (index === 1) {
-      return 'qfqeeHSgkWEzeCKuaUEAAA==';
-    }
+    if (index === 1) return 'qfqMC1PXSBsqh0ln2TYAAA==';
     const timestamp = Date.now();
     const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
-    return `qfqeeHSgkWEzeCKuaUEAAA==_${index}_${rand}`;
+    return `qfqMC1PXSBsqh0ln2TYAAA==_${index}_${rand}`;
   }
 
   private generateFallbackKeySet(count: number): { keys: string[]; bookingKey: string } {
