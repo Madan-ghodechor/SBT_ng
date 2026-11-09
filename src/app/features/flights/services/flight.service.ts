@@ -609,11 +609,20 @@ export class FlightService {
     const rawData = response?.data || response || {};
 
     // 1. Extract real supplier fares list from API (e.g. tbo_fares, uapi_fares, fares)
-    const rawFares: any[] = (Array.isArray(rawData.tbo_fares) && rawData.tbo_fares.length > 0)
-      ? rawData.tbo_fares
-      : ((Array.isArray(rawData.uapi_fares) && rawData.uapi_fares.length > 0)
-          ? rawData.uapi_fares
-          : (Array.isArray(rawData.fares) ? rawData.fares : []));
+    const tboList = Array.isArray(rawData.tbo_fares)
+      ? rawData.tbo_fares.map((f: any) => ({ ...f, _source: 'TBO' }))
+      : [];
+    const uapiList = Array.isArray(rawData.uapi_fares)
+      ? rawData.uapi_fares.map((f: any) => ({ ...f, _source: 'UAPI' }))
+      : [];
+    const generalList = Array.isArray(rawData.fares)
+      ? rawData.fares.map((f: any) => ({
+          ...f,
+          _source: String(f.source || f.source_type || flight.source_type || 'TBO').toUpperCase().includes('UAPI') ? 'UAPI' : 'TBO'
+        }))
+      : [];
+
+    const rawFares: any[] = [...uapiList, ...tboList, ...generalList];
 
     // 2. Extract base prices from the first real fare or root data
     const firstFare = rawFares[0] || {};
@@ -648,7 +657,9 @@ export class FlightService {
     const currency = firstFareObj.Currency || rawData.prices?.Currency || flight.price.currency || 'INR';
     const supplierFareClass = firstFare.SupplierFareClass || rawData.prices?.SupplierFareClass || flight.fareClass || 'Corporate Value';
 
-    // 3. Map real API fares into fareTiers (pure API data, no static placeholders)
+    // 3. Map real API fares into fareTiers (pure API data, tagged with source: UAPI | TBO)
+    const defaultSource = String(flight.source_type || rawData.source_type || 'TBO').toUpperCase().includes('UAPI') ? 'UAPI' : 'TBO';
+
     let fareTiers: any[] = [];
     if (rawFares.length > 0) {
       fareTiers = rawFares.map((fItem: any, idx: number) => {
@@ -660,6 +671,19 @@ export class FlightService {
         const curr = itemFare.Currency || currency;
         const resultIndex = fItem.ResultIndex || '';
 
+        const rawSource = fItem._source || fItem.source || fItem.source_type || flight.source_type || rawData.source_type || '';
+        const optionStr = String(fItem.ResultIndex || fItem.trace_option || rawData.trace_option || flight.trace_option || '');
+        let source: 'UAPI' | 'TBO' = 'TBO';
+        if (fItem._source === 'UAPI' || fItem._source === 'TBO') {
+          source = fItem._source;
+        } else if (String(rawSource).toUpperCase().includes('UAPI') || optionStr.toUpperCase().includes('UAPI')) {
+          source = 'UAPI';
+        } else if (String(rawSource).toUpperCase().includes('TBO') || optionStr.toUpperCase().includes('TBO')) {
+          source = 'TBO';
+        } else {
+          source = defaultSource as ('UAPI' | 'TBO');
+        }
+
         return {
           id: `tier-${idx}-${tierName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
           tierName,
@@ -669,6 +693,7 @@ export class FlightService {
           taxes: tTax,
           currency: curr,
           resultIndex,
+          source,
           features: []
         };
       });
@@ -682,6 +707,7 @@ export class FlightService {
           baseFare,
           taxes,
           currency,
+          source: defaultSource,
           features: []
         }
       ];

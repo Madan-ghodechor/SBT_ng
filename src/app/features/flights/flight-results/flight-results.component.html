@@ -1063,6 +1063,10 @@
                       </div>
                       <div class="header-right">
                         @if (!priceLoadingFlightId()) {
+                          <div class="source-legend">
+                            <span class="legend-item" title="UAPI Price"><span class="legend-dot dot-uapi"></span> UAPI</span>
+                            <span class="legend-item" title="TBO Price"><span class="legend-dot dot-tbo"></span> TBO</span>
+                          </div>
                           <span class="api-status-badge">
                             <span class="live-pulse"></span> Live API Response
                           </span>
@@ -1093,6 +1097,14 @@
                       <div class="fare-tiers-grid">
                         @for (tier of priceData.fareTiers; track tier.id) {
                           <div class="fare-tier-box">
+                            <!-- UAPI / TBO indicator dot at top-right corner -->
+                            <span
+                              class="source-dot"
+                              [class.dot-uapi]="tier.source === 'UAPI'"
+                              [class.dot-tbo]="tier.source !== 'UAPI'"
+                              [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
+                            ></span>
+
                             <div class="tier-top">
                               <h5 class="tier-name">{{ tier.tierName }}</h5>
                               <div class="tier-price-row">
@@ -1400,6 +1412,10 @@
                       <div class="split-view-prices-card" (click)="$event.stopPropagation()">
                         <div class="split-prices-header">
                           <span class="title">🏷️ Live Fare Tiers (API)</span>
+                          <div class="source-legend-sm">
+                            <span class="legend-item" title="UAPI Price"><span class="legend-dot dot-uapi"></span> UAPI</span>
+                            <span class="legend-item" title="TBO Price"><span class="legend-dot dot-tbo"></span> TBO</span>
+                          </div>
                           @if (!priceLoadingFlightId()) {
                             <span class="status-live">● Live API</span>
                           }
@@ -1416,7 +1432,15 @@
                             @for (tier of pData.fareTiers; track tier.id) {
                               <div class="split-tier-row">
                                 <div class="tier-info">
-                                  <strong>{{ tier.tierName }}</strong>
+                                  <div class="tier-name-wrap">
+                                    <span
+                                      class="source-dot-inline"
+                                      [class.dot-uapi]="tier.source === 'UAPI'"
+                                      [class.dot-tbo]="tier.source !== 'UAPI'"
+                                      [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
+                                    ></span>
+                                    <strong>{{ tier.tierName }}</strong>
+                                  </div>
                                   <span class="tier-cost">{{ tier.totalPrice | currencyFormat }}</span>
                                 </div>
                                 <div class="tier-summary-text">
@@ -1650,6 +1674,10 @@
                       <div class="split-view-prices-card" (click)="$event.stopPropagation()">
                         <div class="split-prices-header">
                           <span class="title">🏷️ Live Fare Tiers (API)</span>
+                          <div class="source-legend-sm">
+                            <span class="legend-item" title="UAPI Price"><span class="legend-dot dot-uapi"></span> UAPI</span>
+                            <span class="legend-item" title="TBO Price"><span class="legend-dot dot-tbo"></span> TBO</span>
+                          </div>
                           @if (!priceLoadingFlightId()) {
                             <span class="status-live">● Live API</span>
                           }
@@ -1666,7 +1694,15 @@
                             @for (tier of pData.fareTiers; track tier.id) {
                               <div class="split-tier-row">
                                 <div class="tier-info">
-                                  <strong>{{ tier.tierName }}</strong>
+                                  <div class="tier-name-wrap">
+                                    <span
+                                      class="source-dot-inline"
+                                      [class.dot-uapi]="tier.source === 'UAPI'"
+                                      [class.dot-tbo]="tier.source !== 'UAPI'"
+                                      [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
+                                    ></span>
+                                    <strong>{{ tier.tierName }}</strong>
+                                  </div>
                                   <span class="tier-cost">{{ tier.totalPrice | currencyFormat }}</span>
                                 </div>
                                 <div class="tier-summary-text">
