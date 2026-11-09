@@ -227,11 +227,21 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly expandedFlightId = signal<string | null>(null);
   readonly activeTabByFlight = signal<Record<string, FlightDetailsTab>>({});
 
-  // View Prices Collapsible Card State (Live API Pricing)
-  readonly viewingPriceFlightId = signal<string | null>(null);
-  readonly priceLoadingFlightId = signal<string | null>(null);
+  // View Prices Collapsible Card State (Multiple Cards Can Be Open Simultaneously)
+  readonly openPriceFlightIds = signal<Record<string, boolean>>({});
+  readonly priceLoadingFlightIds = signal<Record<string, boolean>>({});
   readonly flightPricesData = signal<Record<string, any>>({});
   readonly showRawApiResponse = signal<Record<string, boolean>>({});
+
+  // Backwards compatibility computed signals
+  readonly viewingPriceFlightId = computed(() => {
+    const ids = Object.keys(this.openPriceFlightIds()).filter((k) => this.openPriceFlightIds()[k]);
+    return ids.length > 0 ? ids[0] : null;
+  });
+  readonly priceLoadingFlightId = computed(() => {
+    const ids = Object.keys(this.priceLoadingFlightIds()).filter((k) => this.priceLoadingFlightIds()[k]);
+    return ids.length > 0 ? ids[0] : null;
+  });
 
   // Flight Details & Baggage Policy State (cancellationsPolicies API)
   readonly flightPoliciesData = this.flightService.flightPoliciesData;
@@ -721,28 +731,36 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       event.stopPropagation();
     }
 
-    if (this.viewingPriceFlightId() === flight.id) {
-      // Toggle closed
-      this.viewingPriceFlightId.set(null);
-      this.expandedFlightId.set(null);
+    const flightId = flight.id;
+    const isCurrentlyOpen = !!this.openPriceFlightIds()[flightId];
+
+    if (isCurrentlyOpen) {
+      // Toggle only THIS card closed (keep all other cards open)
+      this.openPriceFlightIds.update((map) => {
+        const next = { ...map };
+        delete next[flightId];
+        return next;
+      });
       return;
     }
 
-    // Close any other card's collapse details completely
-    this.expandedFlightId.set(null);
-    this.showRawApiResponse.set({});
-    this.viewingPriceFlightId.set(flight.id);
+    // Open THIS card (keep any other open cards open as well)
+    this.openPriceFlightIds.update((map) => ({ ...map, [flightId]: true }));
 
     // If already loaded for this flight, serve from local state
-    if (this.flightPricesData()[flight.id]) {
+    if (this.flightPricesData()[flightId]) {
       return;
     }
 
-    this.priceLoadingFlightId.set(flight.id);
+    this.priceLoadingFlightIds.update((map) => ({ ...map, [flightId]: true }));
     this.flightService.fetchFlightPriceDetails(flight).subscribe({
       next: (response) => {
-        this.flightPricesData.update((map) => ({ ...map, [flight.id]: response }));
-        this.priceLoadingFlightId.set(null);
+        this.flightPricesData.update((map) => ({ ...map, [flightId]: response }));
+        this.priceLoadingFlightIds.update((map) => {
+          const next = { ...map };
+          delete next[flightId];
+          return next;
+        });
         if (response?.prices?.TotalPrice && response.prices.TotalPrice > 0) {
           flight.price.total = response.prices.TotalPrice;
           if (response.prices.BaseFare) flight.price.basePrice = response.prices.BaseFare;
@@ -751,7 +769,11 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         }
       },
       error: () => {
-        this.priceLoadingFlightId.set(null);
+        this.priceLoadingFlightIds.update((map) => {
+          const next = { ...map };
+          delete next[flightId];
+          return next;
+        });
       }
     });
   }
@@ -1336,11 +1358,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   toggleFlightDrawer(flightId: string, defaultTab: FlightDetailsTab = 'flight'): void {
     if (this.expandedFlightId() === flightId) {
       this.expandedFlightId.set(null);
-      this.viewingPriceFlightId.set(null);
     } else {
-      // Close other cards' collapse details so only this card's drawer is open
-      this.viewingPriceFlightId.set(null);
-      this.showRawApiResponse.set({});
       this.expandedFlightId.set(flightId);
       this.setFlightDrawerTab(flightId, defaultTab);
 
@@ -1361,7 +1379,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   }
 
   closeAllFlightCollapseDetails(): void {
-    this.viewingPriceFlightId.set(null);
+    this.openPriceFlightIds.set({});
     this.expandedFlightId.set(null);
     this.showRawApiResponse.set({});
   }

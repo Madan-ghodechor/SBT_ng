@@ -729,11 +729,11 @@
                     <button
                       type="button"
                       class="btn-book-flight"
-                      [class.active]="viewingPriceFlightId() === flight.id"
+                      [class.active]="openPriceFlightIds()[flight.id]"
                       (click)="toggleViewPrices(flight, $event)"
                     >
-                      <span>{{ viewingPriceFlightId() === flight.id ? 'HIDE PRICES' : 'VIEW PRICES' }}</span>
-                      <span class="btn-arrow">{{ viewingPriceFlightId() === flight.id ? '▲' : '▼' }}</span>
+                      <span>{{ openPriceFlightIds()[flight.id] ? 'HIDE PRICES' : 'VIEW PRICES' }}</span>
+                      <span class="btn-arrow">{{ openPriceFlightIds()[flight.id] ? '▲' : '▼' }}</span>
                     </button>
 
                     @if (flight.availableSeats <= 5) {
@@ -1046,7 +1046,7 @@
                 <!-- ------------------------------------------------------------- -->
                 <!-- ATTACHED SMALL COLLAPSIBLE VIEW PRICES CARD (LIVE API DATA)  -->
                 <!-- ------------------------------------------------------------- -->
-                @if (viewingPriceFlightId() === flight.id) {
+                @if (openPriceFlightIds()[flight.id]) {
                   <div class="view-prices-collapsible-card" (click)="$event.stopPropagation()">
                     <!-- Card Header Strip -->
                     <div class="prices-card-header">
@@ -1062,7 +1062,7 @@
                         </div>
                       </div>
                       <div class="header-right">
-                        @if (!priceLoadingFlightId()) {
+                        @if (!priceLoadingFlightIds()[flight.id]) {
                           <div class="source-legend">
                             <span class="legend-item" title="UAPI Price"><span class="legend-dot dot-uapi"></span> UAPI</span>
                             <span class="legend-item" title="TBO Price"><span class="legend-dot dot-tbo"></span> TBO</span>
@@ -1081,7 +1081,7 @@
                     </div>
 
                     <!-- Loading State inside Card -->
-                    @if (priceLoadingFlightId() === flight.id) {
+                    @if (priceLoadingFlightIds()[flight.id]) {
                       <div class="prices-card-loading">
                         <div class="mini-spinner"></div>
                         <div class="loading-text">
@@ -1345,10 +1345,10 @@
                       <button
                         type="button"
                         class="btn-view-split-prices"
-                        [class.active]="viewingPriceFlightId() === flight.id"
+                        [class.active]="openPriceFlightIds()[flight.id]"
                         (click)="toggleViewPrices(flight, $event)"
                       >
-                        Prices {{ viewingPriceFlightId() === flight.id ? '▲' : '▼' }}
+                        Prices {{ openPriceFlightIds()[flight.id] ? '▲' : '▼' }}
                       </button>
                       <button
                         type="button"
@@ -1408,7 +1408,7 @@
                     }
 
                     <!-- Attached Collapsible View Prices Card for Split Column -->
-                    @if (viewingPriceFlightId() === flight.id) {
+                    @if (openPriceFlightIds()[flight.id]) {
                       <div class="split-view-prices-card" (click)="$event.stopPropagation()">
                         <div class="split-prices-header">
                           <span class="title">🏷️ Live Fare Tiers (API)</span>
@@ -1416,13 +1416,13 @@
                             <span class="legend-item" title="UAPI Price"><span class="legend-dot dot-uapi"></span> UAPI</span>
                             <span class="legend-item" title="TBO Price"><span class="legend-dot dot-tbo"></span> TBO</span>
                           </div>
-                          @if (!priceLoadingFlightId()) {
+                          @if (!priceLoadingFlightIds()[flight.id]) {
                             <span class="status-live">● Live API</span>
                           }
                           <button type="button" class="btn-close-sm" (click)="toggleViewPrices(flight, $event)">✕</button>
                         </div>
 
-                        @if (priceLoadingFlightId() === flight.id) {
+                        @if (priceLoadingFlightIds()[flight.id]) {
                           <div class="split-loading-box">
                             <span class="mini-spin"></span> Calling Pricing API...
                           </div>
@@ -1607,10 +1607,10 @@
                       <button
                         type="button"
                         class="btn-view-split-prices"
-                        [class.active]="viewingPriceFlightId() === flight.id"
+                        [class.active]="openPriceFlightIds()[flight.id]"
                         (click)="toggleViewPrices(flight, $event)"
                       >
-                        Prices {{ viewingPriceFlightId() === flight.id ? '▲' : '▼' }}
+                        Prices {{ openPriceFlightIds()[flight.id] ? '▲' : '▼' }}
                       </button>
                       <button
                         type="button"
@@ -1670,7 +1670,7 @@
                     }
 
                     <!-- Attached Collapsible View Prices Card for Split Column -->
-                    @if (viewingPriceFlightId() === flight.id) {
+                    @if (openPriceFlightIds()[flight.id]) {
                       <div class="split-view-prices-card" (click)="$event.stopPropagation()">
                         <div class="split-prices-header">
                           <span class="title">🏷️ Live Fare Tiers (API)</span>
@@ -1678,13 +1678,13 @@
                             <span class="legend-item" title="UAPI Price"><span class="legend-dot dot-uapi"></span> UAPI</span>
                             <span class="legend-item" title="TBO Price"><span class="legend-dot dot-tbo"></span> TBO</span>
                           </div>
-                          @if (!priceLoadingFlightId()) {
+                          @if (!priceLoadingFlightIds()[flight.id]) {
                             <span class="status-live">● Live API</span>
                           }
                           <button type="button" class="btn-close-sm" (click)="toggleViewPrices(flight, $event)">✕</button>
                         </div>
 
-                        @if (priceLoadingFlightId() === flight.id) {
+                        @if (priceLoadingFlightIds()[flight.id]) {
                           <div class="split-loading-box">
                             <span class="mini-spin"></span> Calling Pricing API...
                           </div>
