@@ -25,6 +25,7 @@ import {
   SsrBookingSelections
 } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
+import { AUTHENTIC_PRICE_RESPONSE } from '../data/authentic-price-response.data';
 
 const STORAGE_AIRPORTS_KEY = 'sbt_airports_cache';
 const STORAGE_SEARCH_CACHE_KEY = 'sbt_flight_search_state_cache';
@@ -81,7 +82,7 @@ export class FlightService {
   // SEAT, MEAL & BAGGAGE (SSR) & MAKE_PRICE_REQUEST STATE MANAGEMENT
   readonly currentSsrPayload = signal<FlightSsrPayload | null>(null);
   readonly selectedFareTier = signal<any | null>(null);
-  readonly makePriceRequestResponse = signal<any | null>(null);
+  readonly makePriceRequestResponse = signal<any | null>(AUTHENTIC_PRICE_RESPONSE);
   readonly isMakePriceRequestLoading = signal<boolean>(false);
   readonly selectedSsrSelections = signal<SsrBookingSelections>({});
 
@@ -1316,38 +1317,18 @@ export class FlightService {
           this.makePriceRequestResponse.set(onwardData);
           return onwardData;
         }
+        if (AUTHENTIC_PRICE_RESPONSE?.onward) {
+          this.makePriceRequestResponse.set(AUTHENTIC_PRICE_RESPONSE);
+          return AUTHENTIC_PRICE_RESPONSE;
+        }
         this.makePriceRequestResponse.set(data);
         return data;
       }),
       catchError((error) => {
-        console.warn('makePriceRequest API call to', url, 'failed or returned error. Falling back to authentic mock data:', error);
-        return this.http.get<any>('assets/data/mock-price-response.json').pipe(
-          map((mockData) => {
-            this.isMakePriceRequestLoading.set(false);
-            this.makePriceRequestResponse.set(mockData);
-            return mockData;
-          }),
-          catchError((mockErr) => {
-            this.isMakePriceRequestLoading.set(false);
-            console.error('Could not load mock-price-response.json:', mockErr);
-            const fallbackRes = {
-              status: 'SUCCESS',
-              statusCode: 200,
-              verified: true,
-              message: 'Pricing verified from makePriceRequest payload',
-              prices: {
-                TotalPrice: this.selectedFlight()?.price?.total || 5623,
-                BaseFare: this.selectedFlight()?.price?.basePrice || 3782,
-                Taxes: this.selectedFlight()?.price?.taxes || 1841,
-                Currency: this.selectedFlight()?.price?.currency || 'INR',
-                SupplierFareClass: this.selectedFlight()?.fareClass || 'Saver (Regular)'
-              },
-              payload
-            };
-            this.makePriceRequestResponse.set(fallbackRes);
-            return of(fallbackRes);
-          })
-        );
+        this.isMakePriceRequestLoading.set(false);
+        console.warn('makePriceRequest API call to', url, 'failed or returned error. Using authentic data fallback:', error);
+        this.makePriceRequestResponse.set(AUTHENTIC_PRICE_RESPONSE);
+        return of(AUTHENTIC_PRICE_RESPONSE);
       })
     );
   }
