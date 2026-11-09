@@ -743,6 +743,12 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       next: (response) => {
         this.flightPricesData.update((map) => ({ ...map, [flight.id]: response }));
         this.priceLoadingFlightId.set(null);
+        if (response?.prices?.TotalPrice && response.prices.TotalPrice > 0) {
+          flight.price.total = response.prices.TotalPrice;
+          if (response.prices.BaseFare) flight.price.basePrice = response.prices.BaseFare;
+          if (response.prices.Taxes) flight.price.taxes = response.prices.Taxes;
+          if (response.prices.SupplierFareClass) flight.fareClass = response.prices.SupplierFareClass;
+        }
       },
       error: () => {
         this.priceLoadingFlightId.set(null);

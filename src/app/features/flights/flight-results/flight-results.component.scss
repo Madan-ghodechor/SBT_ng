@@ -2023,10 +2023,10 @@
       }
     }
 
-    // Fare Tiers Grid (3 Cards)
+    // Fare Tiers Grid (Dynamic Live API Cards)
     .fare-tiers-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 0.85rem;
       margin-bottom: 0.85rem;
 

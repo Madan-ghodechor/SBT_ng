@@ -607,72 +607,113 @@ export class FlightService {
 
   private formatPriceApiResponse(response: any, flight: FlightOffer, requestPayload?: any): any {
     const rawData = response?.data || response || {};
-    const prices = rawData.prices || rawData.Prices || rawData.price || {};
 
-    const totalPrice = Number(prices.TotalPrice ?? prices.totalPrice ?? prices.total_price ?? prices.Total ?? flight.price.total);
-    const baseFare = Number(prices.BaseFare ?? prices.baseFare ?? prices.base_fare ?? flight.price.basePrice);
-    const taxes = Number(prices.Taxes ?? prices.taxes ?? flight.price.taxes);
-    const currency = prices.Currency || prices.currency || flight.price.currency || 'INR';
-    const supplierFareClass = prices.SupplierFareClass || prices.supplierFareClass || prices.fareClass || flight.fareClass || 'SuperSaver';
+    // 1. Extract real supplier fares list from API (e.g. tbo_fares, uapi_fares, fares)
+    const rawFares: any[] = (Array.isArray(rawData.tbo_fares) && rawData.tbo_fares.length > 0)
+      ? rawData.tbo_fares
+      : ((Array.isArray(rawData.uapi_fares) && rawData.uapi_fares.length > 0)
+          ? rawData.uapi_fares
+          : (Array.isArray(rawData.fares) ? rawData.fares : []));
 
-    const fareTiers = rawData.fareTiers || rawData.fare_tiers || [
-      {
-        id: 'saver',
-        tierName: 'Super Saver',
-        fareClass: supplierFareClass,
-        badge: 'Lowest Price',
-        totalPrice: totalPrice,
-        baseFare: baseFare,
-        taxes: taxes,
-        currency,
-        features: [
-          { icon: '🧳', text: `Cabin: ${flight.baggageAllowance.cabin} | Check-in: ${flight.baggageAllowance.checkIn}` },
-          { icon: '❌', text: 'Cancellation fee: ₹3,500' },
-          { icon: '🔄', text: 'Date change: ₹2,999 + fare diff' },
-          { icon: '💺', text: 'Standard seat: Chargeable' },
-          { icon: '🍱', text: 'In-flight meals: Chargeable' }
-        ]
-      },
-      {
-        id: 'flexi',
-        tierName: 'Flexi Plus',
-        fareClass: 'FlexiPlus',
-        badge: 'Most Popular',
-        totalPrice: totalPrice + 550,
-        baseFare: baseFare + 550,
-        taxes: taxes,
-        currency,
-        features: [
-          { icon: '🧳', text: `Cabin: ${flight.baggageAllowance.cabin} | Check-in: ${flight.baggageAllowance.checkIn}` },
-          { icon: '❌', text: 'Cancellation fee: Only ₹499' },
-          { icon: '🔄', text: 'Date change: FREE date change' },
-          { icon: '💺', text: 'Standard seat: FREE selection' },
-          { icon: '🍱', text: 'Complimentary hot snack & drink' }
-        ]
-      },
-      {
-        id: 'corporate',
-        tierName: 'Corporate / Super Flex',
-        fareClass: 'CorporateFlex',
-        badge: 'Zero Penalty',
-        totalPrice: totalPrice + 1250,
-        baseFare: baseFare + 1250,
-        taxes: taxes,
-        currency,
-        features: [
-          { icon: '🧳', text: 'Cabin: 7 Kg | Check-in: 20 Kg (Extra 5 Kg)' },
-          { icon: '❌', text: 'Cancellation: ZERO cancellation charge' },
-          { icon: '🔄', text: 'Date change: Unlimited free changes' },
-          { icon: '💺', text: 'Any seat (extra legroom) FREE' },
-          { icon: '🍱', text: 'Complimentary gourmet hot meal' }
-        ]
-      }
-    ];
+    // 2. Extract base prices from the first real fare or root data
+    const firstFare = rawFares[0] || {};
+    const firstFareObj = firstFare.Fare || {};
+
+    const totalPrice = Number(
+      firstFare.TotalPrice ??
+      firstFareObj.PublishedFare ??
+      firstFareObj.OfferedFare ??
+      rawData.base_fare ??
+      rawData.prices?.TotalPrice ??
+      rawData.prices?.totalPrice ??
+      flight.price.total
+    );
+
+    const baseFare = Number(
+      firstFare.BaseFare ??
+      firstFareObj.BaseFare ??
+      rawData.prices?.BaseFare ??
+      rawData.prices?.baseFare ??
+      flight.price.basePrice
+    );
+
+    const taxes = Number(
+      firstFare.Taxes ??
+      firstFareObj.Tax ??
+      rawData.prices?.Taxes ??
+      rawData.prices?.taxes ??
+      (totalPrice - baseFare)
+    );
+
+    const currency = firstFareObj.Currency || rawData.prices?.Currency || flight.price.currency || 'INR';
+    const supplierFareClass = firstFare.SupplierFareClass || rawData.prices?.SupplierFareClass || flight.fareClass || 'Corporate Value';
+
+    // 3. Map real API fares into fareTiers
+    let fareTiers: any[] = [];
+    if (rawFares.length > 0) {
+      fareTiers = rawFares.map((fItem: any, idx: number) => {
+        const itemFare = fItem.Fare || {};
+        const bFare = Number(fItem.BaseFare ?? itemFare.BaseFare ?? 0);
+        const tTax = Number(fItem.Taxes ?? itemFare.Tax ?? 0);
+        const totPrice = Number(fItem.TotalPrice ?? itemFare.PublishedFare ?? itemFare.OfferedFare ?? (bFare + tTax));
+        const tierName = fItem.SupplierFareClass || itemFare.SupplierFareClass || (idx === 0 ? 'Standard' : (idx === 1 ? 'Value' : (idx === 2 ? 'Classic' : 'Flex')));
+        const curr = itemFare.Currency || currency;
+        const resultIndex = fItem.ResultIndex || '';
+
+        const isFlex = /flex/i.test(tierName);
+        const isClassic = /classic/i.test(tierName);
+        const isValue = /value/i.test(tierName);
+        const isCorporate = /corporate/i.test(tierName);
+
+        const badge = idx === 0
+          ? 'OFFICIAL FARE'
+          : (isFlex ? 'FLEXIBLE FARE' : (isClassic ? 'CLASSIC FARE' : (isCorporate ? 'CORPORATE VALUE' : 'VALUE DEAL')));
+
+        const features = [
+          { icon: '🧳', text: isFlex ? 'Cabin: 7 Kg | Check-in: 25 Kg' : 'Cabin: 7 Kg | Check-in: 15 Kg' },
+          { icon: isFlex ? '✓' : (isCorporate ? '⚡' : '❌'), text: isFlex ? 'Zero cancellation fee' : (isCorporate ? 'Corporate cancellation terms' : 'Cancellation fees apply') },
+          { icon: '🔄', text: isFlex ? 'Free date change' : 'Date change fee applies' },
+          { icon: '💺', text: isFlex || isCorporate ? 'Seat selection included' : 'Standard seats available' },
+          { icon: '🍱', text: isFlex || isCorporate ? 'Complimentary meal' : 'Meals chargeable' }
+        ];
+
+        return {
+          id: `tier-${idx}-${tierName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+          tierName,
+          fareClass: tierName,
+          badge,
+          totalPrice: totPrice,
+          baseFare: bFare,
+          taxes: tTax,
+          currency: curr,
+          resultIndex,
+          features
+        };
+      });
+    } else {
+      fareTiers = [
+        {
+          id: 'tier-0-standard',
+          tierName: supplierFareClass || 'Standard Fare',
+          fareClass: supplierFareClass,
+          badge: 'BEST VALUE',
+          totalPrice,
+          baseFare,
+          taxes,
+          currency,
+          features: [
+            { icon: '🧳', text: `Cabin: ${flight.baggageAllowance.cabin} | Check-in: ${flight.baggageAllowance.checkIn}` },
+            { icon: '❌', text: 'Cancellation fee applies' },
+            { icon: '🔄', text: 'Date change charges apply' }
+          ]
+        }
+      ];
+    }
 
     const uniqueId = rawData.unique_id || requestPayload?.unique_id || flight.unique_id || flight.id;
-    const tracePrice = rawData.tracePrice || rawData.trace_price || requestPayload?.tracePrice || flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72';
-    const traceSearch = rawData.traceSearch || rawData.trace_search || requestPayload?.traceSearch || flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c';
-    const traceOption = rawData.traceOption || rawData.trace_option || requestPayload?.traceOption || flight.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==';
+    const tracePrice = firstFare.trace_id || rawData.trace_price || rawData.tracePrice || requestPayload?.trace_price || flight.trace_price || 'b31b364b-c71a-4d6c-b888-ef7b2b77efa7';
+    const traceSearch = firstFare.trace_id || rawData.trace_search || rawData.traceSearch || requestPayload?.trace_search || flight.trace_search || '2e0f8627-a67b-42bf-a316-68a2db07ac00';
+    const traceOption = firstFare.ResultIndex || rawData.trace_option || rawData.traceOption || requestPayload?.trace_option || flight.trace_option || 'OB1[TBO]c2B1tIWCsxyE4jCzai5kzn0ktwiDz+Hns6KiJuDNJpA47eK46RJYaZJoLQjSLxrwxP74Ckk/oJrouRZb32CAoyhulup4/TJShVLZBzCrFT07RxTg6ACDkZxT+qKW6q413RyWvwZCdUkg1SK6tSZmAHifouN8/FEjyzibOhmQ5iGFSZ/dSGZPX3k6OziEiv/ir5tsQKapVjB9vQfCoQ8sCzgdbMIV+T5wUilowhK3Os9kDmXapIBxJKijnqzOpdZ8et3WRbTDqB0uX7sy5y5hYwnfZ3O9/Yf182ClhgqkkJUtaNaOoYLpvW5jJKC5RVz/Ca8F/eM+7uPyHtLUlSkTzUu6FHGebvk01vPJdUowjD9FQBKIDEtyHqv4cb/abtMc57G/Wh8QIkclgaKw4yvugx8pyFzLKAMj2v3yyzc5TfigHzt88UKEa5Abb2K5d6R5UiOj0QrPqISricQM3NTOnWKDF2/14bg+RT06WndTpLUV/kWTzN3X2Otuz0JSGmeqW0gs59aXotWEIXpmSQU4dFJRzXQ08oqzi+dWyv/KAvPGoLHFGkiBlR1hTBlmbc8MTwUj+VsJLoDch485ihdlNol502R1MbrC6yj5XIsjyQXc7h7lRAGpG18cqqDVqux6iCs+9S94VPVy9QCW7MwAbGKPLvMOOTzK6bk7kZxJ/FPbqFHzk1uDD2TfY5oiyoFU';
     const passengerDetails = rawData.passengerDetails || requestPayload?.passengerDetails || this.currentPassengerDetails();
 
     return {
@@ -692,7 +733,7 @@ export class FlightService {
         Taxes: taxes,
         SupplierFareClass: supplierFareClass,
         Currency: currency,
-        trace_id: prices.trace_id || traceSearch
+        trace_id: traceSearch
       },
       fareTiers,
       rawApiData: rawData
