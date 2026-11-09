@@ -201,4 +201,88 @@ export interface FlightSsrPayload {
   }>;
 }
 
+export interface SsrSeatItem {
+  AirlineCode: string;
+  FlightNumber: string;
+  CraftType?: string;
+  Origin: string;
+  Destination: string;
+  AvailablityType: number; // 3 = available, 1 = occupied/booked, 0 = aisle/no seat
+  Description?: number;
+  Code: string;            // e.g. "1A", "12C", "NoSeat"
+  RowNo: string;           // "1", "2", ... "31"
+  SeatNo: string | null;   // "A", "B", "C", "D", "E", "F"
+  SeatType: number;        // 1 = Window, 2 = Aisle, 3 = Middle, 22 = Extra Legroom, etc.
+  SeatWayType?: number;
+  Compartment?: number;
+  Deck?: number;
+  Currency: string;
+  Price: number;
+}
+
+export interface SsrRowSeat {
+  Seats: SsrSeatItem[];
+}
+
+export interface SsrBaggageOption {
+  AirlineCode: string;
+  FlightNumber: string;
+  WayType?: number;
+  Code: string;
+  Description?: number;
+  Weight: number;
+  Currency: string;
+  Price: number;
+  Origin: string;
+  Destination: string;
+}
+
+export interface SsrMealOption {
+  AirlineCode?: string;
+  FlightNumber?: string;
+  WayType?: number;
+  Code: string;
+  Description?: number;
+  AirlineDescription?: string;
+  Quantity?: number;
+  Currency?: string;
+  Price: number;
+  Origin?: string;
+  Destination?: string;
+  isVeg?: boolean;
+}
+
+export interface SsrSpecialService {
+  Origin: string;
+  Destination: string;
+  DepartureTime?: string;
+  AirlineCode: string;
+  FlightNumber: string;
+  Code: string;
+  ServiceType?: number;
+  Text: string;
+  WayType?: number;
+  Currency: string;
+  Price: number;
+}
+
+export interface MiniFareRuleItem {
+  JourneyPoints?: string;
+  Type: 'Cancellation' | 'Reissue' | string;
+  From: string;
+  To: string;
+  Unit: string;
+  Details: string;
+  OnlineReissueAllowed?: boolean;
+  OnlineRefundAllowed?: boolean;
+}
+
+export interface SsrBookingSelections {
+  seat?: SsrSeatItem | null;
+  baggage?: SsrBaggageOption | null;
+  meal?: SsrMealOption | null;
+  specialServices?: SsrSpecialService[];
+}
+
+
 
