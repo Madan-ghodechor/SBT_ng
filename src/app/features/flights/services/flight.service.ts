@@ -5,7 +5,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { API_ENDPOINTS, FLIGHT_API_BASE_URL } from '../../../core/constants/api-endpoints.constant';
 import { environment } from '../../../../environments/environment';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult, CachedSearchState, PassengerDetailItem, GenerateKeysRequestPayload, GeneratePassengerKeysOptions, FlightPolicyDto, CancellationPoliciesPayload, PolicyCancellationRule } from '../models/flight.model';
+import { FlightOffer, FlightSearchParams, AirportOption, FlightSearchApiPayload, TripType, SearchFlightsResult, CachedSearchState, PassengerDetailItem, GenerateKeysRequestPayload, GeneratePassengerKeysOptions, FlightPolicyDto, CancellationPoliciesPayload, PolicyCancellationRule, FlightSsrPayload, SsrFlightKeyItem } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 
 const STORAGE_AIRPORTS_KEY = 'sbt_airports_cache';
@@ -59,6 +59,10 @@ export class FlightService {
     { Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }
   ]);
 
+  // SEAT, MEAL & BAGGAGE (SSR) STATE MANAGEMENT
+  readonly currentSsrPayload = signal<FlightSsrPayload | null>(null);
+  readonly selectedFareTier = signal<any | null>(null);
+
   // FLIGHT DETAILS & BAGGAGE (cancellationsPolicies) STATE MANAGEMENT
   readonly flightPoliciesData = signal<Record<string, FlightPolicyDto>>({});
   readonly policyLoadingFlightId = signal<string | null>(null);
@@ -68,6 +72,7 @@ export class FlightService {
   constructor() {
     this.hydrateAirportsFromState();
     this.hydrateSearchCacheFromState();
+    this.hydrateSsrPayloadFromState();
   }
 
   /**
@@ -78,6 +83,17 @@ export class FlightService {
       || this.storageService.getItem<Record<string, CachedSearchState>>(STORAGE_SEARCH_CACHE_KEY);
     if (cached && typeof cached === 'object') {
       this.searchCache.set(cached);
+    }
+  }
+
+  /**
+   * Hydrates Seat, Meal & Baggage (SSR) payload from persistent session storage
+   */
+  private hydrateSsrPayloadFromState(): void {
+    const cached = this.storageService.getSessionItem<FlightSsrPayload>('CURRENT_SSR_PAYLOAD')
+      || this.storageService.getItem<FlightSsrPayload>('CURRENT_SSR_PAYLOAD');
+    if (cached) {
+      this.currentSsrPayload.set(cached);
     }
   }
 
@@ -1154,6 +1170,98 @@ export class FlightService {
       bookingKey,
       rawResponse: { fallback: true, payload, passengerDetails, bookingKey }
     };
+  }
+
+  /**
+   * Sets and persists the Seat, Meal & Baggage (SSR) payload
+   */
+  setSsrPayload(payload: FlightSsrPayload): void {
+    this.currentSsrPayload.set(payload);
+    this.storageService.setSessionItem('CURRENT_SSR_PAYLOAD', payload);
+    this.storageService.setItem('CURRENT_SSR_PAYLOAD', payload);
+  }
+
+  /**
+   * Retrieves the Seat, Meal & Baggage (SSR) payload from state or persistent storage
+   */
+  getSsrPayload(): FlightSsrPayload | null {
+    if (this.currentSsrPayload()) {
+      return this.currentSsrPayload();
+    }
+    const cached = this.storageService.getSessionItem<FlightSsrPayload>('CURRENT_SSR_PAYLOAD')
+      || this.storageService.getItem<FlightSsrPayload>('CURRENT_SSR_PAYLOAD');
+    if (cached) {
+      this.currentSsrPayload.set(cached);
+      return cached;
+    }
+    return null;
+  }
+
+  /**
+   * Constructs the standard Seat, Meal & Baggage (SSR) payload:
+   * {
+   *   "onwardKeys": {
+   *     "key": "...",
+   *     "traceId": "...",
+   *     "source_type": "Tbo",
+   *     "origin": "DEL",
+   *     "destination": "NMI"
+   *   },
+   *   "passengerDetails": [
+   *     { "Code": "ADT", "Key": "..." }
+   *   ]
+   * }
+   */
+  createSsrPayload(
+    flight: FlightOffer,
+    tier?: any,
+    passengerDetails?: PassengerDetailItem[],
+    returnFlight?: FlightOffer,
+    returnTier?: any
+  ): FlightSsrPayload {
+    const rawKey = tier?.resultIndex || tier?.ResultIndex || tier?.key || flight.trace_option || flight.traceOption || '';
+    const rawTraceId = tier?.traceId || tier?.trace_id || flight.trace_price || flight.tracePrice || flight.trace_search || flight.traceSearch || '';
+    const rawSource = tier?.source || tier?.source_type || flight.source_type || 'Tbo';
+    const sourceType = String(rawSource).toUpperCase().includes('UAPI') ? 'Uapi' : 'Tbo';
+
+    const origin = flight.segments?.[0]?.departureAirport?.code || 'DEL';
+    const destination = flight.segments?.[flight.segments.length - 1]?.arrivalAirport?.code || 'BOM';
+
+    const pDetails = (passengerDetails && passengerDetails.length > 0)
+      ? passengerDetails
+      : (this.currentPassengerDetails().length > 0
+          ? this.currentPassengerDetails()
+          : [{ Code: 'ADT', Key: 'qfo3n3aZVYOlmuIZP4cAAA==' }]);
+
+    const payload: FlightSsrPayload = {
+      onwardKeys: {
+        key: rawKey,
+        traceId: rawTraceId,
+        source_type: sourceType,
+        origin,
+        destination
+      },
+      passengerDetails: pDetails
+    };
+
+    if (returnFlight) {
+      const retKey = returnTier?.resultIndex || returnTier?.ResultIndex || returnTier?.key || returnFlight.trace_option || returnFlight.traceOption || '';
+      const retTraceId = returnTier?.traceId || returnTier?.trace_id || returnFlight.trace_price || returnFlight.tracePrice || returnFlight.trace_search || returnFlight.traceSearch || '';
+      const retSource = returnTier?.source || returnTier?.source_type || returnFlight.source_type || 'Tbo';
+      const retSourceType = String(retSource).toUpperCase().includes('UAPI') ? 'Uapi' : 'Tbo';
+      const retOrigin = returnFlight.segments?.[0]?.departureAirport?.code || destination;
+      const retDestination = returnFlight.segments?.[returnFlight.segments.length - 1]?.arrivalAirport?.code || origin;
+
+      payload.returnKeys = {
+        key: retKey,
+        traceId: retTraceId,
+        source_type: retSourceType,
+        origin: retOrigin,
+        destination: retDestination
+      };
+    }
+
+    return payload;
   }
 }
 

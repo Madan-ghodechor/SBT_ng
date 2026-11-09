@@ -792,11 +792,32 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     if (event) {
       event.stopPropagation();
     }
+
+    const priceData = this.flightPricesData()[flight.id];
+    const passengerDetails = priceData?.passengerDetails || this.flightService.currentPassengerDetails();
+
+    const ssrPayload = this.flightService.createSsrPayload(
+      flight,
+      tier,
+      passengerDetails,
+      this.selectedReturnFlight() || undefined
+    );
+
+    this.flightService.setSsrPayload(ssrPayload);
     this.flightService.selectedFlight.set(flight);
+    this.flightService.selectedFareTier.set(tier);
+
     this.router.navigate(['/flights/details', flight.id], {
+      state: {
+        ssrPayload,
+        selectedTier: tier,
+        flight
+      },
       queryParams: {
         fareClass: tier.fareClass || flight.fareClass,
-        price: tier.totalPrice || flight.price.total
+        price: tier.totalPrice || flight.price.total,
+        source: tier.source || flight.source_type,
+        traceId: ssrPayload.onwardKeys.traceId
       }
     });
   }
@@ -911,14 +932,41 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     const r = ret || this.activeSelectedReturn();
     if (!on) return;
 
+    const priceDataOn = this.flightPricesData()[on.id];
+    const passengerDetails = priceDataOn?.passengerDetails || this.flightService.currentPassengerDetails();
+
+    const ssrPayload = this.flightService.createSsrPayload(
+      on,
+      undefined,
+      passengerDetails,
+      r || undefined
+    );
+
+    this.flightService.setSsrPayload(ssrPayload);
     this.flightService.selectedFlight.set(on);
     if (r) {
       this.flightService.selectedReturnFlight.set(r);
       this.router.navigate(['/flights/details', on.id], {
-        queryParams: { returnFlightId: r.id }
+        state: {
+          ssrPayload,
+          flight: on,
+          returnFlight: r
+        },
+        queryParams: {
+          returnFlightId: r.id,
+          traceId: ssrPayload.onwardKeys.traceId
+        }
       });
     } else {
-      this.router.navigate(['/flights/details', on.id]);
+      this.router.navigate(['/flights/details', on.id], {
+        state: {
+          ssrPayload,
+          flight: on
+        },
+        queryParams: {
+          traceId: ssrPayload.onwardKeys.traceId
+        }
+      });
     }
   }
 

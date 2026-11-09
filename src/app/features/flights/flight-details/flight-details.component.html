@@ -63,10 +63,34 @@
           </div>
         }
 
+        <!-- Seat, Meal & Baggage (SSR) Next API Payload Status -->
+        @if (ssrPayload(); as ssr) {
+          <div class="card ssr-payload-card">
+            <div class="ssr-header">
+              <div class="ssr-title-group">
+                <span class="ssr-icon">🍱💺🧳</span>
+                <div class="ssr-text">
+                  <strong>Seat, Meal &amp; Baggage API Payload Carried</strong>
+                  <small>{{ ssr.onwardKeys.source_type }} &bull; {{ ssr.onwardKeys.origin }} → {{ ssr.onwardKeys.destination }} &bull; Trace: {{ ssr.onwardKeys.traceId | slice:0:18 }}...</small>
+                </div>
+              </div>
+              <button type="button" class="btn-toggle-ssr" (click)="toggleSsrJson()">
+                {{ showSsrPayloadJson() ? 'Hide Payload' : 'View Payload JSON' }}
+              </button>
+            </div>
+
+            @if (showSsrPayloadJson()) {
+              <div class="ssr-json-viewer">
+                <pre><code>{{ ssr | json }}</code></pre>
+              </div>
+            }
+          </div>
+        }
+
         <div class="action-bar">
-          <a [routerLink]="['/flights/passenger-details', f.id]" class="btn-proceed">
-            CONTINUE TO PASSENGER DETAILS
-          </a>
+          <button type="button" class="btn-proceed" (click)="proceedToPassengerDetails()">
+            CONTINUE TO PASSENGER DETAILS &rarr;
+          </button>
         </div>
       </div>
 

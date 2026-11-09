@@ -180,3 +180,25 @@ export interface CancellationPoliciesPayload {
   }>;
 }
 
+export interface SsrFlightKeyItem {
+  key: string;
+  traceId: string;
+  source_type: string;
+  origin: string;
+  destination: string;
+  flighttype?: string;
+  isLCC?: boolean;
+  FareClass?: string;
+  airline_name?: string;
+}
+
+export interface FlightSsrPayload {
+  onwardKeys: SsrFlightKeyItem;
+  returnKeys?: SsrFlightKeyItem;
+  passengerDetails: Array<{
+    Code: string;
+    Key: string;
+  }>;
+}
+
+

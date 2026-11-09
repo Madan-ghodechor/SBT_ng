@@ -5,7 +5,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { AppValidators } from '../../../shared/utils/validation.utils';
 import { FlightService } from '../services/flight.service';
 import { BookingService } from '../../booking/services/booking.service';
-import { FlightOffer, Passenger } from '../models/flight.model';
+import { FlightOffer, Passenger, FlightSsrPayload } from '../models/flight.model';
 import { BookingRequest } from '../../booking/models/booking.model';
 
 @Component({
@@ -30,6 +30,7 @@ export class PassengerDetailsComponent implements OnInit {
   readonly bookingKey = signal<string>('');
   readonly backendPassengerKeys = signal<string[]>([]);
   readonly keyGenerationStatus = signal<string | null>(null);
+  readonly ssrPayload = signal<FlightSsrPayload | null>(null);
 
   readonly passengerForm: FormGroup = this.fb.group({
     contactEmail: ['', [Validators.required, Validators.email]],
@@ -56,7 +57,19 @@ export class PassengerDetailsComponent implements OnInit {
       this.selectedFlight.set(currentFlight);
     }
 
-    // 2. Call backend API oninit for unique passenger keys: https://www.nirixak.com/uapi/api/flights/generateKeys
+    // 2. Retrieve Seat, Meal & Baggage (SSR) payload carried from previous steps
+    const navSsrPayload = (history.state?.ssrPayload as FlightSsrPayload) || null;
+    if (navSsrPayload) {
+      this.ssrPayload.set(navSsrPayload);
+      this.flightService.setSsrPayload(navSsrPayload);
+    } else {
+      const stored = this.flightService.getSsrPayload();
+      if (stored) {
+        this.ssrPayload.set(stored);
+      }
+    }
+
+    // 3. Call backend API oninit for unique passenger keys: https://www.nirixak.com/uapi/api/flights/generateKeys
     this.loadPassengerKeysFromApi();
   }
 
@@ -201,11 +214,12 @@ export class PassengerDetailsComponent implements OnInit {
     // Store draft in bookingService so the next API call has all mapped passenger keys
     this.bookingService.currentBookingDraft.set(bookingDraft);
 
-    // Navigate to /booking with complete mapped passenger keys
+    // Navigate to /booking with complete mapped passenger keys and SSR payload
     this.router.navigate(['/booking'], {
       state: {
         passengerData: formVal,
-        bookingDraft
+        bookingDraft,
+        ssrPayload: this.ssrPayload() || this.flightService.getSsrPayload()
       }
     });
   }
