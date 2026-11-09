@@ -15,6 +15,7 @@ export const API_ENDPOINTS = {
     SEARCH_PRICES: '/searchPrices',
     VIEW_PRICES: '/searchPrices',
     GENERATE_KEYS: '/generateKeys',
+    CANCELLATIONS_POLICIES: '/cancellationsPolicies',
     SEARCH: '/flights/search',
     DETAILS: (id: string | number) => `/flights/${id}`,
     SEAT_MAP: (id: string | number) => `/flights/${id}/seats`,

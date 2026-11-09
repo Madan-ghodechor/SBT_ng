@@ -775,6 +775,17 @@
                 <!-- --------------------------------------------------------- -->
                 @if (expandedFlightId() === flight.id) {
                   <div class="flight-details-drawer">
+                    <!-- Live Policy Loading Banner -->
+                    @if (policyLoadingFlightId() === flight.id) {
+                      <div class="policy-drawer-loading">
+                        <div class="mini-spinner"></div>
+                        <div class="loading-text">
+                          <strong>Fetching live baggage &amp; cancellation policies...</strong>
+                          <small>Querying API (/cancellationsPolicies)...</small>
+                        </div>
+                      </div>
+                    }
+
                     <!-- Drawer Tabs Header -->
                     <div class="drawer-tabs">
                       <button
@@ -814,6 +825,7 @@
                     <!-- Tab Content 1: Flight Summary -->
                     @if (getActiveTab(flight.id) === 'flight') {
                       <div class="drawer-content tab-summary">
+                        @let policy = flightPoliciesData()[flight.id];
                         <div class="summary-route-row">
                           <div class="point-box">
                             <span class="city">{{ flight.segments[0].departureAirport.city }}</span>
@@ -829,7 +841,7 @@
                           <div class="duration-box">
                             <span class="duration-bubble">{{ flight.totalDurationMinutes | duration }}</span>
                             <span class="line"></span>
-                            <span class="class-label">{{ flight.fareClass || appliedSearch().cabinClass }} &bull; {{ flight.segments[0].aircraft }}</span>
+                            <span class="class-label">{{ policy?.fareClass || flight.fareClass || appliedSearch().cabinClass }} &bull; {{ flight.segments[0].aircraft }}</span>
                           </div>
                           <div class="point-box">
                             <span class="city">{{ flight.segments[flight.segments.length - 1].arrivalAirport.city }}</span>
@@ -843,12 +855,25 @@
                             </span>
                           </div>
                         </div>
+
+                        @if (policy?.mealsIncluded || policy?.seatsIncluded) {
+                          <div class="ssr-perks-row">
+                            @if (policy?.mealsIncluded) {
+                              <span class="ssr-pill">🍱 {{ policy.mealsIncluded }}</span>
+                            }
+                            @if (policy?.seatsIncluded) {
+                              <span class="ssr-pill">💺 {{ policy.seatsIncluded }}</span>
+                            }
+                            <span class="ssr-pill">🧳 Cabin: {{ policy?.cabinBaggage || flight.baggageAllowance.cabin }} | Check-in: {{ policy?.checkInBaggage || flight.baggageAllowance.checkIn }}</span>
+                          </div>
+                        }
                       </div>
                     }
 
                     <!-- Tab Content 2: Baggage -->
                     @if (getActiveTab(flight.id) === 'baggage') {
                       <div class="drawer-content tab-baggage">
+                        @let policy = flightPoliciesData()[flight.id];
                         <table class="baggage-table">
                           <thead>
                             <tr>
@@ -861,19 +886,41 @@
                             <tr>
                               <td>
                                 <strong>{{ flight.segments[0].airlineName }} {{ flight.segments[0].flightNumber }}</strong>
-                                <br><small>{{ flight.segments[0].departureAirport.code }} &rarr; {{ flight.segments[0].arrivalAirport.code }}</small>
+                                <br><small>{{ flight.segments[0].departureAirport.code }} &rarr; {{ flight.segments[flight.segments.length - 1].arrivalAirport.code }}</small>
                               </td>
-                              <td>{{ flight.baggageAllowance.cabin }} per adult</td>
-                              <td>{{ flight.baggageAllowance.checkIn }} (1 piece only) per adult</td>
+                              <td>
+                                <div class="baggage-cell">
+                                  <span class="weight-tag">🧳 {{ policy?.cabinBaggage || flight.baggageAllowance.cabin }}</span>
+                                  <span class="pax-tag">per adult</span>
+                                </div>
+                              </td>
+                              <td>
+                                <div class="baggage-cell">
+                                  <span class="weight-tag">🎒 {{ policy?.checkInBaggage || flight.baggageAllowance.checkIn }}</span>
+                                  <span class="pax-tag">(1 piece only) per adult</span>
+                                </div>
+                              </td>
                             </tr>
                           </tbody>
                         </table>
+
+                        @if (policy?.inclusions?.length) {
+                          <div class="inclusions-section">
+                            <h5 class="inclusions-title">Included Baggage &amp; Fare Benefits</h5>
+                            <div class="inclusions-chips">
+                              @for (inc of policy.inclusions; track inc) {
+                                <span class="inclusion-chip">✓ {{ inc }}</span>
+                              }
+                            </div>
+                          </div>
+                        }
                       </div>
                     }
 
                     <!-- Tab Content 3: Cancellation -->
                     @if (getActiveTab(flight.id) === 'cancellation') {
                       <div class="drawer-content tab-cancellation">
+                        @let policy = flightPoliciesData()[flight.id];
                         <table class="policy-table">
                           <thead>
                             <tr>
@@ -883,36 +930,58 @@
                             </tr>
                           </thead>
                           <tbody>
-                            <tr>
-                              <td>0 to 2 hours before departure</td>
-                              <td>Non-refundable</td>
-                              <td>Non-changeable</td>
-                            </tr>
-                            <tr>
-                              <td>2 to 24 hours before departure</td>
-                              <td>₹ 3,500 + Fare difference</td>
-                              <td>₹ 2,750 + Fare difference</td>
-                            </tr>
-                            <tr>
-                              <td>More than 24 hours before departure</td>
-                              <td>₹ 3,000 + Fare difference</td>
-                              <td>₹ 2,250 + Fare difference</td>
-                            </tr>
+                            @if (policy?.cancellationRules?.length) {
+                              @for (rule of policy.cancellationRules; track rule.timeframe) {
+                                <tr>
+                                  <td>
+                                    <strong>{{ rule.timeframe }}</strong>
+                                    @if (rule.note && rule.note !== rule.timeframe) {
+                                      <br><small class="text-muted">{{ rule.note }}</small>
+                                    }
+                                  </td>
+                                  <td class="fee-cancel">{{ rule.cancellationFee }}</td>
+                                  <td class="fee-reschedule">{{ rule.rescheduleFee }}</td>
+                                </tr>
+                              }
+                            } @else {
+                              <tr>
+                                <td>0 to 2 hours before departure</td>
+                                <td class="fee-cancel">Non-refundable</td>
+                                <td class="fee-reschedule">Non-changeable</td>
+                              </tr>
+                              <tr>
+                                <td>2 to 24 hours before departure</td>
+                                <td class="fee-cancel">₹ 3,500 + Fare difference</td>
+                                <td class="fee-reschedule">₹ 2,750 + Fare difference</td>
+                              </tr>
+                              <tr>
+                                <td>More than 24 hours before departure</td>
+                                <td class="fee-cancel">₹ 3,000 + Fare difference</td>
+                                <td class="fee-reschedule">₹ 2,250 + Fare difference</td>
+                              </tr>
+                            }
                           </tbody>
                         </table>
+                        <div class="policy-footer-note">
+                          <span>* Fees are per passenger. Additional fare differences may apply for rescheduling.</span>
+                          @if (policy) {
+                            <span class="policy-badge" [class.badge-refundable]="!policy.isNonRefundable" [class.badge-nonref]="policy.isNonRefundable">
+                              {{ policy.isNonRefundable ? 'Non-Refundable Ticket' : '✓ Partially Refundable Ticket' }}
+                            </span>
+                          }
+                        </div>
                       </div>
                     }
 
                     <!-- Tab Content 4: Fare Summary -->
                     @if (getActiveTab(flight.id) === 'fare') {
                       <div class="drawer-content tab-fare">
+                        @let policy = flightPoliciesData()[flight.id];
                         <div class="fare-breakdown-card">
-                          @if (flight.fareClass) {
-                            <div class="breakdown-row fare-class-row">
-                              <span>Fare Type</span>
-                              <span class="fare-class-tag">{{ flight.fareClass }}</span>
-                            </div>
-                          }
+                          <div class="breakdown-row fare-class-row">
+                            <span>Fare Type &amp; Basis</span>
+                            <span class="fare-class-tag">{{ policy?.fareClass || flight.fareClass || 'Standard' }} @if (policy?.fareBasisCode) { ({{ policy.fareBasisCode }}) }</span>
+                          </div>
                           <div class="breakdown-row">
                             <span>Base Fare (1 Adult)</span>
                             <span>{{ flight.price.basePrice | currencyFormat }}</span>
@@ -1277,8 +1346,12 @@
                           </div>
                         }
                         @if (getActiveTab(flight.id) === 'baggage') {
+                          @let policy = flightPoliciesData()[flight.id];
                           <div class="split-drawer-info">
-                            <p>🧳 Cabin: {{ flight.baggageAllowance.cabin }} &bull; 🎒 Check-in: {{ flight.baggageAllowance.checkIn }}</p>
+                            <p>🧳 Cabin: <strong>{{ policy?.cabinBaggage || flight.baggageAllowance.cabin }}</strong> &bull; 🎒 Check-in: <strong>{{ policy?.checkInBaggage || flight.baggageAllowance.checkIn }}</strong></p>
+                            @if (policy?.inclusions?.length) {
+                              <p><small class="text-muted">{{ policy.inclusions.slice(0, 3).join(' • ') }}</small></p>
+                            }
                           </div>
                         }
                         @if (getActiveTab(flight.id) === 'fare') {
@@ -1522,8 +1595,12 @@
                           </div>
                         }
                         @if (getActiveTab(flight.id) === 'baggage') {
+                          @let policy = flightPoliciesData()[flight.id];
                           <div class="split-drawer-info">
-                            <p>🧳 Cabin: {{ flight.baggageAllowance.cabin }} &bull; 🎒 Check-in: {{ flight.baggageAllowance.checkIn }}</p>
+                            <p>🧳 Cabin: <strong>{{ policy?.cabinBaggage || flight.baggageAllowance.cabin }}</strong> &bull; 🎒 Check-in: <strong>{{ policy?.checkInBaggage || flight.baggageAllowance.checkIn }}</strong></p>
+                            @if (policy?.inclusions?.length) {
+                              <p><small class="text-muted">{{ policy.inclusions.slice(0, 3).join(' • ') }}</small></p>
+                            }
                           </div>
                         }
                         @if (getActiveTab(flight.id) === 'fare') {

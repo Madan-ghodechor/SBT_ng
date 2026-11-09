@@ -73,6 +73,9 @@ export interface FlightOffer {
   tracePrice?: string;
   traceSearch?: string;
   traceOption?: string;
+  source_type?: string;
+  flighttype?: string;
+  isLCC?: boolean;
   baggageAllowance: {
     cabin: string;
     checkIn: string;
@@ -122,5 +125,55 @@ export interface Passenger {
   passportNumber?: string;
   passportExpiry?: string;
   seatNumber?: string;
+}
+
+export interface PolicyTimeWindow {
+  From: string;
+  To: string;
+  Unit?: string;
+  Details: string;
+  Note?: string;
+  DepartureType?: string;
+}
+
+export interface PolicyCancellationRule {
+  timeframe: string;
+  cancellationFee: string;
+  rescheduleFee: string;
+  note?: string;
+}
+
+export interface FlightPolicyDto {
+  airlineName: string;
+  fareClass: string;
+  sourceType: string;
+  fareBasisCode?: string;
+  isNonRefundable: boolean;
+  cabinBaggage: string;
+  checkInBaggage: string;
+  mealsIncluded?: string;
+  seatsIncluded?: string;
+  inclusions: string[];
+  cancellationRules: PolicyCancellationRule[];
+  rawDetailHtml?: string;
+  rawResponse?: any;
+}
+
+export interface CancellationPoliciesPayload {
+  onwardKeys: {
+    key: string;
+    traceId: string;
+    source_type: string;
+    flighttype: string;
+    isLCC: boolean;
+    FareClass: string;
+    airline_name: string;
+    origin: string;
+    destination: string;
+  };
+  passengerDetails: Array<{
+    Code: string;
+    Key: string;
+  }>;
 }
 

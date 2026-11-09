@@ -233,6 +233,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly flightPricesData = signal<Record<string, any>>({});
   readonly showRawApiResponse = signal<Record<string, boolean>>({});
 
+  // Flight Details & Baggage Policy State (cancellationsPolicies API)
+  readonly flightPoliciesData = this.flightService.flightPoliciesData;
+  readonly policyLoadingFlightId = this.flightService.policyLoadingFlightId;
+
   // Dev Mode Only State: Floating button to trigger new flights API & store in state
   readonly isDevMode = signal<boolean>(true);
   readonly isDevApiCalling = signal<boolean>(false);
@@ -1333,6 +1337,20 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       this.showRawApiResponse.set({});
       this.expandedFlightId.set(flightId);
       this.setFlightDrawerTab(flightId, defaultTab);
+
+      // Call cancellationsPolicies API on click of Flight details and baggage
+      this.loadPolicyDetails(flightId);
+    }
+  }
+
+  loadPolicyDetails(flightId: string): void {
+    if (this.flightPoliciesData()[flightId]) {
+      return;
+    }
+    const all = [...this.allFlights(), ...this.allReturnFlights()];
+    const flight = all.find((f) => f.id === flightId);
+    if (flight) {
+      this.flightService.fetchFlightCancellationPolicies(flight).subscribe();
     }
   }
 
