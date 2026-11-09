@@ -811,9 +811,9 @@ export class FlightService {
     const ssr = first.SSRSummary || {};
     const ssrBaggage = ssr.Baggage || {};
 
-    // Baggage from API response
-    const cabin = ssrBaggage.Cabin || fallbackFlight?.baggageAllowance?.cabin || '7 KG';
-    const checkIn = ssrBaggage.CheckedIn || fallbackFlight?.baggageAllowance?.checkIn || '15 KG';
+    // Baggage from API response - do not fallback to fake defaults
+    const cabin = ssrBaggage.Cabin || '';
+    const checkIn = ssrBaggage.CheckedIn || '';
 
     // Fare Inclusions from API response
     let inclusions: string[] = [];
@@ -856,29 +856,6 @@ export class FlightService {
       }
     }
 
-    if (cancellationRules.length === 0) {
-      cancellationRules.push(
-        {
-          timeframe: '0 to 2 hours before departure',
-          cancellationFee: 'Non-refundable (No-show fee applies)',
-          rescheduleFee: 'Non-changeable',
-          note: 'Within 2 hours before departure'
-        },
-        {
-          timeframe: '2 hours to 3 days before departure',
-          cancellationFee: 'INR 1,000 + Fare difference',
-          rescheduleFee: 'INR 350 + Fare difference',
-          note: 'Between 2 hrs to 3 days before departure'
-        },
-        {
-          timeframe: 'More than 3 days before departure',
-          cancellationFee: 'INR 600 + Fare difference',
-          rescheduleFee: 'INR 150 + Fare difference',
-          note: 'More than 3 days before departure'
-        }
-      );
-    }
-
     return {
       airlineName: first.airline_name || fallbackFlight?.segments[0]?.airlineName || 'Air India Express',
       fareClass: first.FareClass || fallbackFlight?.fareClass || 'Corporate Value',
@@ -887,8 +864,8 @@ export class FlightService {
       isNonRefundable: fareRuleFirst.NonRefundable ?? (parsedFirst.isNonRefunable ?? false),
       cabinBaggage: cabin,
       checkInBaggage: checkIn,
-      mealsIncluded: ssr.Meals || 'Free Meals Available',
-      seatsIncluded: ssr.Seats || 'Free Seats Available',
+      mealsIncluded: ssr.Meals || '',
+      seatsIncluded: ssr.Seats || '',
       inclusions,
       cancellationRules,
       rawDetailHtml: fareRuleFirst.FareRuleDetail || undefined,
@@ -903,38 +880,12 @@ export class FlightService {
       sourceType: requestPayload.onwardKeys.source_type || 'Tbo',
       fareBasisCode: 'GNSA000',
       isNonRefundable: !flight.refundable,
-      cabinBaggage: flight.baggageAllowance?.cabin || '7 KG',
-      checkInBaggage: flight.baggageAllowance?.checkIn || '15 KG',
-      mealsIncluded: 'Free Meals Available',
-      seatsIncluded: 'Standard Seats Included',
-      inclusions: [
-        `Cabin Baggage - ${flight.baggageAllowance?.cabin || '07KG'}`,
-        `Check-In baggage - ${flight.baggageAllowance?.checkIn || '15KG'}`,
-        'Cancellation fees - Applicable',
-        'Reissue fees - Applicable',
-        'Seat - Chargeable',
-        'Meal - Chargeable'
-      ],
-      cancellationRules: [
-        {
-          timeframe: '0 to 2 hours before departure',
-          cancellationFee: 'Non-refundable (No-show fee applies)',
-          rescheduleFee: 'Non-changeable',
-          note: 'Within 2 hours before departure'
-        },
-        {
-          timeframe: '2 hours to 3 days before departure',
-          cancellationFee: 'INR 1,000 + Fare difference',
-          rescheduleFee: 'INR 350 + Fare difference',
-          note: 'Between 2 hrs to 3 days before departure'
-        },
-        {
-          timeframe: 'More than 3 days before departure',
-          cancellationFee: 'INR 600 + Fare difference',
-          rescheduleFee: 'INR 150 + Fare difference',
-          note: 'More than 3 days before departure'
-        }
-      ],
+      cabinBaggage: '...',
+      checkInBaggage: '...',
+      mealsIncluded: '',
+      seatsIncluded: '',
+      inclusions: [],
+      cancellationRules: [],
       rawResponse: { fallback: true, requestPayload }
     };
   }

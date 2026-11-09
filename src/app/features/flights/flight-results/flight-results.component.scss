@@ -1788,6 +1788,13 @@
 
       // Tab 3 Cancellation & Change Details
       &.tab-cancellation {
+        .no-policy-data {
+          text-align: center;
+          color: #94a3b8;
+          font-style: italic;
+          padding: 1.25rem 0.5rem;
+        }
+
         .fee-cancel {
           font-weight: 700;
           color: #dc2626;

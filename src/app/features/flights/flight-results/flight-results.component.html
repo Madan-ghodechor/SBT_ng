@@ -826,6 +826,7 @@
                     @if (getActiveTab(flight.id) === 'flight') {
                       <div class="drawer-content tab-summary">
                         @let policy = flightPoliciesData()[flight.id];
+                        @let isPolicyLoading = policyLoadingFlightId() === flight.id || !policy;
                         <div class="summary-route-row">
                           <div class="point-box">
                             <span class="city">{{ flight.segments[0].departureAirport.city }}</span>
@@ -856,7 +857,7 @@
                           </div>
                         </div>
 
-                        @if (policy?.mealsIncluded || policy?.seatsIncluded) {
+                        @if (!isPolicyLoading && (policy?.mealsIncluded || policy?.seatsIncluded)) {
                           <div class="ssr-perks-row">
                             @if (policy?.mealsIncluded) {
                               <span class="ssr-pill">🍱 {{ policy.mealsIncluded }}</span>
@@ -864,7 +865,7 @@
                             @if (policy?.seatsIncluded) {
                               <span class="ssr-pill">💺 {{ policy.seatsIncluded }}</span>
                             }
-                            <span class="ssr-pill">🧳 Cabin: {{ policy?.cabinBaggage || flight.baggageAllowance.cabin }} | Check-in: {{ policy?.checkInBaggage || flight.baggageAllowance.checkIn }}</span>
+                            <span class="ssr-pill">🧳 Cabin: {{ policy?.cabinBaggage || '...' }} | Check-in: {{ policy?.checkInBaggage || '...' }}</span>
                           </div>
                         }
                       </div>
@@ -874,6 +875,7 @@
                     @if (getActiveTab(flight.id) === 'baggage') {
                       <div class="drawer-content tab-baggage">
                         @let policy = flightPoliciesData()[flight.id];
+                        @let isPolicyLoading = policyLoadingFlightId() === flight.id || !policy;
                         <table class="baggage-table">
                           <thead>
                             <tr>
@@ -890,21 +892,21 @@
                               </td>
                               <td>
                                 <div class="baggage-cell">
-                                  <span class="weight-tag">🧳 {{ policy?.cabinBaggage || flight.baggageAllowance.cabin }}</span>
-                                  <span class="pax-tag">per adult</span>
+                                  <span class="weight-tag">🧳 {{ isPolicyLoading ? '...' : (policy?.cabinBaggage || '...') }}</span>
+                                  <span class="pax-tag">{{ isPolicyLoading ? '' : 'per adult' }}</span>
                                 </div>
                               </td>
                               <td>
                                 <div class="baggage-cell">
-                                  <span class="weight-tag">🎒 {{ policy?.checkInBaggage || flight.baggageAllowance.checkIn }}</span>
-                                  <span class="pax-tag">(1 piece only) per adult</span>
+                                  <span class="weight-tag">🎒 {{ isPolicyLoading ? '...' : (policy?.checkInBaggage || '...') }}</span>
+                                  <span class="pax-tag">{{ isPolicyLoading ? '' : '(1 piece only) per adult' }}</span>
                                 </div>
                               </td>
                             </tr>
                           </tbody>
                         </table>
 
-                        @if (policy?.inclusions?.length) {
+                        @if (!isPolicyLoading && policy?.inclusions?.length) {
                           <div class="inclusions-section">
                             <h5 class="inclusions-title">Included Baggage &amp; Fare Benefits</h5>
                             <div class="inclusions-chips">
@@ -921,6 +923,7 @@
                     @if (getActiveTab(flight.id) === 'cancellation') {
                       <div class="drawer-content tab-cancellation">
                         @let policy = flightPoliciesData()[flight.id];
+                        @let isPolicyLoading = policyLoadingFlightId() === flight.id || !policy;
                         <table class="policy-table">
                           <thead>
                             <tr>
@@ -930,7 +933,13 @@
                             </tr>
                           </thead>
                           <tbody>
-                            @if (policy?.cancellationRules?.length) {
+                            @if (isPolicyLoading) {
+                              <tr>
+                                <td>...</td>
+                                <td class="fee-cancel">...</td>
+                                <td class="fee-reschedule">...</td>
+                              </tr>
+                            } @else if (policy?.cancellationRules?.length) {
                               @for (rule of policy.cancellationRules; track rule.timeframe) {
                                 <tr>
                                   <td>
@@ -945,26 +954,18 @@
                               }
                             } @else {
                               <tr>
-                                <td>0 to 2 hours before departure</td>
-                                <td class="fee-cancel">Non-refundable</td>
-                                <td class="fee-reschedule">Non-changeable</td>
-                              </tr>
-                              <tr>
-                                <td>2 to 24 hours before departure</td>
-                                <td class="fee-cancel">₹ 3,500 + Fare difference</td>
-                                <td class="fee-reschedule">₹ 2,750 + Fare difference</td>
-                              </tr>
-                              <tr>
-                                <td>More than 24 hours before departure</td>
-                                <td class="fee-cancel">₹ 3,000 + Fare difference</td>
-                                <td class="fee-reschedule">₹ 2,250 + Fare difference</td>
+                                <td colspan="3" class="no-policy-data">
+                                  Policy details will be confirmed during booking.
+                                </td>
                               </tr>
                             }
                           </tbody>
                         </table>
                         <div class="policy-footer-note">
                           <span>* Fees are per passenger. Additional fare differences may apply for rescheduling.</span>
-                          @if (policy) {
+                          @if (isPolicyLoading) {
+                            <span class="policy-badge">...</span>
+                          } @else if (policy) {
                             <span class="policy-badge" [class.badge-refundable]="!policy.isNonRefundable" [class.badge-nonref]="policy.isNonRefundable">
                               {{ policy.isNonRefundable ? 'Non-Refundable Ticket' : '✓ Partially Refundable Ticket' }}
                             </span>
@@ -1347,9 +1348,10 @@
                         }
                         @if (getActiveTab(flight.id) === 'baggage') {
                           @let policy = flightPoliciesData()[flight.id];
+                          @let isPolicyLoading = policyLoadingFlightId() === flight.id || !policy;
                           <div class="split-drawer-info">
-                            <p>🧳 Cabin: <strong>{{ policy?.cabinBaggage || flight.baggageAllowance.cabin }}</strong> &bull; 🎒 Check-in: <strong>{{ policy?.checkInBaggage || flight.baggageAllowance.checkIn }}</strong></p>
-                            @if (policy?.inclusions?.length) {
+                            <p>🧳 Cabin: <strong>{{ isPolicyLoading ? '...' : (policy?.cabinBaggage || '...') }}</strong> &bull; 🎒 Check-in: <strong>{{ isPolicyLoading ? '...' : (policy?.checkInBaggage || '...') }}</strong></p>
+                            @if (!isPolicyLoading && policy?.inclusions?.length) {
                               <p><small class="text-muted">{{ policy.inclusions.slice(0, 3).join(' • ') }}</small></p>
                             }
                           </div>
@@ -1596,9 +1598,10 @@
                         }
                         @if (getActiveTab(flight.id) === 'baggage') {
                           @let policy = flightPoliciesData()[flight.id];
+                          @let isPolicyLoading = policyLoadingFlightId() === flight.id || !policy;
                           <div class="split-drawer-info">
-                            <p>🧳 Cabin: <strong>{{ policy?.cabinBaggage || flight.baggageAllowance.cabin }}</strong> &bull; 🎒 Check-in: <strong>{{ policy?.checkInBaggage || flight.baggageAllowance.checkIn }}</strong></p>
-                            @if (policy?.inclusions?.length) {
+                            <p>🧳 Cabin: <strong>{{ isPolicyLoading ? '...' : (policy?.cabinBaggage || '...') }}</strong> &bull; 🎒 Check-in: <strong>{{ isPolicyLoading ? '...' : (policy?.checkInBaggage || '...') }}</strong></p>
+                            @if (!isPolicyLoading && policy?.inclusions?.length) {
                               <p><small class="text-muted">{{ policy.inclusions.slice(0, 3).join(' • ') }}</small></p>
                             }
                           </div>
