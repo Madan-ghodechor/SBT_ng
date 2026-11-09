@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { FlightService } from '../services/flight.service';
-import { FlightOffer, TripType, AirportOption, SearchFlightsResult } from '../models/flight.model';
+import { FlightOffer, FlightSegment, TripType, AirportOption, SearchFlightsResult } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
@@ -1397,6 +1397,25 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       return t;
     }
     return `Terminal ${t}`;
+  }
+
+  getLayoverTime(seg1?: FlightSegment, seg2?: FlightSegment): string {
+    if (!seg1 || !seg2 || !seg1.arrivalTime || !seg2.departureTime) {
+      return '';
+    }
+    const [arrH, arrM] = seg1.arrivalTime.split(':').map(Number);
+    const [depH, depM] = seg2.departureTime.split(':').map(Number);
+    if (isNaN(arrH) || isNaN(depH)) return '';
+
+    let diffMinutes = (depH * 60 + (arrM ? depM : 0)) - (arrH * 60 + (arrM ? arrM : 0));
+    if (diffMinutes < 0) {
+      diffMinutes += 24 * 60; // Next-day connection
+    }
+    const hours = Math.floor(diffMinutes / 60);
+    const mins = diffMinutes % 60;
+    if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
+    if (hours > 0) return `${hours}h`;
+    return `${mins}m`;
   }
 
   onImageError(event: Event): void {

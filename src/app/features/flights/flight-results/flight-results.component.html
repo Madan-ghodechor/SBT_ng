@@ -822,34 +822,79 @@
                       <div class="drawer-content tab-summary">
                         @let policy = flightPoliciesData()[flight.id];
                         @let isPolicyLoading = policyLoadingFlightId() === flight.id || !policy;
-                        <div class="summary-route-row">
-                          <div class="point-box">
-                            <span class="city">{{ flight.segments[0].departureAirport.city }}</span>
-                            <span class="time">{{ flight.segments[0].departureTime }}</span>
-                            <span class="date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
-                            <span class="terminal">
-                              {{ flight.segments[0].departureAirport.name }}
-                              @if (flight.segments[0].departureAirport.terminal) {
-                                ({{ formatTerminal(flight.segments[0].departureAirport.terminal) }})
-                              }
-                            </span>
-                          </div>
-                          <div class="duration-box">
-                            <span class="duration-bubble">{{ flight.totalDurationMinutes | duration }}</span>
-                            <span class="line"></span>
-                            <span class="class-label">{{ policy?.fareClass || flight.fareClass || appliedSearch().cabinClass }} &bull; {{ flight.segments[0].aircraft }}</span>
-                          </div>
-                          <div class="point-box">
-                            <span class="city">{{ flight.segments[flight.segments.length - 1].arrivalAirport.city }}</span>
-                            <span class="time">{{ flight.segments[flight.segments.length - 1].arrivalTime }}</span>
-                            <span class="date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
-                            <span class="terminal">
-                              {{ flight.segments[flight.segments.length - 1].arrivalAirport.name }}
-                              @if (flight.segments[flight.segments.length - 1].arrivalAirport.terminal) {
-                                ({{ formatTerminal(flight.segments[flight.segments.length - 1].arrivalAirport.terminal) }})
-                              }
-                            </span>
-                          </div>
+
+                        <!-- Multi-stop & Direct Segment Cards -->
+                        <div class="segments-list">
+                          @for (seg of flight.segments; track seg.flightNumber + $index; let idx = $index; let isLast = $last) {
+                            <div class="summary-segment-card">
+                              <!-- Segment Header -->
+                              <div class="segment-card-header">
+                                <div class="segment-airline-info">
+                                  @if (seg.airlineLogoUrl) {
+                                    <img [src]="seg.airlineLogoUrl" [alt]="seg.airlineName" class="segment-airline-logo" />
+                                  }
+                                  <strong class="segment-airline-name">{{ seg.airlineName }}</strong>
+                                  <span class="segment-flight-no">{{ seg.flightNumber }}</span>
+                                </div>
+                                <div class="segment-meta-badges">
+                                  <span class="segment-badge aircraft-badge">{{ seg.aircraft }}</span>
+                                  <span class="segment-badge class-badge">{{ policy?.fareClass || flight.fareClass || appliedSearch().cabinClass }}</span>
+                                  @if (flight.segments.length > 1) {
+                                    <span class="segment-badge stop-badge">Stop {{ idx + 1 }} of {{ flight.segments.length }}</span>
+                                  }
+                                </div>
+                              </div>
+
+                              <!-- Segment Route Row -->
+                              <div class="summary-route-row">
+                                <div class="point-box">
+                                  <span class="city">{{ seg.departureAirport.city }} ({{ seg.departureAirport.code }})</span>
+                                  <span class="time">{{ seg.departureTime }}</span>
+                                  <span class="date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
+                                  <span class="terminal">
+                                    {{ seg.departureAirport.name }}
+                                    @if (seg.departureAirport.terminal) {
+                                      ({{ formatTerminal(seg.departureAirport.terminal) }})
+                                    }
+                                  </span>
+                                </div>
+
+                                <div class="duration-box">
+                                  <span class="duration-bubble">{{ seg.durationMinutes | duration }}</span>
+                                  <span class="line"></span>
+                                  <span class="class-label">{{ flight.segments.length > 1 ? 'Flight ' + (idx + 1) : 'Non-Stop' }}</span>
+                                </div>
+
+                                <div class="point-box">
+                                  <span class="city">{{ seg.arrivalAirport.city }} ({{ seg.arrivalAirport.code }})</span>
+                                  <span class="time">{{ seg.arrivalTime }}</span>
+                                  <span class="date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
+                                  <span class="terminal">
+                                    {{ seg.arrivalAirport.name }}
+                                    @if (seg.arrivalAirport.terminal) {
+                                      ({{ formatTerminal(seg.arrivalAirport.terminal) }})
+                                    }
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <!-- Layover Divider Between Segments -->
+                            @if (!isLast) {
+                              <div class="segment-layover-bar">
+                                <div class="layover-main">
+                                  <span class="layover-icon">⏳</span>
+                                  <span class="layover-text">
+                                    Layover in <strong>{{ seg.arrivalAirport.city }} ({{ seg.arrivalAirport.code }})</strong>
+                                    @if (getLayoverTime(seg, flight.segments[idx + 1])) {
+                                      &bull; {{ getLayoverTime(seg, flight.segments[idx + 1]) }}
+                                    }
+                                  </span>
+                                </div>
+                                <span class="layover-note">Change of planes &bull; Re-check baggage may not be required</span>
+                              </div>
+                            }
+                          }
                         </div>
 
                         @if (!isPolicyLoading && (policy?.mealsIncluded || policy?.seatsIncluded)) {
@@ -880,24 +925,26 @@
                             </tr>
                           </thead>
                           <tbody>
-                            <tr>
-                              <td>
-                                <strong>{{ flight.segments[0].airlineName }} {{ flight.segments[0].flightNumber }}</strong>
-                                <br><small>{{ flight.segments[0].departureAirport.code }} &rarr; {{ flight.segments[flight.segments.length - 1].arrivalAirport.code }}</small>
-                              </td>
-                              <td>
-                                <div class="baggage-cell">
-                                  <span class="weight-tag">🧳 {{ isPolicyLoading ? '...' : (policy?.cabinBaggage || '...') }}</span>
-                                  <span class="pax-tag">{{ isPolicyLoading ? '' : 'per adult' }}</span>
-                                </div>
-                              </td>
-                              <td>
-                                <div class="baggage-cell">
-                                  <span class="weight-tag">🎒 {{ isPolicyLoading ? '...' : (policy?.checkInBaggage || '...') }}</span>
-                                  <span class="pax-tag">{{ isPolicyLoading ? '' : '(1 piece only) per adult' }}</span>
-                                </div>
-                              </td>
-                            </tr>
+                            @for (seg of flight.segments; track seg.flightNumber + $index) {
+                              <tr>
+                                <td>
+                                  <strong>{{ seg.airlineName }} {{ seg.flightNumber }}</strong>
+                                  <br><small>{{ seg.departureAirport.code }} &rarr; {{ seg.arrivalAirport.code }}</small>
+                                </td>
+                                <td>
+                                  <div class="baggage-cell">
+                                    <span class="weight-tag">🧳 {{ isPolicyLoading ? '...' : (policy?.cabinBaggage || '...') }}</span>
+                                    <span class="pax-tag">{{ isPolicyLoading ? '' : 'per adult' }}</span>
+                                  </div>
+                                </td>
+                                <td>
+                                  <div class="baggage-cell">
+                                    <span class="weight-tag">🎒 {{ isPolicyLoading ? '...' : (policy?.checkInBaggage || '...') }}</span>
+                                    <span class="pax-tag">{{ isPolicyLoading ? '' : '(1 piece only) per adult' }}</span>
+                                  </div>
+                                </td>
+                              </tr>
+                            }
                           </tbody>
                         </table>
 
