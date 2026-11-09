@@ -73,6 +73,9 @@ export interface FlightOffer {
   tracePrice?: string;
   traceSearch?: string;
   traceOption?: string;
+  trace_price?: string;
+  trace_search?: string;
+  trace_option?: string;
   source_type?: string;
   flighttype?: string;
   isLCC?: boolean;

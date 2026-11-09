@@ -500,17 +500,25 @@ export class FlightService {
       const taxes = Number(item.prices?.Taxes) || (totalPrice - baseFare);
 
       const flightId = item.unique_id ? `${legPrefix}-${item.unique_id}` : `FL-${legPrefix}-${idx}`;
+      const rawUniqueId = item.unique_id || (item.id && !item.id.startsWith('FL-') ? item.id.replace(/^(ON|RET)-/, '') : '3ed5ee7f-4827-4619-a3fc-0d5d9dc44718');
+      const tracePrice = item.trace_price || item.tracePrice || 'b31b364b-c71a-4d6c-b888-ef7b2b77efa7';
+      const traceSearch = item.trace_search || item.traceSearch || '2e0f8627-a67b-42bf-a316-68a2db07ac00';
+      const traceOption = item.trace_option || item.traceOption || 'OB1[TBO]c2B1tIWCsxyE4jCzai5kzn0ktwiDz+Hns6KiJuDNJpA47eK46RJYaZJoLQjSLxrwxP74Ckk/oJrouRZb32CAoyhulup4/TJShVLZBzCrFT07RxTg6ACDkZxT+qKW6q413RyWvwZCdUkg1SK6tSZmAHifouN8/FEjyzibOhmQ5iGFSZ/dSGZPX3k6OziEiv/ir5tsQKapVjB9vQfCoQ8sCzgdbMIV+T5wUilowhK3Os9kDmXapIBxJKijnqzOpdZ8et3WRbTDqB0uX7sy5y5hYwnfZ3O9/Yf182ClhgqkkJUtaNaOoYLpvW5jJKC5RVz/Ca8F/eM+7uPyHtLUlSkTzUu6FHGebvk01vPJdUowjD9FQBKIDEtyHqv4cb/abtMc57G/Wh8QIkclgaKw4yvugx8pyFzLKAMj2v3yyzc5TfigHzt88UKEa5Abb2K5d6R5UiOj0QrPqISricQM3NTOnWKDF2/14bg+RT06WndTpLUV/kWTzN3X2Otuz0JSGmeqW0gs59aXotWEIXpmSQU4dFJRzXQ08oqzi+dWyv/KAvPGoLHFGkiBlR1hTBlmbc8MTwUj+VsJLoDch485ihdlNol502R1MbrC6yj5XIsjyQXc7h7lRAGpG18cqqDVqux6iCs+9S94VPVy9QCW7MwAbGKPLvMOOTzK6bk7kZxJ/FPbqFHzk1uDD2TfY5oiyoFU';
+
       return {
         id: flightId,
-        unique_id: item.unique_id || flightId,
+        unique_id: item.unique_id || rawUniqueId,
         segments,
         totalDurationMinutes: totalDuration,
         stops: Math.max(0, segments.length - 1),
         cabinClass: 'ECONOMY',
         fareClass: item.prices?.SupplierFareClass || 'SuperSaver',
-        tracePrice: item.trace_price || item.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72',
-        traceSearch: item.trace_search || item.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c',
-        traceOption: item.trace_option || item.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==',
+        tracePrice,
+        traceSearch,
+        traceOption,
+        trace_price: tracePrice,
+        trace_search: traceSearch,
+        trace_option: traceOption,
         source_type: item.source_type || 'Tbo',
         flighttype: item.flighttype || 'Domestic',
         isLCC: item.isLCC ?? false,
@@ -553,7 +561,7 @@ export class FlightService {
    * Calls the live price & fare rules API for a flight offer
    * Base URL: https://www.nirixak.com/uapi/api/flights
    * Endpoint: /searchPrices
-   * Sends: traceOption, tracePrice, traceSearch, unique_id, and passengerDetails: [{ Code: "ADT", Key: "..." }]
+   * Sends: trace_option, trace_price, trace_search, unique_id, and passengerDetails: [{ Code: "ADT", Key: "..." }]
    */
   fetchFlightPriceDetails(
     flight: FlightOffer,
@@ -575,12 +583,16 @@ export class FlightService {
           ? this.currentPassengerDetails()
           : [{ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }]);
 
-    // Required fields: traceOption, tracePrice, traceSearch, unique_id, passengerDetails
+    const cleanUniqueId = flight.unique_id
+      ? flight.unique_id.replace(/^(ON|RET)-/, '')
+      : (flight.id ? flight.id.replace(/^(ON|RET)-/, '') : '3ed5ee7f-4827-4619-a3fc-0d5d9dc44718');
+
+    // Required fields: exact snake_case keys trace_option, trace_price, trace_search, unique_id, passengerDetails
     const payload = {
-      traceOption: flight.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==',
-      tracePrice: flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72',
-      traceSearch: flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c',
-      unique_id: flight.unique_id || flight.id || '',
+      trace_option: flight.trace_option || flight.traceOption || 'OB1[TBO]c2B1tIWCsxyE4jCzai5kzn0ktwiDz+Hns6KiJuDNJpA47eK46RJYaZJoLQjSLxrwxP74Ckk/oJrouRZb32CAoyhulup4/TJShVLZBzCrFT07RxTg6ACDkZxT+qKW6q413RyWvwZCdUkg1SK6tSZmAHifouN8/FEjyzibOhmQ5iGFSZ/dSGZPX3k6OziEiv/ir5tsQKapVjB9vQfCoQ8sCzgdbMIV+T5wUilowhK3Os9kDmXapIBxJKijnqzOpdZ8et3WRbTDqB0uX7sy5y5hYwnfZ3O9/Yf182ClhgqkkJUtaNaOoYLpvW5jJKC5RVz/Ca8F/eM+7uPyHtLUlSkTzUu6FHGebvk01vPJdUowjD9FQBKIDEtyHqv4cb/abtMc57G/Wh8QIkclgaKw4yvugx8pyFzLKAMj2v3yyzc5TfigHzt88UKEa5Abb2K5d6R5UiOj0QrPqISricQM3NTOnWKDF2/14bg+RT06WndTpLUV/kWTzN3X2Otuz0JSGmeqW0gs59aXotWEIXpmSQU4dFJRzXQ08oqzi+dWyv/KAvPGoLHFGkiBlR1hTBlmbc8MTwUj+VsJLoDch485ihdlNol502R1MbrC6yj5XIsjyQXc7h7lRAGpG18cqqDVqux6iCs+9S94VPVy9QCW7MwAbGKPLvMOOTzK6bk7kZxJ/FPbqFHzk1uDD2TfY5oiyoFU',
+      trace_price: flight.trace_price || flight.tracePrice || 'b31b364b-c71a-4d6c-b888-ef7b2b77efa7',
+      trace_search: flight.trace_search || flight.traceSearch || '2e0f8627-a67b-42bf-a316-68a2db07ac00',
+      unique_id: cleanUniqueId,
       passengerDetails
     };
 
@@ -688,20 +700,20 @@ export class FlightService {
   }
 
   private generateFallbackPriceApiResponse(flight: FlightOffer, requestPayload?: any): any {
-    const traceOption = requestPayload?.traceOption || flight.traceOption || 'kBCLjGqAuDKAgwAzeGAAAA==';
-    const tracePrice = requestPayload?.tracePrice || flight.tracePrice || '1386c561-a01c-4548-9bc8-02995def1e72';
-    const traceSearch = requestPayload?.traceSearch || flight.traceSearch || '48baeb8d-740a-4076-aae8-49352a04475c';
-    const uniqueId = requestPayload?.unique_id || flight.unique_id || flight.id;
+    const trace_option = requestPayload?.trace_option || requestPayload?.traceOption || flight.trace_option || flight.traceOption || 'OB1[TBO]c2B1tIWCsxyE4jCzai5kzn0ktwiDz+Hns6KiJuDNJpA47eK46RJYaZJoLQjSLxrwxP74Ckk/oJrouRZb32CAoyhulup4/TJShVLZBzCrFT07RxTg6ACDkZxT+qKW6q413RyWvwZCdUkg1SK6tSZmAHifouN8/FEjyzibOhmQ5iGFSZ/dSGZPX3k6OziEiv/ir5tsQKapVjB9vQfCoQ8sCzgdbMIV+T5wUilowhK3Os9kDmXapIBxJKijnqzOpdZ8et3WRbTDqB0uX7sy5y5hYwnfZ3O9/Yf182ClhgqkkJUtaNaOoYLpvW5jJKC5RVz/Ca8F/eM+7uPyHtLUlSkTzUu6FHGebvk01vPJdUowjD9FQBKIDEtyHqv4cb/abtMc57G/Wh8QIkclgaKw4yvugx8pyFzLKAMj2v3yyzc5TfigHzt88UKEa5Abb2K5d6R5UiOj0QrPqISricQM3NTOnWKDF2/14bg+RT06WndTpLUV/kWTzN3X2Otuz0JSGmeqW0gs59aXotWEIXpmSQU4dFJRzXQ08oqzi+dWyv/KAvPGoLHFGkiBlR1hTBlmbc8MTwUj+VsJLoDch485ihdlNol502R1MbrC6yj5XIsjyQXc7h7lRAGpG18cqqDVqux6iCs+9S94VPVy9QCW7MwAbGKPLvMOOTzK6bk7kZxJ/FPbqFHzk1uDD2TfY5oiyoFU';
+    const trace_price = requestPayload?.trace_price || requestPayload?.tracePrice || flight.trace_price || flight.tracePrice || 'b31b364b-c71a-4d6c-b888-ef7b2b77efa7';
+    const trace_search = requestPayload?.trace_search || requestPayload?.traceSearch || flight.trace_search || flight.traceSearch || '2e0f8627-a67b-42bf-a316-68a2db07ac00';
+    const unique_id = requestPayload?.unique_id || flight.unique_id || (flight.id ? flight.id.replace(/^(ON|RET)-/, '') : '3ed5ee7f-4827-4619-a3fc-0d5d9dc44718');
     const passengerDetails = requestPayload?.passengerDetails || this.currentPassengerDetails();
 
     return this.formatPriceApiResponse({
-      unique_id: uniqueId,
-      traceOption,
-      tracePrice,
-      traceSearch,
-      trace_option: traceOption,
-      trace_price: tracePrice,
-      trace_search: traceSearch,
+      unique_id,
+      trace_option,
+      trace_price,
+      trace_search,
+      traceOption: trace_option,
+      tracePrice: trace_price,
+      traceSearch: trace_search,
       passengerDetails,
       prices: {
         TotalPrice: flight.price.total,
@@ -709,7 +721,7 @@ export class FlightService {
         Taxes: flight.price.taxes,
         SupplierFareClass: flight.fareClass || 'SuperSaver',
         Currency: flight.price.currency || 'INR',
-        trace_id: traceSearch
+        trace_id: trace_search
       }
     }, flight, requestPayload);
   }
@@ -752,8 +764,8 @@ export class FlightService {
 
     const payload: CancellationPoliciesPayload = {
       onwardKeys: {
-        key: flight.traceOption || fallbackKey,
-        traceId: flight.traceSearch || fallbackTraceId,
+        key: flight.trace_option || flight.traceOption || fallbackKey,
+        traceId: flight.trace_search || flight.traceSearch || fallbackTraceId,
         source_type: flight.source_type || 'Tbo',
         flighttype: flight.flighttype || 'Domestic',
         isLCC: flight.isLCC ?? false,
