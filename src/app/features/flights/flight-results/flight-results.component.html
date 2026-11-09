@@ -1050,9 +1050,8 @@
                       <!-- 1. Fare Tiers Grid -->
                       <div class="fare-tiers-grid">
                         @for (tier of priceData.fareTiers; track tier.id) {
-                          <div class="fare-tier-box" [class.featured]="tier.id === 'flexi'">
+                          <div class="fare-tier-box">
                             <div class="tier-top">
-                              <span class="tier-badge">{{ tier.badge }}</span>
                               <h5 class="tier-name">{{ tier.tierName }}</h5>
                               <div class="tier-price-row">
                                 <span class="tier-amount">{{ tier.totalPrice | currencyFormat }}</span>
@@ -1064,23 +1063,13 @@
                               </div>
                             </div>
 
-                            <!-- Features List -->
-                            <ul class="tier-features-list">
-                              @for (feat of tier.features; track feat.text) {
-                                <li>
-                                  <span class="feat-icon">{{ feat.icon }}</span>
-                                  <span class="feat-text">{{ feat.text }}</span>
-                                </li>
-                              }
-                            </ul>
-
                             <!-- Book / Select Tier Button -->
                             <button
                               type="button"
                               class="btn-select-tier"
                               (click)="selectFareTierAndBook(flight, tier, $event)"
                             >
-                              BOOK {{ tier.tierName.toUpperCase() }}
+                              BOOK NOW
                             </button>
                           </div>
                         }
@@ -1389,8 +1378,8 @@
                                   <span class="tier-cost">{{ tier.totalPrice | currencyFormat }}</span>
                                 </div>
                                 <div class="tier-summary-text">
-                                  <span>🧳 {{ tier.features[0].text }}</span>
-                                  <span>❌ {{ tier.features[1].text }}</span>
+                                  <span>Base: {{ tier.baseFare | currencyFormat }}</span>
+                                  <span>Taxes: {{ tier.taxes | currencyFormat }}</span>
                                 </div>
                                 <button type="button" class="btn-select-sm" (click)="selectFareTierAndBook(flight, tier, $event)">
                                   Select
@@ -1639,8 +1628,8 @@
                                   <span class="tier-cost">{{ tier.totalPrice | currencyFormat }}</span>
                                 </div>
                                 <div class="tier-summary-text">
-                                  <span>🧳 {{ tier.features[0].text }}</span>
-                                  <span>❌ {{ tier.features[1].text }}</span>
+                                  <span>Base: {{ tier.baseFare | currencyFormat }}</span>
+                                  <span>Taxes: {{ tier.taxes | currencyFormat }}</span>
                                 </div>
                                 <button type="button" class="btn-select-sm" (click)="selectFareTierAndBook(flight, tier, $event)">
                                   Select

@@ -648,7 +648,7 @@ export class FlightService {
     const currency = firstFareObj.Currency || rawData.prices?.Currency || flight.price.currency || 'INR';
     const supplierFareClass = firstFare.SupplierFareClass || rawData.prices?.SupplierFareClass || flight.fareClass || 'Corporate Value';
 
-    // 3. Map real API fares into fareTiers
+    // 3. Map real API fares into fareTiers (pure API data, no static placeholders)
     let fareTiers: any[] = [];
     if (rawFares.length > 0) {
       fareTiers = rawFares.map((fItem: any, idx: number) => {
@@ -660,34 +660,16 @@ export class FlightService {
         const curr = itemFare.Currency || currency;
         const resultIndex = fItem.ResultIndex || '';
 
-        const isFlex = /flex/i.test(tierName);
-        const isClassic = /classic/i.test(tierName);
-        const isValue = /value/i.test(tierName);
-        const isCorporate = /corporate/i.test(tierName);
-
-        const badge = idx === 0
-          ? 'OFFICIAL FARE'
-          : (isFlex ? 'FLEXIBLE FARE' : (isClassic ? 'CLASSIC FARE' : (isCorporate ? 'CORPORATE VALUE' : 'VALUE DEAL')));
-
-        const features = [
-          { icon: '🧳', text: isFlex ? 'Cabin: 7 Kg | Check-in: 25 Kg' : 'Cabin: 7 Kg | Check-in: 15 Kg' },
-          { icon: isFlex ? '✓' : (isCorporate ? '⚡' : '❌'), text: isFlex ? 'Zero cancellation fee' : (isCorporate ? 'Corporate cancellation terms' : 'Cancellation fees apply') },
-          { icon: '🔄', text: isFlex ? 'Free date change' : 'Date change fee applies' },
-          { icon: '💺', text: isFlex || isCorporate ? 'Seat selection included' : 'Standard seats available' },
-          { icon: '🍱', text: isFlex || isCorporate ? 'Complimentary meal' : 'Meals chargeable' }
-        ];
-
         return {
           id: `tier-${idx}-${tierName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
           tierName,
           fareClass: tierName,
-          badge,
           totalPrice: totPrice,
           baseFare: bFare,
           taxes: tTax,
           currency: curr,
           resultIndex,
-          features
+          features: []
         };
       });
     } else {
@@ -696,16 +678,11 @@ export class FlightService {
           id: 'tier-0-standard',
           tierName: supplierFareClass || 'Standard Fare',
           fareClass: supplierFareClass,
-          badge: 'BEST VALUE',
           totalPrice,
           baseFare,
           taxes,
           currency,
-          features: [
-            { icon: '🧳', text: `Cabin: ${flight.baggageAllowance.cabin} | Check-in: ${flight.baggageAllowance.checkIn}` },
-            { icon: '❌', text: 'Cancellation fee applies' },
-            { icon: '🔄', text: 'Date change charges apply' }
-          ]
+          features: []
         }
       ];
     }
