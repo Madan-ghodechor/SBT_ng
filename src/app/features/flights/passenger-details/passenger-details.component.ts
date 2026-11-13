@@ -50,6 +50,9 @@ export class PassengerDetailsComponent implements OnInit {
   readonly keyGenerationStatus = signal<string | null>(null);
   readonly ssrPayload = signal<FlightSsrPayload | null>(null);
 
+  // Stepper Sub-step state: First take passenger details, then call seat map
+  readonly currentStep = signal<'passengers' | 'seats'>('passengers');
+
   // Seat Map API State (POST https://www.nirixak.com/uapi/api/flights/seatMapRequest)
   readonly showSeatMapSection = signal<boolean>(false);
   readonly isSeatMapLoading = this.flightService.isSeatMapLoading;
@@ -280,12 +283,12 @@ export class PassengerDetailsComponent implements OnInit {
   /**
    * Called to request the seat map from the API:
    * POST https://www.nirixak.com/uapi/api/flights/seatMapRequest
-   * Pre-requisite: Traveller form details (Prefix, First, Last, Email, ContactNo with Phone Lib, Gender, DOB)
+   * Pre-requisite: First take passenger details (Prefix, First, Last, Email, ContactNo with Phone Lib, Gender, DOB)
+   * Then advance stepper to Seat Selection and call the live seat map API.
    */
-  openSeatMap(): void {
+  proceedToSeatMap(): void {
     if (this.passengerForm.invalid) {
       this.passengerForm.markAllAsTouched();
-      alert('Please fill all required traveller details (Prefix, First Name, Last Name, Gender, Date of Birth & Email) before requesting the Seat Map.');
       return;
     }
 
@@ -326,19 +329,68 @@ export class PassengerDetailsComponent implements OnInit {
 
     this.seatMapPayload.set(payload);
     this.showSeatMapSection.set(true);
+    this.currentStep.set('seats');
 
-    // Call seatMapRequest API
-    this.flightService.seatMapRequest(payload).subscribe({
-      next: (response) => {
-        // SeatMapComponent will automatically pick up seatMapResponse from flightService
+    // Check if seats are already available from TBO makePriceRequest
+    const existingSeats = this.flightService.seatMapResponse();
+    const hasExistingSeatDynamic = existingSeats?.SeatDynamic ||
+      existingSeats?.onward?.FlightSSR_Response?.SeatDynamic ||
+      existingSeats?.FlightSSR_Response?.SeatDynamic;
+
+    const rawSource = this.ssrPayload()?.onwardKeys?.source_type || this.selectedFlight()?.source_type || '';
+    const isUapi = String(rawSource).toUpperCase().includes('UAPI');
+
+    // Only make the live POST /seatMapRequest call if it's UAPI or if TBO did not return SeatDynamic
+    if (isUapi || !hasExistingSeatDynamic) {
+      this.flightService.seatMapRequest(payload).subscribe({
+        next: (response) => {
+          // SeatMapComponent will automatically pick up seatMapResponse from flightService
+        }
+      });
+    }
+
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  backToPassengers(): void {
+    this.currentStep.set('passengers');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  backToFlightDetails(): void {
+    const flight = this.selectedFlight();
+    const flightId = this.flightId() || flight?.id || 'FL-101';
+    this.router.navigate(['/flights/details', flightId], {
+      state: {
+        flight: flight,
+        ssrPayload: this.ssrPayload() || this.flightService.getSsrPayload(),
+        selectedTier: this.flightService.getSelectedFareTier()
       }
     });
+  }
 
-    // Smoothly scroll down to the Seat Map section
-    setTimeout(() => {
-      const el = document.getElementById('seat-map-section');
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 200);
+  onPrevStep(): void {
+    if (this.currentStep() === 'seats') {
+      this.backToPassengers();
+    } else {
+      this.backToFlightDetails();
+    }
+  }
+
+  onNextStep(): void {
+    if (this.currentStep() === 'passengers') {
+      this.proceedToSeatMap();
+    } else {
+      this.proceedToBooking();
+    }
+  }
+
+  openSeatMap(): void {
+    this.proceedToSeatMap();
   }
 
   onSeatSelectionChanged(event: {

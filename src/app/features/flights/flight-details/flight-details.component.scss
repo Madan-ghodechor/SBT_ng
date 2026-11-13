@@ -5,6 +5,92 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   color: #1e293b;
 
+  // MakeMyTrip Stepper with Prev & Next Controls
+  .mmt-stepper-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+
+    .btn-stepper-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.7rem 1.15rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      white-space: nowrap;
+
+      &:hover:not(:disabled) {
+        background: #f8fafc;
+        border-color: #94a3b8;
+        color: #0f172a;
+        transform: translateY(-1px);
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+      }
+
+      &:active:not(:disabled) {
+        transform: translateY(0);
+      }
+
+      &.prev {
+        color: #475569;
+        &:hover:not(:disabled) {
+          border-color: #64748b;
+        }
+      }
+
+      &.next {
+        background: linear-gradient(93deg, #0084ff, #0056b3);
+        color: #ffffff;
+        border: 1px solid #0056b3;
+
+        &:hover:not(:disabled) {
+          background: linear-gradient(93deg, #0077e6, #004494);
+          box-shadow: 0 4px 12px rgba(0, 132, 255, 0.3);
+        }
+      }
+
+      &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        transform: none !important;
+        box-shadow: none !important;
+      }
+
+      .nav-arrow {
+        font-size: 1.05rem;
+        line-height: 1;
+      }
+    }
+
+    .mmt-stepper-bar {
+      flex: 1;
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 820px) {
+      flex-wrap: wrap;
+      .mmt-stepper-bar {
+        order: -1;
+        width: 100%;
+        overflow-x: auto;
+      }
+      .btn-stepper-nav {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+  }
+
   // MakeMyTrip Stepper
   .mmt-stepper-bar {
     display: flex;
@@ -85,6 +171,106 @@
 
     @media (max-width: 960px) {
       grid-template-columns: 1fr;
+    }
+  }
+
+  // Bottom Stepper Navigation Footer
+  .stepper-nav-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem 1.5rem;
+    margin-top: 1.5rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+
+    .btn-step-prev {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.25rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        background: #f1f5f9;
+        border-color: #94a3b8;
+        color: #0f172a;
+        transform: translateX(-2px);
+      }
+    }
+
+    .step-indicator-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 0.4rem 0.9rem;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+
+      .pill-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #0284c7;
+        animation: pulse-dot 2s infinite ease-in-out;
+      }
+    }
+
+    .btn-step-next {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.8rem 1.5rem;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(93deg, #0084ff, #0056b3);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 3px 10px rgba(0, 132, 255, 0.25);
+
+      &:hover:not(:disabled) {
+        background: linear-gradient(93deg, #0077e6, #004494);
+        box-shadow: 0 5px 14px rgba(0, 132, 255, 0.35);
+        transform: translateX(2px);
+      }
+
+      &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      flex-direction: column;
+      align-items: stretch;
+
+      .btn-step-prev, .btn-step-next {
+        justify-content: center;
+        width: 100%;
+      }
+
+      .step-indicator-pill {
+        align-self: center;
+      }
     }
   }
 
@@ -298,6 +484,65 @@
       }
     }
 
+    .multi-segment-details {
+      margin: 1rem 0;
+      padding: 0.75rem 1rem;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+
+      .segment-leg-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.4rem 0;
+        font-size: 0.85rem;
+
+        .leg-carrier {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          color: #1e293b;
+
+          .leg-craft {
+            font-size: 0.75rem;
+            color: #64748b;
+          }
+        }
+
+        .leg-route {
+          display: flex;
+          align-items: center;
+          gap: 0.4rem;
+          color: #334155;
+          font-weight: 600;
+
+          .arrow {
+            color: #94a3b8;
+          }
+
+          .leg-duration {
+            font-weight: 400;
+            color: #64748b;
+            font-size: 0.78rem;
+          }
+        }
+      }
+
+      .layover-banner {
+        margin: 0.4rem 0;
+        padding: 0.35rem 0.75rem;
+        background: #fef3c7;
+        color: #92400e;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+    }
+
     .included-baggage-bar {
       display: flex;
       align-items: center;
@@ -488,444 +733,38 @@
           line-height: 1.5;
         }
       }
-    }
 
-    // TAB 1: SEAT MAP STYLES
-    .seat-tab-content {
-      .seat-live-api-banner {
+      .addons-loading-box {
         display: flex;
+        flex-direction: column;
         align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%);
-        border: 1px solid #bfdbfe;
-        border-radius: 10px;
-        padding: 0.9rem 1.25rem;
-        margin-bottom: 1.25rem;
-        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: 3rem 1.5rem;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        margin: 1rem 0;
 
-        .banner-left {
-          display: flex;
-          align-items: center;
-          gap: 0.85rem;
-          flex-wrap: wrap;
-
-          .banner-badge {
-            background: #0084ff;
-            color: #ffffff;
-            font-size: 0.72rem;
-            font-weight: 700;
-            padding: 0.3rem 0.6rem;
-            border-radius: 6px;
-            letter-spacing: 0.5px;
-          }
-
-          .banner-text {
-            strong {
-              display: block;
-              font-size: 0.92rem;
-              color: #0f172a;
-            }
-            p {
-              margin: 0;
-              font-size: 0.8rem;
-              color: #475569;
-            }
-          }
-        }
-
-        .btn-goto-travelers {
-          background: linear-gradient(93deg, #53b2fe, #065af3);
-          color: #ffffff;
-          border: none;
-          font-weight: 700;
-          font-size: 0.85rem;
-          padding: 0.65rem 1.25rem;
-          border-radius: 8px;
-          cursor: pointer;
-          box-shadow: 0 2px 6px rgba(6, 90, 243, 0.25);
-          transition: all 0.2s ease;
-
-          &:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(6, 90, 243, 0.35);
-          }
-        }
-      }
-
-      .seat-map-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        flex-wrap: wrap;
-        gap: 1rem;
-        margin-bottom: 1.25rem;
-
-        .seat-instruction {
-          h4 {
-            margin: 0 0 0.2rem 0;
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: #0f172a;
-          }
-          p {
-            margin: 0;
-            font-size: 0.82rem;
-            color: #64748b;
-          }
-        }
-
-        .seat-legend-bar {
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          flex-wrap: wrap;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          padding: 0.5rem 1rem;
-          border-radius: 8px;
-
-          .legend-item {
-            display: flex;
-            align-items: center;
-            gap: 0.35rem;
-            font-size: 0.75rem;
-            color: #475569;
-            font-weight: 500;
-
-            .seat-sample {
-              width: 18px;
-              height: 18px;
-              border-radius: 4px;
-              display: inline-flex;
-              align-items: center;
-              justify-content: center;
-              font-size: 0.65rem;
-              font-weight: 800;
-
-              &.seat-free {
-                background: #ffffff;
-                border: 2px solid #10b981;
-              }
-              &.seat-standard {
-                background: #f0f9ff;
-                border: 2px solid #0284c7;
-              }
-              &.seat-legroom {
-                background: #faf5ff;
-                border: 2px solid #7c3aed;
-              }
-              &.seat-occupied {
-                background: #e2e8f0;
-                border: 1px solid #cbd5e1;
-                color: #94a3b8;
-              }
-              &.seat-selected {
-                background: linear-gradient(93deg, #53b2fe, #065af3);
-                color: #ffffff;
-                border: 2px solid #065af3;
-              }
-            }
-          }
-        }
-      }
-
-      .seat-selection-banner {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        background: #eff6ff;
-        border: 1px solid #bfdbfe;
-        border-left: 4px solid #0084ff;
-        padding: 0.75rem 1rem;
-        border-radius: 8px;
-        margin-bottom: 1.25rem;
-
-        .banner-left {
-          display: flex;
-          align-items: center;
-          gap: 0.6rem;
-
-          .banner-icon {
-            font-size: 1.3rem;
-          }
-
-          .banner-text {
-            display: flex;
-            flex-direction: column;
-
-            strong {
-              font-size: 0.88rem;
-              color: #0f172a;
-            }
-
-            span {
-              font-size: 0.78rem;
-              color: #0284c7;
-              font-weight: 600;
-            }
-          }
-        }
-
-        .btn-clear-seat {
-          background: #fee2e2;
-          color: #dc2626;
-          border: none;
-          font-size: 0.75rem;
-          font-weight: 700;
-          padding: 0.35rem 0.75rem;
-          border-radius: 6px;
-          cursor: pointer;
-
-          &:hover {
-            background: #fca5a5;
-          }
-        }
-      }
-
-      // Aircraft Cabin Graphic
-      .aircraft-container {
-        max-width: 440px;
-        margin: 0 auto;
-        background: #ffffff;
-        border: 2px solid #cbd5e1;
-        border-radius: 40px 40px 16px 16px;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-        padding-bottom: 1.5rem;
-        position: relative;
-
-        .aircraft-nose {
-          height: 70px;
-          background: linear-gradient(180deg, #e2e8f0 0%, #ffffff 100%);
-          border-radius: 38px 38px 0 0;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          border-bottom: 1px solid #cbd5e1;
-
-          .cockpit-window {
-            width: 48px;
-            height: 14px;
-            background: #475569;
-            border-radius: 12px 12px 2px 2px;
-            margin-bottom: 0.35rem;
-          }
-
-          .aircraft-type-title {
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-          }
-        }
-
-        .galley-exit-row {
-          background: #f1f5f9;
-          font-size: 0.65rem;
-          font-weight: 700;
-          color: #94a3b8;
-          text-align: center;
-          padding: 0.35rem 0;
-          letter-spacing: 1px;
-          border-bottom: 1px dashed #cbd5e1;
-
-          &.rear {
-            border-top: 1px dashed #cbd5e1;
-            border-bottom: none;
-            margin-top: 1rem;
-          }
-        }
-
-        .seat-column-headers {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 0.75rem 1rem 0.5rem;
-          background: #f8fafc;
-          border-bottom: 1px solid #e2e8f0;
-
-          .col-left, .col-right {
-            display: flex;
-            gap: 8px;
-            width: 145px;
-            justify-content: space-between;
-
-            .col-letter {
-              font-size: 0.68rem;
-              font-weight: 700;
-              color: #64748b;
-              width: 40px;
-              text-align: center;
-            }
-          }
-
-          .aisle-spacer {
-            font-size: 0.65rem;
-            font-weight: 700;
-            color: #94a3b8;
-            letter-spacing: 1px;
-          }
-        }
-
-        .seat-rows-list {
-          padding: 0.75rem 1rem;
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-          max-height: 520px;
-          overflow-y: auto;
-
-          .aircraft-row {
-            display: flex;
-            flex-direction: column;
-
-            &.exit-row {
-              background: #fffbeb;
-              border-radius: 8px;
-              padding: 4px 6px;
-              border: 1px dashed #f59e0b;
-              margin: 4px 0;
-
-              .exit-row-banner {
-                font-size: 0.65rem;
-                font-weight: 800;
-                color: #b45309;
-                text-align: center;
-                padding-bottom: 4px;
-                letter-spacing: 0.5px;
-              }
-            }
-
-            .row-seats-wrapper {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-
-              .seat-cluster {
-                display: flex;
-                gap: 8px;
-                width: 145px;
-                justify-content: space-between;
-              }
-
-              .row-number-pill {
-                width: 32px;
-                text-align: center;
-                font-size: 0.72rem;
-                font-weight: 700;
-                color: #64748b;
-                background: #f1f5f9;
-                border-radius: 4px;
-                padding: 2px 0;
-              }
-            }
-          }
-        }
-
-        // Individual Airplane Chair Button
-        .seat-chair {
-          width: 40px;
-          height: 44px;
-          border-radius: 6px 6px 4px 4px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          border: 2px solid transparent;
-          background: #ffffff;
-          padding: 2px;
-          transition: all 0.15s ease;
-          position: relative;
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-
-          .seat-code {
-            font-size: 0.72rem;
-            font-weight: 800;
-            line-height: 1;
-          }
-
-          .seat-cost {
-            font-size: 0.62rem;
-            font-weight: 600;
-            margin-top: 2px;
-            line-height: 1;
-          }
-
-          &.seat-free {
-            border-color: #10b981;
-            color: #065f46;
-            background: #f0fdf4;
-
-            &:hover {
-              transform: translateY(-2px);
-              box-shadow: 0 3px 6px rgba(16, 185, 129, 0.25);
-            }
-          }
-
-          &.seat-standard {
-            border-color: #0284c7;
-            color: #0369a1;
-            background: #f0f9ff;
-
-            &:hover {
-              transform: translateY(-2px);
-              box-shadow: 0 3px 6px rgba(2, 132, 199, 0.25);
-            }
-          }
-
-          &.seat-legroom {
-            border-color: #7c3aed;
-            color: #5b21b6;
-            background: #faf5ff;
-
-            &:hover {
-              transform: translateY(-2px);
-              box-shadow: 0 3px 6px rgba(124, 58, 237, 0.25);
-            }
-          }
-
-          &.seat-occupied {
-            background: #f1f5f9;
-            border-color: #cbd5e1;
-            color: #94a3b8;
-            cursor: not-allowed;
-            box-shadow: none;
-            opacity: 0.7;
-
-            .seat-cost {
-              color: #dc2626;
-            }
-          }
-
-          &.seat-selected {
-            background: linear-gradient(93deg, #53b2fe, #065af3) !important;
-            border-color: #004ecc !important;
-            color: #ffffff !important;
-            transform: scale(1.08);
-            box-shadow: 0 4px 12px rgba(6, 90, 243, 0.4) !important;
-            z-index: 2;
-
-            .seat-cost {
-              color: #ffffff !important;
-              font-weight: 800;
-            }
-          }
-        }
-
-        .aircraft-tail {
+        .mini-spinner {
           width: 24px;
-          height: 14px;
-          margin: 0.5rem auto 0;
-          background: #cbd5e1;
-          clip-path: polygon(50% 100%, 0 0, 100% 0);
+          height: 24px;
+          border: 3px solid #cbd5e1;
+          border-top-color: #0084ff;
+          border-radius: 50%;
+          animation: spin 0.8s linear infinite;
+        }
+
+        p {
+          margin: 0;
+          font-size: 0.88rem;
+          color: #64748b;
+          font-weight: 500;
         }
       }
     }
 
-    // TAB 2: EXCESS BAGGAGE STYLES
+    // TAB 1: EXCESS BAGGAGE STYLES
     .baggage-tab-content {
       .baggage-grid {
         display: grid;
@@ -1314,6 +1153,57 @@
             }
           }
         }
+
+        &.detailed-terms-card {
+          .detailed-fare-html {
+            font-size: 0.82rem;
+            color: #334155;
+            line-height: 1.6;
+            max-height: 350px;
+            overflow-y: auto;
+            background: #ffffff;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 0.75rem 0;
+              font-size: 0.8rem;
+
+              th, td {
+                border: 1px solid #cbd5e1;
+                padding: 0.45rem 0.65rem;
+                text-align: left;
+              }
+
+              th {
+                background: #f1f5f9;
+                font-weight: 700;
+                color: #1e293b;
+              }
+            }
+
+            fieldset {
+              border: 1px solid #cbd5e1;
+              border-radius: 6px;
+              padding: 0.75rem 1rem;
+              margin: 0.75rem 0;
+
+              legend {
+                font-weight: 700;
+                padding: 0 0.4rem;
+                color: #0f172a;
+              }
+            }
+
+            ul {
+              margin: 0.4rem 0 0.4rem 1.25rem;
+              padding: 0;
+            }
+          }
+        }
       }
     }
   }
@@ -1381,6 +1271,12 @@
               &.verified {
                 background: #dcfce7;
                 color: #15803d;
+              }
+
+              &.failed,
+              &.expired {
+                background: #fee2e2;
+                color: #b91c1c;
               }
             }
           }
@@ -1690,11 +1586,63 @@
         }
       }
 
-      // Proceed Button With Theme Login Gradient
+      // Proceed Box with Stepper Controls
       .proceed-box {
         display: flex;
         flex-direction: column;
         gap: 0.6rem;
+
+        .sidebar-stepper-controls {
+          display: flex;
+          gap: 0.6rem;
+          width: 100%;
+
+          .btn-sidebar-prev {
+            flex: 0 0 76px;
+            padding: 0.85rem 0.6rem;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #475569;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+
+            &:hover {
+              background: #f1f5f9;
+              border-color: #94a3b8;
+              color: #0f172a;
+            }
+          }
+
+          .btn-sidebar-next {
+            flex: 1;
+            padding: 0.85rem 0.9rem;
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #ffffff;
+            background: linear-gradient(93deg, #53b2fe, #065af3);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: 0.4px;
+            box-shadow: 0 3px 10px rgba(6, 90, 243, 0.25);
+            text-align: center;
+
+            &:hover {
+              background: linear-gradient(93deg, #3fa5fc, #044ecc);
+              box-shadow: 0 5px 14px rgba(6, 90, 243, 0.35);
+              transform: translateY(-1px);
+            }
+
+            &:active {
+              transform: translateY(0);
+            }
+          }
+        }
 
         .btn-proceed-theme {
           width: 100%;
@@ -1751,4 +1699,240 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+@keyframes pulse-dot {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.7; }
+}
+
+// -------------------------------------------------------------
+// FARE FAILED / SESSION EXPIRED MODAL
+// -------------------------------------------------------------
+.fare-failed-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+  padding: 1.25rem;
+  animation: modalFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fare-failed-modal-card {
+  position: relative;
+  background: #ffffff;
+  border-radius: 1.25rem;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.45), 0 0 0 1px rgba(239, 68, 68, 0.18);
+  overflow: hidden;
+  text-align: center;
+  animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+
+  .modal-close-btn {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.85);
+    color: #475569;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    z-index: 2;
+
+    &:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+      transform: scale(1.05);
+    }
+  }
+
+  .modal-top-accent {
+    background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+    padding: 2rem 1.5rem 1.25rem;
+    display: flex;
+    justify-content: center;
+    border-bottom: 1px solid #fecaca;
+
+    .modal-icon-wrapper {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.25);
+      border: 3px solid #fca5a5;
+      animation: alertPulse 2s infinite ease-in-out;
+
+      .alert-icon {
+        font-size: 2.25rem;
+        line-height: 1;
+      }
+    }
+  }
+
+  .modal-body {
+    padding: 1.5rem 2rem 2rem;
+
+    .modal-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 0.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .modal-desc {
+      font-size: 0.95rem;
+      color: #334155;
+      margin: 0 0 1rem;
+      line-height: 1.5;
+    }
+
+    .modal-session-box {
+      background: #fef2f2;
+      border: 1px solid #fee2e2;
+      border-left: 4px solid #ef4444;
+      border-radius: 8px;
+      padding: 0.85rem 1.25rem;
+      text-align: center;
+      margin: 0 auto 1.25rem;
+
+      .session-status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #b91c1c;
+        margin-bottom: 4px;
+
+        .dot-expired {
+          color: #ef4444;
+          font-size: 0.85rem;
+          animation: pulse-dot 1.5s infinite ease-in-out;
+        }
+      }
+
+      .session-status-sub {
+        font-size: 0.84rem;
+        color: #7f1d1d;
+        margin: 0;
+        line-height: 1.45;
+      }
+    }
+
+    .modal-countdown-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5f9;
+      border-radius: 9999px;
+      padding: 5px 14px;
+      font-size: 0.8rem;
+      color: #475569;
+      margin-bottom: 1.5rem;
+
+      .timer-icon {
+        font-size: 0.9rem;
+      }
+
+      strong {
+        color: #0f172a;
+      }
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+
+      .btn-modal-primary {
+        background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+        color: #ffffff;
+        border: none;
+        border-radius: 0.75rem;
+        padding: 0.85rem 1.5rem;
+        font-size: 0.95rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+        transition: all 0.2s ease;
+
+        &:hover {
+          background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+          box-shadow: 0 6px 16px rgba(2, 132, 199, 0.4);
+          transform: translateY(-1px);
+        }
+
+        &:active {
+          transform: translateY(0);
+        }
+
+        .btn-icon {
+          font-size: 1.1rem;
+        }
+      }
+
+      .btn-modal-secondary {
+        background: transparent;
+        color: #64748b;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        padding: 0.7rem 1.5rem;
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+
+        &:hover {
+          background: #f8fafc;
+          color: #1e293b;
+          border-color: #94a3b8;
+        }
+      }
+    }
+  }
+}
+
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes alertPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+  100% { transform: scale(1); }
 }

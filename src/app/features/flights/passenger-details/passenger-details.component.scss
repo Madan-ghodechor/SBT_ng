@@ -5,6 +5,92 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   color: #1e293b;
 
+  // MakeMyTrip Stepper with Prev & Next Controls
+  .mmt-stepper-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+
+    .btn-stepper-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.7rem 1.15rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      white-space: nowrap;
+
+      &:hover:not(:disabled) {
+        background: #f8fafc;
+        border-color: #94a3b8;
+        color: #0f172a;
+        transform: translateY(-1px);
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+      }
+
+      &:active:not(:disabled) {
+        transform: translateY(0);
+      }
+
+      &.prev {
+        color: #475569;
+        &:hover:not(:disabled) {
+          border-color: #64748b;
+        }
+      }
+
+      &.next {
+        background: linear-gradient(93deg, #0084ff, #0056b3);
+        color: #ffffff;
+        border: 1px solid #0056b3;
+
+        &:hover:not(:disabled) {
+          background: linear-gradient(93deg, #0077e6, #004494);
+          box-shadow: 0 4px 12px rgba(0, 132, 255, 0.3);
+        }
+      }
+
+      &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        transform: none !important;
+        box-shadow: none !important;
+      }
+
+      .nav-arrow {
+        font-size: 1.05rem;
+        line-height: 1;
+      }
+    }
+
+    .mmt-stepper-bar {
+      flex: 1;
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 820px) {
+      flex-wrap: wrap;
+      .mmt-stepper-bar {
+        order: -1;
+        width: 100%;
+        overflow-x: auto;
+      }
+      .btn-stepper-nav {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+  }
+
   // MakeMyTrip Stepper
   .mmt-stepper-bar {
     display: flex;
@@ -127,6 +213,106 @@
     padding: 1.25rem 1.5rem;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
     margin-bottom: 1.5rem;
+  }
+
+  // Stepper Navigation Footer
+  .stepper-nav-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem 1.5rem;
+    margin-top: 1.5rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+
+    .btn-step-prev {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.25rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        background: #f1f5f9;
+        border-color: #94a3b8;
+        color: #0f172a;
+        transform: translateX(-2px);
+      }
+    }
+
+    .step-indicator-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 0.4rem 0.9rem;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+
+      .pill-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #0284c7;
+        animation: pulse-dot 2s infinite ease-in-out;
+      }
+    }
+
+    .btn-step-next {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.8rem 1.5rem;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(93deg, #0084ff, #0056b3);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 3px 10px rgba(0, 132, 255, 0.25);
+
+      &:hover:not(:disabled) {
+        background: linear-gradient(93deg, #0077e6, #004494);
+        box-shadow: 0 5px 14px rgba(0, 132, 255, 0.35);
+        transform: translateX(2px);
+      }
+
+      &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      flex-direction: column;
+      align-items: stretch;
+
+      .btn-step-prev, .btn-step-next {
+        justify-content: center;
+        width: 100%;
+      }
+
+      .step-indicator-pill {
+        align-self: center;
+      }
+    }
   }
 
   // Contact Information Card
@@ -348,11 +534,11 @@
 
             code {
               background: #ffffff;
-              padding: 1px 4px;
+              padding: 2px 6px;
               border-radius: 4px;
-              font-size: 0.75rem;
-              color: #0284c7;
               border: 1px solid #cbd5e1;
+              color: #0369a1;
+              font-size: 0.75rem;
             }
           }
         }
@@ -362,44 +548,321 @@
         background: linear-gradient(93deg, #53b2fe, #065af3);
         color: #ffffff;
         border: none;
-        padding: 0.85rem 1.5rem;
-        border-radius: 10px;
-        font-size: 0.92rem;
+        padding: 0.85rem 1.6rem;
+        border-radius: 8px;
         font-weight: 800;
+        font-size: 0.92rem;
         cursor: pointer;
-        box-shadow: 0 4px 15px rgba(6, 90, 243, 0.35);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        box-shadow: 0 4px 12px rgba(6, 90, 243, 0.25);
         transition: all 0.2s ease;
-        white-space: nowrap;
 
         &:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 6px 20px rgba(6, 90, 243, 0.45);
+          transform: translateY(-1px);
+          box-shadow: 0 6px 16px rgba(6, 90, 243, 0.35);
         }
 
         &:disabled {
           opacity: 0.7;
           cursor: not-allowed;
-          transform: none;
+        }
+      }
+    }
+  }
+
+  // Step 3 Action Card: Proceed to Seat Map
+  .step-proceed-card {
+    background: linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%);
+    border: 1.5px solid #93c5fd;
+    padding: 1.25rem 1.5rem;
+    margin-top: 1rem;
+
+    .proceed-banner-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+
+      .banner-info {
+        h4 {
+          margin: 0 0 0.25rem 0;
+          font-size: 1.1rem;
+          color: #0f172a;
+          font-weight: 800;
+        }
+        p {
+          margin: 0;
+          font-size: 0.82rem;
+          color: #475569;
+          code {
+            background: #ffffff;
+            padding: 1px 6px;
+            border-radius: 4px;
+            border: 1px solid #cbd5e1;
+            font-size: 0.78rem;
+          }
+        }
+      }
+
+      .btn-proceed-to-seats {
+        background: linear-gradient(93deg, #53b2fe, #065af3);
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 0.95rem;
+        padding: 0.85rem 1.8rem;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(6, 90, 243, 0.25);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+        &:hover:not(:disabled) {
+          transform: translateY(-1px);
+          box-shadow: 0 6px 16px rgba(6, 90, 243, 0.35);
         }
 
-        .mini-spin {
-          display: inline-block;
-          width: 14px;
-          height: 14px;
-          border: 2px solid #ffffff;
-          border-top-color: transparent;
-          border-radius: 50%;
-          animation: spin 0.8s linear infinite;
-          vertical-align: middle;
-          margin-right: 4px;
+        &:disabled {
+          opacity: 0.7;
+          cursor: not-allowed;
         }
       }
     }
 
+    .form-validation-warning {
+      margin-top: 0.85rem;
+      padding: 0.6rem 0.85rem;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: #b91c1c;
+      font-weight: 600;
+    }
+  }
+
+  // Step 4: Confirmed Travellers Summary Banner
+  .confirmed-travellers-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+
+    .confirmed-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px solid #f1f5f9;
+
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+
+        h4 {
+          margin: 0 0 0.15rem 0;
+          font-size: 1.05rem;
+          color: #0f172a;
+          font-weight: 800;
+        }
+
+        .sub {
+          font-size: 0.78rem;
+          color: #64748b;
+        }
+      }
+
+      .btn-edit-travellers {
+        background: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: #0369a1;
+        padding: 0.4rem 0.85rem;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+
+        &:hover {
+          background: #e0f2fe;
+          border-color: #7dd3fc;
+        }
+      }
+    }
+
+    .travellers-pill-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+
+      .pax-pill {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.6rem 1rem;
+
+        .pax-idx {
+          width: 22px;
+          height: 22px;
+          border-radius: 50%;
+          background: #0084ff;
+          color: #ffffff;
+          font-size: 0.72rem;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          margin-right: 0.65rem;
+        }
+
+        .pax-details {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+
+          strong {
+            font-size: 0.88rem;
+            color: #0f172a;
+          }
+
+          small {
+            font-size: 0.75rem;
+            color: #64748b;
+          }
+        }
+
+        .seat-tag {
+          font-size: 0.78rem;
+          font-weight: 700;
+          padding: 0.25rem 0.65rem;
+          border-radius: 6px;
+
+          &.assigned {
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #86efac;
+          }
+
+          &.unassigned {
+            background: #f1f5f9;
+            color: #64748b;
+            border: 1px solid #cbd5e1;
+          }
+        }
+      }
+    }
+  }
+
+  // Step 4 Actions Bar
+  .seatmap-step-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid #e2e8f0;
+
+    .btn-back-to-pax {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+        transform: translateX(-2px);
+      }
+    }
+
+    .step-indicator-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 0.4rem 0.9rem;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+
+      .pill-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #0284c7;
+        animation: pulse-dot 2s infinite ease-in-out;
+      }
+    }
+
+    .right-btn-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+
+      .btn-skip-seats {
+        background: transparent;
+        border: 1px solid #cbd5e1;
+        color: #64748b;
+        font-weight: 600;
+        font-size: 0.85rem;
+        padding: 0.75rem 1.15rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+
+        &:hover {
+          background: #f8fafc;
+          color: #0f172a;
+        }
+      }
+
+      .btn-confirm-seats {
+        background: linear-gradient(93deg, #53b2fe, #065af3);
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 0.95rem;
+        padding: 0.75rem 1.8rem;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 12px rgba(6, 90, 243, 0.25);
+
+        &:hover {
+          box-shadow: 0 6px 16px rgba(6, 90, 243, 0.35);
+          transform: translateY(-1px);
+        }
+      }
+    }
+  }
+
+  .seat-debug-card {
+    margin-top: 1.25rem;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+
     .seatmap-api-meta-bar {
-      margin-top: 1rem;
-      padding-top: 0.75rem;
-      border-top: 1px dashed #cbd5e1;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -658,6 +1121,63 @@
         flex-direction: column;
         gap: 0.5rem;
 
+        .sidebar-stepper-controls {
+          display: flex;
+          gap: 0.6rem;
+          width: 100%;
+
+          .btn-sidebar-prev {
+            flex: 0 0 76px;
+            padding: 0.85rem 0.6rem;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #475569;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+
+            &:hover {
+              background: #f1f5f9;
+              border-color: #94a3b8;
+              color: #0f172a;
+            }
+          }
+
+          .btn-sidebar-next {
+            flex: 1;
+            padding: 0.85rem 0.9rem;
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #ffffff;
+            background: linear-gradient(93deg, #53b2fe, #065af3);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: 0.4px;
+            box-shadow: 0 3px 10px rgba(6, 90, 243, 0.25);
+            text-align: center;
+
+            &:hover:not(:disabled) {
+              background: linear-gradient(93deg, #3fa5fc, #044ecc);
+              box-shadow: 0 5px 14px rgba(6, 90, 243, 0.35);
+              transform: translateY(-1px);
+            }
+
+            &:active {
+              transform: translateY(0);
+            }
+
+            &:disabled {
+              opacity: 0.6;
+              cursor: not-allowed;
+            }
+          }
+        }
+
         .btn-proceed-booking {
           width: 100%;
           background: linear-gradient(93deg, #53b2fe, #065af3);
@@ -754,4 +1274,10 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+@keyframes pulse-dot {
+  0% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0.7; }
 }

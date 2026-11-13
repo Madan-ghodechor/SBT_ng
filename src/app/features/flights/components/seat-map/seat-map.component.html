@@ -64,6 +64,28 @@
     </div>
   }
 
+  <!-- Sector Switching Strip for Multi-segment / Connecting Flights (e.g. DEL -> AMD -> BOM) -->
+  @if (segmentsList().length > 1) {
+    <div class="segment-selector-strip">
+      <span class="sector-label">Flight Sector:</span>
+      <div class="sector-pills">
+        @for (seg of segmentsList(); track seg.index) {
+          <button
+            type="button"
+            class="sector-pill"
+            [class.active]="activeSegmentIndex() === seg.index"
+            (click)="setActiveSegment(seg.index)"
+          >
+            <span class="sector-route">{{ seg.origin }} → {{ seg.destination }}</span>
+            @if (seg.flightNumber) {
+              <span class="sector-flight">({{ seg.flightNumber }})</span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+  }
+
   <!-- Legend Bar -->
   <div class="seat-legend-bar">
     <div class="legend-item">
@@ -134,15 +156,13 @@
                       type="button"
                       class="seat-chair"
                       [ngClass]="getSeatClass(seat)"
-                      [disabled]="seat.AvailablityType === 1"
+                      [disabled]="seat.Code === 'NoSeat' || seat.AvailablityType === 0"
                       (click)="selectSeat(seat)"
                       [title]="'Seat ' + seat.Code + ' - ' + (seat.Price > 0 ? (seat.Price | currencyFormat) : 'FREE')"
                     >
                       <span class="seat-code">{{ seat.Code }}</span>
                       <span class="seat-cost">
-                        @if (seat.AvailablityType === 1) {
-                          ✕
-                        } @else if (isSeatSelectedByActive(seat.Code)) {
+                        @if (isSeatSelectedByActive(seat.Code)) {
                           ✓
                         } @else if (seat.Price === 0) {
                           ₹0
@@ -166,15 +186,13 @@
                       type="button"
                       class="seat-chair"
                       [ngClass]="getSeatClass(seat)"
-                      [disabled]="seat.AvailablityType === 1"
+                      [disabled]="seat.Code === 'NoSeat' || seat.AvailablityType === 0"
                       (click)="selectSeat(seat)"
                       [title]="'Seat ' + seat.Code + ' - ' + (seat.Price > 0 ? (seat.Price | currencyFormat) : 'FREE')"
                     >
                       <span class="seat-code">{{ seat.Code }}</span>
                       <span class="seat-cost">
-                        @if (seat.AvailablityType === 1) {
-                          ✕
-                        } @else if (isSeatSelectedByActive(seat.Code)) {
+                        @if (isSeatSelectedByActive(seat.Code)) {
                           ✓
                         } @else if (seat.Price === 0) {
                           ₹0

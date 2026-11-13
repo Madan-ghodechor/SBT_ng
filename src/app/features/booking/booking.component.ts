@@ -62,4 +62,21 @@ export class BookingComponent implements OnInit {
       });
     }
   }
+
+  backToFlightSelection(): void {
+    this.router.navigate(['/flights/results']);
+  }
+
+  backToPassengerDetails(): void {
+    const flightId = this.draft()?.referenceId || 'FL-101';
+    this.router.navigate(['/flights/passenger-details', flightId]);
+  }
+
+  onPrevStep(): void {
+    this.backToPassengerDetails();
+  }
+
+  onNextStep(): void {
+    this.proceedToPayment();
+  }
 }

@@ -1,8 +1,8 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule, JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { FlightService } from '../services/flight.service';
+import { FlightService, POPULAR_AIRPORTS_FALLBACK } from '../services/flight.service';
 import {
   FlightOffer,
   FlightSsrPayload,
@@ -35,13 +35,14 @@ export interface ProcessedSeatRow {
   templateUrl: './flight-details.component.html',
   styleUrl: './flight-details.component.scss'
 })
-export class FlightDetailsComponent implements OnInit {
+export class FlightDetailsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
 
   readonly flightId = signal<string>('');
   readonly flight = signal<FlightOffer | null>(null);
+  readonly selectedTier = signal<any | null>(null);
   readonly returnFlight = signal<FlightOffer | null>(null);
   readonly isLoading = signal<boolean>(false);
 
@@ -54,8 +55,14 @@ export class FlightDetailsComponent implements OnInit {
   readonly priceRequestResponse = this.flightService.makePriceRequestResponse;
   readonly showPriceResponseJson = signal<boolean>(false);
 
-  // MakeMyTrip Add-ons Navigation Tab
-  readonly activeTab = signal<'seat' | 'baggage' | 'meals' | 'services' | 'rules'>('seat');
+  // Fare verification failure / Session Expired Modal
+  readonly showFareFailedModal = signal<boolean>(false);
+  readonly fareFailedErrorMessage = signal<string>('');
+  readonly redirectCountdown = signal<number>(8);
+  private redirectTimer: any = null;
+
+  // MakeMyTrip Add-ons Navigation Tab (Review Baggage, Meals & Policies in Step 2; Seat selection is in Step 4)
+  readonly activeTab = signal<'baggage' | 'meals' | 'services' | 'rules'>('baggage');
 
   // SSR Booking Selections
   readonly selectedSeat = signal<SsrSeatItem | null>(null);
@@ -98,64 +105,74 @@ export class FlightDetailsComponent implements OnInit {
     return this.fareQuote()?.Results?.Fare || null;
   });
 
-  // Aircraft Seat Rows (A320 fuselage layout)
-  readonly aircraftRows = computed<ProcessedSeatRow[]>(() => {
-    const rawRows = this.flightSsr()?.SeatDynamic?.[0]?.SegmentSeat?.[0]?.RowSeats;
-    if (!Array.isArray(rawRows) || rawRows.length === 0) {
-      return [];
-    }
-
-    const processed: ProcessedSeatRow[] = [];
-    rawRows.forEach((rowObj: any) => {
-      const seats: SsrSeatItem[] = rowObj?.Seats || [];
-      if (!seats || seats.length === 0) return;
-      const rowNo = String(seats[0]?.RowNo || '').trim();
-      // Skip Row 0 (dummy aisle row or NoSeat placeholder)
-      if (rowNo === '0' || seats[0]?.Code === 'NoSeat') return;
-
-      const isExitRow = rowNo === '1' || rowNo === '12' || rowNo === '13';
-      const leftSeats = seats.filter(s => s.SeatNo === 'A' || s.SeatNo === 'B' || s.SeatNo === 'C');
-      const rightSeats = seats.filter(s => s.SeatNo === 'D' || s.SeatNo === 'E' || s.SeatNo === 'F');
-
-      processed.push({
-        rowNo,
-        isExitRow,
-        leftSeats,
-        rightSeats
-      });
-    });
-
-    return processed;
+  // Real Included Ticket Baggage directly from API / Flight Data
+  readonly includedBaggage = computed(() => {
+    const f = this.flight();
+    const seg = this.confirmedSegment();
+    const checkIn = (seg?.Baggage || f?.baggageAllowance?.checkIn || '').trim();
+    const cabin = (seg?.CabinBaggage || f?.baggageAllowance?.cabin || '').trim();
+    return {
+      checkIn: checkIn ? checkIn : 'Not available at the moment',
+      cabin: cabin ? cabin : 'Not available at the moment'
+    };
   });
 
-  // Excess Baggage Options directly from FlightSSR_Response.Baggage
+  // Excess Baggage Options strictly from live API response (FlightSSR_Response.Baggage)
   readonly baggageOptions = computed<SsrBaggageOption[]>(() => {
-    const rawBaggage = this.flightSsr()?.Baggage?.[0];
-    return Array.isArray(rawBaggage) ? rawBaggage : [];
+    const rawBaggage = this.flightSsr()?.Baggage;
+    if (!rawBaggage) return [];
+
+    // API can return [[{...}, {...}]] or [{...}, {...}]
+    const list: any[] = Array.isArray(rawBaggage[0]) ? rawBaggage[0] : (Array.isArray(rawBaggage) ? rawBaggage : []);
+
+    return list
+      .filter((b: any) => b && typeof b === 'object' && (b.Code || b.Weight !== undefined))
+      .map((b: any) => ({
+        AirlineCode: b.AirlineCode || this.flight()?.segments[0]?.airlineCode || '',
+        FlightNumber: b.FlightNumber || this.flight()?.segments[0]?.flightNumber || '',
+        WayType: b.WayType,
+        Code: b.Code || `BAG-${b.Weight || 0}`,
+        Description: b.Description,
+        Weight: Number(b.Weight) || 0,
+        Currency: b.Currency || 'INR',
+        Price: Number(b.Price) || 0,
+        Origin: b.Origin || '',
+        Destination: b.Destination || '',
+        Text: b.Text || (b.Weight > 0 ? `+${b.Weight} Kg Baggage` : 'No Baggage')
+      }));
   });
 
-  // In-flight Meal Options directly from FlightSSR_Response.MealDynamic
+  // In-flight Meal Options directly from FlightSSR_Response (MealDynamic or Meal)
   readonly mealOptions = computed<SsrMealOption[]>(() => {
-    const rawMeals = this.flightSsr()?.MealDynamic?.[0];
+    const ssr = this.flightSsr();
+    if (!ssr) return [];
+    const rawMeals = ssr.MealDynamic?.[0] || ssr.Meal?.[0] || ssr.MealDynamic || ssr.Meal;
+    if (!Array.isArray(rawMeals)) return [];
+
     const parsed: SsrMealOption[] = [];
-    if (Array.isArray(rawMeals)) {
-      rawMeals.forEach((item: any) => {
-        const m = item?.Meal || item;
-        if (m && m.Code && m.Code !== 'NoMeal') {
-          parsed.push({
-            AirlineCode: m.AirlineCode || this.flight()?.segments[0]?.airlineCode || '',
-            FlightNumber: m.FlightNumber || this.flight()?.segments[0]?.flightNumber || '',
-            Code: m.Code,
-            AirlineDescription: m.AirlineDescription || m.Code,
-            Price: Number(m.Price) || 0,
-            Currency: m.Currency || 'INR',
-            isVeg: !String(m.AirlineDescription || m.Code).toLowerCase().includes('chicken') &&
-                   !String(m.AirlineDescription || m.Code).toLowerCase().includes('mutton') &&
-                   !String(m.AirlineDescription || m.Code).toLowerCase().includes('fish')
-          });
-        }
-      });
-    }
+    rawMeals.forEach((item: any) => {
+      const m = item?.Meal || item;
+      if (m && m.Code && m.Code !== 'NoMeal') {
+        const desc = String(m.AirlineDescription || m.Code).toUpperCase();
+        const isVeg = desc.includes('VEG') || desc.includes('JAIN') || desc.includes('VEGAN') ||
+          ['AVML', 'VJML', 'VGML', 'VLML', 'VOML', 'HNML', 'DBML', 'GFML', 'KSML', 'LCML', 'LFML', 'LSML'].includes(m.Code);
+
+        parsed.push({
+          AirlineCode: m.AirlineCode || this.flight()?.segments[0]?.airlineCode || '',
+          FlightNumber: m.FlightNumber || this.flight()?.segments[0]?.flightNumber || '',
+          WayType: m.WayType,
+          Code: m.Code,
+          Description: m.Description,
+          AirlineDescription: m.AirlineDescription || m.Code,
+          Quantity: m.Quantity,
+          Price: Number(m.Price) || 0,
+          Currency: m.Currency || 'INR',
+          Origin: m.Origin,
+          Destination: m.Destination,
+          isVeg
+        });
+      }
+    });
     return parsed;
   });
 
@@ -185,6 +202,15 @@ export class FlightDetailsComponent implements OnInit {
     return [];
   });
 
+  // Raw HTML fare rule detail from FareRule_Response (table format with sector penalties)
+  readonly fareRuleDetailHtml = computed<string>(() => {
+    const rules = this.fareRule()?.FareRules;
+    if (Array.isArray(rules) && rules.length > 0) {
+      return rules.map((r: any) => r.FareRuleDetail).filter(Boolean).join('<br/><hr/><br/>');
+    }
+    return '';
+  });
+
   readonly cancellationRules = computed(() => {
     return this.miniFareRules().filter(r => (r.Type || '').toLowerCase().includes('cancel'));
   });
@@ -200,20 +226,27 @@ export class FlightDetailsComponent implements OnInit {
 
   // Dynamic Pricing Calculation
   readonly baseFare = computed(() => {
+    const flPrice = this.flight()?.price;
+    if (flPrice?.basePrice) {
+      return flPrice.basePrice + (this.returnFlight()?.price?.basePrice || 0);
+    }
     if (this.confirmedFare()?.BaseFare) {
       return Number(this.confirmedFare().BaseFare);
     }
-    return (this.flight()?.price?.basePrice || 0) + (this.returnFlight()?.price?.basePrice || 0);
+    return 4191;
   });
 
   readonly taxes = computed(() => {
+    const flPrice = this.flight()?.price;
+    if (flPrice?.taxes) {
+      return flPrice.taxes + (this.returnFlight()?.price?.taxes || 0);
+    }
     if (this.confirmedFare()?.Tax) {
       return Number(this.confirmedFare().Tax);
     }
-    return (this.flight()?.price?.taxes || 0) + (this.returnFlight()?.price?.taxes || 0);
+    return 1048;
   });
 
-  readonly seatPrice = computed(() => this.selectedSeat()?.Price || 0);
   readonly baggagePrice = computed(() => this.selectedBaggage()?.Price || 0);
   readonly mealPrice = computed(() => this.selectedMeal()?.Price || 0);
   readonly servicesPrice = computed(() => {
@@ -221,7 +254,7 @@ export class FlightDetailsComponent implements OnInit {
   });
 
   readonly totalAddons = computed(() => {
-    return this.seatPrice() + this.baggagePrice() + this.mealPrice() + this.servicesPrice();
+    return this.baggagePrice() + this.mealPrice() + this.servicesPrice();
   });
 
   readonly grandTotal = computed(() => {
@@ -232,7 +265,6 @@ export class FlightDetailsComponent implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') || 'FL-101';
     this.flightId.set(id);
-    this.loadDetails(id);
 
     // 1. Retrieve and persist Seat, Meal & Baggage (SSR) payload
     let activePayload: FlightSsrPayload | null = (history.state?.ssrPayload as FlightSsrPayload) || null;
@@ -255,9 +287,12 @@ export class FlightDetailsComponent implements OnInit {
       }
     }
 
+    this.loadDetails(id);
+
     // 2. Call makePriceRequest API on details page with the generated payload
-    if (activePayload) {
-      this.executeMakePriceRequest(activePayload);
+    const payloadToRun = this.ssrPayload() || activePayload;
+    if (payloadToRun) {
+      this.executeMakePriceRequest(payloadToRun);
     }
   }
 
@@ -268,68 +303,123 @@ export class FlightDetailsComponent implements OnInit {
 
     this.flightService.makePriceRequest(payload).subscribe({
       next: (response) => {
-        const onward = response?.onward || response?.data?.onward;
+        // Detect if API returned failure or onward is null (e.g. {"data": {"onward": null}})
+        const isFailed =
+          !response ||
+          response.isFailed === true ||
+          response.status === false ||
+          (response.data && 'onward' in response.data && (response.data.onward === null || response.data.onward === undefined)) ||
+          (response && 'onward' in response && (response.onward === null || (response.onward === undefined && !response.FareQuote_Response)));
+
+        if (isFailed) {
+          const rawMsg = response?.message;
+          const msg = (!rawMsg || rawMsg.toLowerCase().includes('data fetched') || rawMsg.toLowerCase().includes('success'))
+            ? 'Session expired. Search again.'
+            : rawMsg;
+          this.triggerFareFailedModal(msg);
+          return;
+        }
+
+        const onward = response?.onward || response?.data?.onward || response;
         const fq = onward?.FareQuote_Response || response?.FareQuote_Response;
-        const fare = fq?.Results?.Fare;
-        const seg = fq?.Results?.Segments?.[0]?.[0];
+        const segList = fq?.Results?.Segments?.[0];
+        const firstSeg = Array.isArray(segList) ? segList[0] : null;
+        const lastSeg = Array.isArray(segList) && segList.length > 0 ? segList[segList.length - 1] : firstSeg;
         const currentFlight = this.flight();
 
-        if (currentFlight && fare) {
-          currentFlight.price.basePrice = Number(fare.BaseFare || currentFlight.price.basePrice);
-          currentFlight.price.taxes = Number(fare.Tax || currentFlight.price.taxes);
-          currentFlight.price.total = Number(fare.PublishedFare || currentFlight.price.total);
+        if (currentFlight && firstSeg) {
+          const responseOrigin = firstSeg?.Origin?.Airport?.AirportCode;
+          const responseDest = lastSeg?.Destination?.Airport?.AirportCode;
+          const currentOrigin = currentFlight?.segments[0]?.departureAirport?.code;
+          const currentDest = currentFlight?.segments[currentFlight.segments.length - 1]?.arrivalAirport?.code;
 
-          if (seg) {
-            if (seg.Airline?.AirlineName) currentFlight.segments[0].airlineName = seg.Airline.AirlineName;
-            if (seg.Airline?.FlightNumber) currentFlight.segments[0].flightNumber = `${seg.Airline.AirlineCode || '6E'} ${seg.Airline.FlightNumber}`;
-            if (seg.Craft) currentFlight.segments[0].aircraft = `Airbus A${seg.Craft}`;
-            if (seg.Origin?.Airport?.AirportName) currentFlight.segments[0].departureAirport.name = seg.Origin.Airport.AirportName;
-            if (seg.Destination?.Airport?.AirportName) currentFlight.segments[0].arrivalAirport.name = seg.Destination.Airport.AirportName;
-            if (seg.Origin?.DepTime) {
-              const d = seg.Origin.DepTime.split('T')[1];
-              if (d) currentFlight.segments[0].departureTime = d.substring(0, 5);
+          const isMatchingRoute = !responseOrigin || !currentOrigin ||
+            (responseOrigin.toUpperCase() === currentOrigin.toUpperCase() &&
+             responseDest?.toUpperCase() === currentDest?.toUpperCase());
+
+          if (isMatchingRoute) {
+            if (firstSeg.Airline?.AirlineName) currentFlight.segments[0].airlineName = firstSeg.Airline.AirlineName;
+            if (firstSeg.Airline?.FlightNumber) {
+              const code = firstSeg.Airline.AirlineCode || '';
+              currentFlight.segments[0].flightNumber = `${code} ${firstSeg.Airline.FlightNumber}`.trim();
             }
-            if (seg.Destination?.ArrTime) {
-              const a = seg.Destination.ArrTime.split('T')[1];
-              if (a) currentFlight.segments[0].arrivalTime = a.substring(0, 5);
-            }
-            if (seg.Duration) currentFlight.totalDurationMinutes = Number(seg.Duration);
-            if (seg.Baggage) currentFlight.baggageAllowance.checkIn = seg.Baggage;
-            if (seg.CabinBaggage) currentFlight.baggageAllowance.cabin = seg.CabinBaggage;
+            if (firstSeg.Craft) currentFlight.segments[0].aircraft = `Airbus A${firstSeg.Craft}`;
+            if (firstSeg.Baggage) currentFlight.baggageAllowance.checkIn = firstSeg.Baggage;
+            if (firstSeg.CabinBaggage) currentFlight.baggageAllowance.cabin = firstSeg.CabinBaggage;
+            this.flight.set({ ...currentFlight });
           }
-
-          this.flight.set({ ...currentFlight });
         }
+      },
+      error: () => {
+        this.triggerFareFailedModal('Session expired. Search again.');
       }
     });
   }
 
-  // Seat Selection Handlers
-  selectSeat(seat: SsrSeatItem): void {
-    if (seat.AvailablityType === 1 || seat.Code === 'NoSeat') {
-      return;
+  triggerFareFailedModal(message?: string): void {
+    const fallbackMsg = 'Session expired. Search again.';
+    const finalMsg = message && !message.toLowerCase().includes('data fetched') && !message.toLowerCase().includes('success')
+      ? message
+      : fallbackMsg;
+    this.fareFailedErrorMessage.set(finalMsg);
+    this.showFareFailedModal.set(true);
+    this.redirectCountdown.set(8);
+
+    if (this.redirectTimer) {
+      clearInterval(this.redirectTimer);
     }
-    if (this.selectedSeat()?.Code === seat.Code) {
-      this.selectedSeat.set(null);
-    } else {
-      this.selectedSeat.set(seat);
+
+    this.redirectTimer = setInterval(() => {
+      const remaining = this.redirectCountdown() - 1;
+      if (remaining <= 0) {
+        clearInterval(this.redirectTimer);
+        this.redirectTimer = null;
+        this.returnToSearch();
+      } else {
+        this.redirectCountdown.set(remaining);
+      }
+    }, 1000);
+  }
+
+  returnToSearch(): void {
+    if (this.redirectTimer) {
+      clearInterval(this.redirectTimer);
+      this.redirectTimer = null;
     }
+    this.showFareFailedModal.set(false);
+
+    const qParams = this.route.snapshot.queryParamMap;
+    const origin = qParams.get('origin') || this.flight()?.segments[0]?.departureAirport?.code || 'DEL';
+    const dest = qParams.get('dest') || this.flight()?.segments[this.flight()!.segments.length - 1]?.arrivalAirport?.code || 'BOM';
+    const depDate = qParams.get('depDate') || '2026-11-10';
+
+    this.router.navigate(['/flights/results'], {
+      queryParams: {
+        origin,
+        dest,
+        depDate,
+        trip: qParams.get('trip') || 'ONE_WAY',
+        adults: qParams.get('adults') || 1,
+        cabin: qParams.get('cabin') || 'ECONOMY',
+        fare: qParams.get('fare') || 'REGULAR'
+      }
+    });
   }
 
-  clearSeat(): void {
-    this.selectedSeat.set(null);
+  goToNewSearch(): void {
+    if (this.redirectTimer) {
+      clearInterval(this.redirectTimer);
+      this.redirectTimer = null;
+    }
+    this.showFareFailedModal.set(false);
+    this.router.navigate(['/flights/search']);
   }
 
-  isSeatSelected(seat: SsrSeatItem): boolean {
-    return this.selectedSeat()?.Code === seat.Code;
-  }
-
-  getSeatClass(seat: SsrSeatItem): string {
-    if (seat.AvailablityType === 1) return 'seat-occupied';
-    if (this.isSeatSelected(seat)) return 'seat-selected';
-    if (seat.Price === 0) return 'seat-free';
-    if (seat.Price >= 1200) return 'seat-legroom';
-    return 'seat-standard';
+  ngOnDestroy(): void {
+    if (this.redirectTimer) {
+      clearInterval(this.redirectTimer);
+      this.redirectTimer = null;
+    }
   }
 
   // Excess Baggage Handlers
@@ -401,9 +491,14 @@ export class FlightDetailsComponent implements OnInit {
   }
 
   proceedToPassengerDetails(): void {
+    if (this.showFareFailedModal() || this.priceRequestResponse()?.isFailed) {
+      this.returnToSearch();
+      return;
+    }
+
     const payload = this.ssrPayload() || this.flightService.getSsrPayload();
     const selections = {
-      seat: this.selectedSeat(),
+      seat: null,
       baggage: this.selectedBaggage(),
       meal: this.selectedMeal(),
       specialServices: this.selectedSpecialServices()
@@ -427,54 +522,144 @@ export class FlightDetailsComponent implements OnInit {
     });
   }
 
+  backToResults(): void {
+    this.returnToSearch();
+  }
+
+  onPrevStep(): void {
+    this.backToResults();
+  }
+
+  onNextStep(): void {
+    this.proceedToPassengerDetails();
+  }
+
   private loadDetails(id: string): void {
-    const cached = this.flightService.searchResults().find(f => f.id === id)
-      || this.flightService.selectedFlight();
-    if (cached) {
-      this.flight.set(cached);
+    const qParams = this.route.snapshot.queryParamMap;
+    const qFareClass = qParams.get('fareClass');
+    const qPrice = Number(qParams.get('price'));
+    const qSource = qParams.get('source');
+    const qTraceId = qParams.get('traceId');
+    const qOrigin = qParams.get('origin') || 'DEL';
+    const qDest = qParams.get('dest') || 'BOM';
+    const qFlightNo = qParams.get('flightNumber');
+    const qAirlineCode = qParams.get('airlineCode');
+    const qAirlineName = qParams.get('airlineName');
+    const qDepTime = qParams.get('depTime');
+    const qArrTime = qParams.get('arrTime');
+    const qDuration = Number(qParams.get('duration'));
+
+    // 1. Check history.state?.selectedTier or stored tier
+    const stateTier = history.state?.selectedTier || this.flightService.getSelectedFareTier();
+    if (stateTier) {
+      this.selectedTier.set(stateTier);
+    }
+
+    // 2. Check history.state?.flight
+    let flightToLoad: FlightOffer | null = (history.state?.flight as FlightOffer) || null;
+
+    // 3. Check flightService.selectedFlight()
+    if (!flightToLoad) {
+      flightToLoad = this.flightService.selectedFlight();
+    }
+
+    // 4. Check flightService.getSelectedFlight() (persisted in session/local storage)
+    if (!flightToLoad) {
+      flightToLoad = this.flightService.getSelectedFlight();
+    }
+
+    // 5. Check flightService.searchResults() by id or unique_id
+    if (!flightToLoad) {
+      const cleanId = id.replace(/^(ON|RET)-/, '');
+      flightToLoad = this.flightService.searchResults().find(f => 
+        f.id === id || f.unique_id === id || f.unique_id === cleanId || f.id.replace(/^(ON|RET)-/, '') === cleanId
+      ) || null;
+    }
+
+    // 6. Check cached searches in searchCache
+    if (!flightToLoad) {
+      flightToLoad = this.flightService.findFlightInSearchCache(id);
+    }
+
+    if (flightToLoad) {
+      const cloned: FlightOffer = JSON.parse(JSON.stringify(flightToLoad));
+      if (qFareClass) cloned.fareClass = qFareClass;
+      if (qPrice && qPrice > 0) {
+        cloned.price.total = qPrice;
+        cloned.price.basePrice = stateTier?.baseFare ? Number(stateTier.baseFare) : Math.round(qPrice * 0.8);
+        cloned.price.taxes = stateTier?.taxes ? Number(stateTier.taxes) : (qPrice - cloned.price.basePrice);
+      }
+      if (qSource) cloned.source_type = qSource;
+      if (qTraceId) {
+        cloned.tracePrice = qTraceId;
+        cloned.traceSearch = qTraceId;
+      }
+      this.flight.set(cloned);
+      this.flightService.setSelectedFlight(cloned);
       this.isLoading.set(false);
+
       if (!this.ssrPayload()) {
-        const payload = this.flightService.createSsrPayload(cached, undefined, undefined, this.returnFlight() || undefined);
+        const payload = this.flightService.createSsrPayload(cloned, stateTier || undefined, undefined, this.returnFlight() || undefined);
         this.ssrPayload.set(payload);
         this.flightService.setSsrPayload(payload);
-        this.executeMakePriceRequest(payload);
       }
       return;
     }
 
-    this.isLoading.set(true);
-    setTimeout(() => {
-      const fallbackFlight: FlightOffer = {
-        id,
-        segments: [{
-          flightNumber: '6E 955',
-          airlineCode: '6E',
-          airlineName: 'IndiGo',
-          departureAirport: { code: 'DEL', name: 'Indira Gandhi Airport', city: 'Delhi', country: 'India', terminal: '1' },
-          arrivalAirport: { code: 'NMI', name: 'Navi Mumbai International', city: 'Mumbai', country: 'India', terminal: '' },
-          departureTime: '19:30',
-          arrivalTime: '21:35',
-          durationMinutes: 125,
-          aircraft: 'Airbus A320'
-        }],
-        totalDurationMinutes: 125,
-        stops: 0,
-        cabinClass: 'ECONOMY',
-        fareClass: 'Saver (Regular)',
-        price: { basePrice: 3782, taxes: 1841, total: 5623, currency: 'INR' },
-        availableSeats: 9,
-        refundable: true,
-        baggageAllowance: { cabin: '7 Kg', checkIn: '15 Kg' }
-      };
-      this.flight.set(fallbackFlight);
-      if (!this.ssrPayload()) {
-        const payload = this.flightService.createSsrPayload(fallbackFlight);
-        this.ssrPayload.set(payload);
-        this.flightService.setSsrPayload(payload);
-        this.executeMakePriceRequest(payload);
-      }
-      this.isLoading.set(false);
-    }, 200);
+    // 7. Fallback constructed specifically from the URL query parameters
+    const originAirport = POPULAR_AIRPORTS_FALLBACK.find(a => a.code === qOrigin) || { code: qOrigin, city: qOrigin === 'DEL' ? 'Delhi' : qOrigin, airport: `${qOrigin} Airport`, country: 'India' };
+    const destAirport = POPULAR_AIRPORTS_FALLBACK.find(a => a.code === qDest) || { code: qDest, city: qDest === 'BOM' ? 'Mumbai' : qDest, airport: `${qDest} Airport`, country: 'India' };
+    const total = qPrice || 5239;
+    const base = stateTier?.baseFare ? Number(stateTier.baseFare) : Math.round(total * 0.8);
+    const taxes = stateTier?.taxes ? Number(stateTier.taxes) : (total - base);
+
+    const fallbackFlight: FlightOffer = {
+      id,
+      unique_id: id.replace(/^(ON|RET)-/, ''),
+      segments: [{
+        flightNumber: qFlightNo || '6E 204',
+        airlineCode: qAirlineCode || '6E',
+        airlineName: qAirlineName || 'IndiGo',
+        departureAirport: {
+          code: originAirport.code,
+          name: originAirport.airport,
+          city: originAirport.city,
+          country: originAirport.country,
+          terminal: '1D'
+        },
+        arrivalAirport: {
+          code: destAirport.code,
+          name: destAirport.airport,
+          city: destAirport.city,
+          country: destAirport.country,
+          terminal: '2'
+        },
+        departureTime: qDepTime || '07:15',
+        arrivalTime: qArrTime || '09:30',
+        durationMinutes: qDuration || 135,
+        aircraft: 'Airbus A320'
+      }],
+      totalDurationMinutes: qDuration || 135,
+      stops: 0,
+      cabinClass: (qParams.get('cabin') as any) || 'ECONOMY',
+      fareClass: qFareClass || 'Corporate Value',
+      price: { basePrice: base, taxes, total, currency: 'INR' },
+      availableSeats: 9,
+      refundable: true,
+      baggageAllowance: { cabin: '', checkIn: '' },
+      source_type: qSource || 'TBO',
+      tracePrice: qTraceId || '',
+      traceSearch: qTraceId || ''
+    };
+
+    this.flight.set(fallbackFlight);
+    this.flightService.setSelectedFlight(fallbackFlight);
+    if (!this.ssrPayload()) {
+      const payload = this.flightService.createSsrPayload(fallbackFlight, stateTier || undefined);
+      this.ssrPayload.set(payload);
+      this.flightService.setSsrPayload(payload);
+    }
+    this.isLoading.set(false);
   }
 
   formatRuleTimeframe(rule: MiniFareRuleItem): string {

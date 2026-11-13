@@ -1,4 +1,55 @@
 <div class="booking-page-container">
+  <!-- Stepper Navigation Bar with Prev & Next buttons -->
+  <div class="mmt-stepper-wrapper">
+    <button
+      type="button"
+      class="btn-stepper-nav prev"
+      (click)="onPrevStep()"
+      title="Back to Passenger Details & Seat Selection"
+    >
+      <span class="nav-arrow">&larr;</span>
+      <span class="nav-text">Prev</span>
+    </button>
+
+    <div class="mmt-stepper-bar">
+      <div class="step completed" (click)="backToFlightSelection()" title="Step 1: Flight Selection" style="cursor: pointer;">
+        <span class="step-num">✓</span>
+        <span class="step-label">Flight Selection</span>
+      </div>
+      <div class="step-divider active"></div>
+      <div class="step completed" (click)="backToPassengerDetails()" title="Step 2: Review Itinerary" style="cursor: pointer;">
+        <span class="step-num">✓</span>
+        <span class="step-label">Review Itinerary</span>
+      </div>
+      <div class="step-divider active"></div>
+      <div class="step completed" (click)="backToPassengerDetails()" title="Step 3: Passenger Details" style="cursor: pointer;">
+        <span class="step-num">✓</span>
+        <span class="step-label">Passenger Details</span>
+      </div>
+      <div class="step-divider active"></div>
+      <div class="step completed" (click)="backToPassengerDetails()" title="Step 4: Seat Selection" style="cursor: pointer;">
+        <span class="step-num">✓</span>
+        <span class="step-label">Seat Selection</span>
+      </div>
+      <div class="step-divider active"></div>
+      <div class="step active" title="Step 5: Payment & Booking">
+        <span class="step-num">5</span>
+        <span class="step-label">Payment</span>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="btn-stepper-nav next"
+      (click)="onNextStep()"
+      [disabled]="isCreatingBooking()"
+      title="Proceed to Payment Gateway"
+    >
+      <span class="nav-text">Pay</span>
+      <span class="nav-arrow">&rarr;</span>
+    </button>
+  </div>
+
   <h2>Review Booking &amp; Trip Protection</h2>
   <div class="booking-layout">
     <div class="main-column">
@@ -55,12 +106,15 @@
         </label>
       </div>
 
-      <div class="action-row" style="margin-top: 1.5rem;">
-        <button (click)="proceedToPayment()" [disabled]="isCreatingBooking()" class="btn-proceed" type="button">
+      <div class="action-row" style="margin-top: 1.5rem; display: flex; gap: 1rem; align-items: center;">
+        <button (click)="backToPassengerDetails()" class="btn-step-prev" type="button" style="padding: 0.85rem 1.5rem; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; color: #475569;">
+          &larr; Back to Passenger Details
+        </button>
+        <button (click)="proceedToPayment()" [disabled]="isCreatingBooking()" class="btn-proceed" type="button" style="flex: 1;">
           @if (isCreatingBooking()) {
             <span>Submitting Booking...</span>
           } @else {
-            <span>PROCEED TO PAYMENT</span>
+            <span>PROCEED TO PAYMENT &rarr;</span>
           }
         </button>
       </div>

@@ -177,6 +177,65 @@
     }
   }
 
+  // Multi-Sector Flight Strip (DEL -> AMD -> BOM)
+  .segment-selector-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: #f1f5f9;
+    padding: 0.6rem 1rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    border: 1px solid #e2e8f0;
+
+    .sector-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .sector-pills {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+
+      .sector-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        padding: 0.35rem 0.85rem;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #334155;
+        cursor: pointer;
+        transition: all 0.2s ease;
+
+        .sector-flight {
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+
+        &.active {
+          background: #0084ff;
+          color: #ffffff;
+          border-color: #0084ff;
+
+          .sector-flight {
+            color: #dbeafe;
+          }
+        }
+
+        &:hover:not(.active) {
+          border-color: #94a3b8;
+          background: #f8fafc;
+        }
+      }
+    }
+  }
+
   // Legend Bar
   .seat-legend-bar {
     display: flex;

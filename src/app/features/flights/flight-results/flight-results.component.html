@@ -905,7 +905,11 @@
                             @if (policy?.seatsIncluded) {
                               <span class="ssr-pill">💺 {{ policy.seatsIncluded }}</span>
                             }
-                            <span class="ssr-pill">🧳 Cabin: {{ policy?.cabinBaggage || '...' }} | Check-in: {{ policy?.checkInBaggage || '...' }}</span>
+                            @if (policy?.cabinBaggage && policy?.cabinBaggage !== 'Not available at the moment') {
+                              <span class="ssr-pill">🧳 Cabin: {{ policy.cabinBaggage }} | Check-in: {{ policy.checkInBaggage }}</span>
+                            } @else {
+                              <span class="ssr-pill">🧳 Baggage: Not available at the moment</span>
+                            }
                           </div>
                         }
                       </div>
@@ -933,14 +937,14 @@
                                 </td>
                                 <td>
                                   <div class="baggage-cell">
-                                    <span class="weight-tag">🧳 {{ isPolicyLoading ? '...' : (policy?.cabinBaggage || '...') }}</span>
-                                    <span class="pax-tag">{{ isPolicyLoading ? '' : 'per adult' }}</span>
+                                    <span class="weight-tag">🧳 {{ isPolicyLoading ? '...' : (policy?.cabinBaggage || 'Not available at the moment') }}</span>
+                                    <span class="pax-tag">{{ isPolicyLoading || !policy?.cabinBaggage || policy?.cabinBaggage === 'Not available at the moment' ? '' : 'per adult' }}</span>
                                   </div>
                                 </td>
                                 <td>
                                   <div class="baggage-cell">
-                                    <span class="weight-tag">🎒 {{ isPolicyLoading ? '...' : (policy?.checkInBaggage || '...') }}</span>
-                                    <span class="pax-tag">{{ isPolicyLoading ? '' : '(1 piece only) per adult' }}</span>
+                                    <span class="weight-tag">🎒 {{ isPolicyLoading ? '...' : (policy?.checkInBaggage || 'Not available at the moment') }}</span>
+                                    <span class="pax-tag">{{ isPolicyLoading || !policy?.checkInBaggage || policy?.checkInBaggage === 'Not available at the moment' ? '' : '(1 piece only) per adult' }}</span>
                                   </div>
                                 </td>
                               </tr>
@@ -997,7 +1001,7 @@
                             } @else {
                               <tr>
                                 <td colspan="3" class="no-policy-data">
-                                  Policy details will be confirmed during booking.
+                                  Cancellation and reschedule policies are not available at the moment. Standard airline rules apply.
                                 </td>
                               </tr>
                             }
@@ -1011,6 +1015,8 @@
                             <span class="policy-badge" [class.badge-refundable]="!policy.isNonRefundable" [class.badge-nonref]="policy.isNonRefundable">
                               {{ policy.isNonRefundable ? 'Non-Refundable Ticket' : '✓ Partially Refundable Ticket' }}
                             </span>
+                          } @else {
+                            <span class="policy-badge">Policy details not available at the moment</span>
                           }
                         </div>
                       </div>
@@ -1093,81 +1099,98 @@
                       <!-- Loaded API Response Content -->
                       @let priceData = flightPricesData()[flight.id];
 
-                      <!-- 1. Fare Tiers Grid -->
-                      <div class="fare-tiers-grid">
-                        @for (tier of priceData.fareTiers; track tier.id) {
-                          <div class="fare-tier-box">
-                            <!-- UAPI / TBO indicator dot at top-right corner -->
-                            <span
-                              class="source-dot"
-                              [class.dot-uapi]="tier.source === 'UAPI'"
-                              [class.dot-tbo]="tier.source !== 'UAPI'"
-                              [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
-                            ></span>
-
-                            <div class="tier-top">
-                              <h5 class="tier-name">{{ tier.tierName }}</h5>
-                              <div class="tier-price-row">
-                                <span class="tier-amount">{{ tier.totalPrice | currencyFormat }}</span>
-                                <span class="tier-per">per adult</span>
-                              </div>
-                              <div class="tier-fare-breakdown">
-                                <span>Base: {{ tier.baseFare | currencyFormat }}</span>
-                                <span>+ Taxes: {{ tier.taxes | currencyFormat }}</span>
-                              </div>
+                      @if (priceData.status === false || priceData.isSessionExpired) {
+                        <!-- Session Expired Search Again Box -->
+                        <div class="session-expired-card-box">
+                          <div class="expired-card-banner">
+                            <span class="expired-icon">⏱️</span>
+                            <div class="expired-text-wrap">
+                              <h4 class="expired-title">Session Expired</h4>
+                              <p class="expired-desc">{{ priceData.message || 'Session expired. Search again.' }}</p>
                             </div>
-
-                            <!-- Book / Select Tier Button -->
-                            <button
-                              type="button"
-                              class="btn-select-tier"
-                              (click)="selectFareTierAndBook(flight, tier, $event)"
-                            >
-                              BOOK NOW
-                            </button>
                           </div>
-                        }
-                      </div>
-
-                      <!-- 2. Price Breakdown & Trace ID Bar -->
-                      <div class="prices-summary-strip">
-                        <div class="summary-col">
-                          <span class="lbl">TOTAL PRICE:</span>
-                          <strong class="val highlight">{{ priceData.prices?.TotalPrice | currencyFormat }}</strong>
-                        </div>
-                        <div class="summary-col">
-                          <span class="lbl">BASE FARE:</span>
-                          <strong class="val">{{ priceData.prices?.BaseFare | currencyFormat }}</strong>
-                        </div>
-                        <div class="summary-col">
-                          <span class="lbl">TAXES &amp; CHARGES:</span>
-                          <strong class="val">{{ priceData.prices?.Taxes | currencyFormat }}</strong>
-                        </div>
-                        <div class="summary-col">
-                          <span class="lbl">CURRENCY:</span>
-                          <strong class="val">{{ priceData.prices?.Currency || 'INR' }}</strong>
-                        </div>
-                        <div class="summary-col trace-col">
-                          <button
-                            type="button"
-                            class="btn-toggle-json"
-                            (click)="toggleRawApiResponse(flight.id, $event)"
-                          >
-                            <span>&lbrace;&rbrace; {{ showRawApiResponse()[flight.id] ? 'Hide' : 'View' }} API Response JSON</span>
-                            <span class="arr">{{ showRawApiResponse()[flight.id] ? '▲' : '▼' }}</span>
+                          <button type="button" class="btn-search-again-action" (click)="searchAgain()">
+                            <span>Search Again</span>
+                            <span class="arrow">&rarr;</span>
                           </button>
                         </div>
-                      </div>
+                      } @else {
+                        <!-- 1. Fare Tiers Grid -->
+                        <div class="fare-tiers-grid">
+                          @for (tier of priceData.fareTiers; track tier.id) {
+                            <div class="fare-tier-box">
+                              <!-- UAPI / TBO indicator dot at top-right corner -->
+                              <span
+                                class="source-dot"
+                                [class.dot-uapi]="tier.source === 'UAPI'"
+                                [class.dot-tbo]="tier.source !== 'UAPI'"
+                                [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
+                              ></span>
 
-                      <!-- 3. Collapsible Raw API Response JSON Viewer -->
-                      @if (showRawApiResponse()[flight.id]) {
-                        <div class="raw-api-json-viewer">
-                          <div class="json-header">
-                            <span>HTTP 200 OK &bull; Response from API <code>/searchPrices</code></span>
-                            <span class="json-note">Live API Response Payload</span>
-                          </div>
-                          <pre class="json-pre"><code>{{ priceData | json }}</code></pre>
+                              <div class="tier-top">
+                                <h5 class="tier-name">{{ tier.tierName }}</h5>
+                                <div class="tier-price-row">
+                                  <span class="tier-amount">{{ tier.totalPrice | currencyFormat }}</span>
+                                  <span class="tier-per">per adult</span>
+                                </div>
+                                <div class="tier-fare-breakdown">
+                                  <span>Base: {{ tier.baseFare | currencyFormat }}</span>
+                                  <span>+ Taxes: {{ tier.taxes | currencyFormat }}</span>
+                                </div>
+                              </div>
+
+                              <!-- Book / Select Tier Button -->
+                              <button
+                                type="button"
+                                class="btn-select-tier"
+                                (click)="selectFareTierAndBook(flight, tier, $event)"
+                              >
+                                BOOK NOW
+                              </button>
+                            </div>
+                          }
                         </div>
+
+                        <!-- 2. Price Breakdown & Trace ID Bar -->
+                        <div class="prices-summary-strip">
+                          <div class="summary-col">
+                            <span class="lbl">TOTAL PRICE:</span>
+                            <strong class="val highlight">{{ priceData.prices?.TotalPrice | currencyFormat }}</strong>
+                          </div>
+                          <div class="summary-col">
+                            <span class="lbl">BASE FARE:</span>
+                            <strong class="val">{{ priceData.prices?.BaseFare | currencyFormat }}</strong>
+                          </div>
+                          <div class="summary-col">
+                            <span class="lbl">TAXES &amp; CHARGES:</span>
+                            <strong class="val">{{ priceData.prices?.Taxes | currencyFormat }}</strong>
+                          </div>
+                          <div class="summary-col">
+                            <span class="lbl">CURRENCY:</span>
+                            <strong class="val">{{ priceData.prices?.Currency || 'INR' }}</strong>
+                          </div>
+                          <div class="summary-col trace-col">
+                            <button
+                              type="button"
+                              class="btn-toggle-json"
+                              (click)="toggleRawApiResponse(flight.id, $event)"
+                            >
+                              <span>&lbrace;&rbrace; {{ showRawApiResponse()[flight.id] ? 'Hide' : 'View' }} API Response JSON</span>
+                              <span class="arr">{{ showRawApiResponse()[flight.id] ? '▲' : '▼' }}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <!-- 3. Collapsible Raw API Response JSON Viewer -->
+                        @if (showRawApiResponse()[flight.id]) {
+                          <div class="raw-api-json-viewer">
+                            <div class="json-header">
+                              <span>HTTP 200 OK &bull; Response from API <code>/searchPrices</code></span>
+                              <span class="json-note">Live API Response Payload</span>
+                            </div>
+                            <pre class="json-pre"><code>{{ priceData | json }}</code></pre>
+                          </div>
+                        }
                       }
                     }
                   </div>
@@ -1393,7 +1416,7 @@
                           @let policy = flightPoliciesData()[flight.id];
                           @let isPolicyLoading = policyLoadingFlightId() === flight.id || !policy;
                           <div class="split-drawer-info">
-                            <p>🧳 Cabin: <strong>{{ isPolicyLoading ? '...' : (policy?.cabinBaggage || '...') }}</strong> &bull; 🎒 Check-in: <strong>{{ isPolicyLoading ? '...' : (policy?.checkInBaggage || '...') }}</strong></p>
+                            <p>🧳 Cabin: <strong>{{ isPolicyLoading ? '...' : (policy?.cabinBaggage || 'Not available at the moment') }}</strong> &bull; 🎒 Check-in: <strong>{{ isPolicyLoading ? '...' : (policy?.checkInBaggage || 'Not available at the moment') }}</strong></p>
                             @if (!isPolicyLoading && policy?.inclusions?.length) {
                               <p><small class="text-muted">{{ policy.inclusions.slice(0, 3).join(' • ') }}</small></p>
                             }
@@ -1428,39 +1451,52 @@
                           </div>
                         } @else if (flightPricesData()[flight.id]) {
                           @let pData = flightPricesData()[flight.id];
-                          <div class="split-tiers-list">
-                            @for (tier of pData.fareTiers; track tier.id) {
-                              <div class="split-tier-row">
-                                <div class="tier-info">
-                                  <div class="tier-name-wrap">
-                                    <span
-                                      class="source-dot-inline"
-                                      [class.dot-uapi]="tier.source === 'UAPI'"
-                                      [class.dot-tbo]="tier.source !== 'UAPI'"
-                                      [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
-                                    ></span>
-                                    <strong>{{ tier.tierName }}</strong>
-                                  </div>
-                                  <span class="tier-cost">{{ tier.totalPrice | currencyFormat }}</span>
-                                </div>
-                                <div class="tier-summary-text">
-                                  <span>Base: {{ tier.baseFare | currencyFormat }}</span>
-                                  <span>Taxes: {{ tier.taxes | currencyFormat }}</span>
-                                </div>
-                                <button type="button" class="btn-select-sm" (click)="selectFareTierAndBook(flight, tier, $event)">
-                                  Select
-                                </button>
+                          @if (pData.status === false || pData.isSessionExpired) {
+                            <div class="split-session-expired-box">
+                              <span class="expired-icon">⏱️</span>
+                              <div class="expired-msg">
+                                <strong>Session Expired</strong>
+                                <p>{{ pData.message || 'Session expired. Search again.' }}</p>
                               </div>
-                            }
-                          </div>
-                          <div class="split-json-toggle">
-                            <button type="button" class="btn-json-link" (click)="toggleRawApiResponse(flight.id, $event)">
-                              &lbrace;&rbrace; {{ showRawApiResponse()[flight.id] ? 'Hide' : 'View' }} API Response JSON
-                            </button>
-                            @if (showRawApiResponse()[flight.id]) {
-                              <pre class="split-json-pre"><code>{{ pData | json }}</code></pre>
-                            }
-                          </div>
+                              <button type="button" class="btn-split-search-again" (click)="searchAgain()">
+                                Search Again
+                              </button>
+                            </div>
+                          } @else {
+                            <div class="split-tiers-list">
+                              @for (tier of pData.fareTiers; track tier.id) {
+                                <div class="split-tier-row">
+                                  <div class="tier-info">
+                                    <div class="tier-name-wrap">
+                                      <span
+                                        class="source-dot-inline"
+                                        [class.dot-uapi]="tier.source === 'UAPI'"
+                                        [class.dot-tbo]="tier.source !== 'UAPI'"
+                                        [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
+                                      ></span>
+                                      <strong>{{ tier.tierName }}</strong>
+                                    </div>
+                                    <span class="tier-cost">{{ tier.totalPrice | currencyFormat }}</span>
+                                  </div>
+                                  <div class="tier-summary-text">
+                                    <span>Base: {{ tier.baseFare | currencyFormat }}</span>
+                                    <span>Taxes: {{ tier.taxes | currencyFormat }}</span>
+                                  </div>
+                                  <button type="button" class="btn-select-sm" (click)="selectFareTierAndBook(flight, tier, $event)">
+                                    Select
+                                  </button>
+                                </div>
+                              }
+                            </div>
+                            <div class="split-json-toggle">
+                              <button type="button" class="btn-json-link" (click)="toggleRawApiResponse(flight.id, $event)">
+                                &lbrace;&rbrace; {{ showRawApiResponse()[flight.id] ? 'Hide' : 'View' }} API Response JSON
+                              </button>
+                              @if (showRawApiResponse()[flight.id]) {
+                                <pre class="split-json-pre"><code>{{ pData | json }}</code></pre>
+                              }
+                            </div>
+                          }
                         }
                       </div>
                     }
@@ -1655,7 +1691,7 @@
                           @let policy = flightPoliciesData()[flight.id];
                           @let isPolicyLoading = policyLoadingFlightId() === flight.id || !policy;
                           <div class="split-drawer-info">
-                            <p>🧳 Cabin: <strong>{{ isPolicyLoading ? '...' : (policy?.cabinBaggage || '...') }}</strong> &bull; 🎒 Check-in: <strong>{{ isPolicyLoading ? '...' : (policy?.checkInBaggage || '...') }}</strong></p>
+                            <p>🧳 Cabin: <strong>{{ isPolicyLoading ? '...' : (policy?.cabinBaggage || 'Not available at the moment') }}</strong> &bull; 🎒 Check-in: <strong>{{ isPolicyLoading ? '...' : (policy?.checkInBaggage || 'Not available at the moment') }}</strong></p>
                             @if (!isPolicyLoading && policy?.inclusions?.length) {
                               <p><small class="text-muted">{{ policy.inclusions.slice(0, 3).join(' • ') }}</small></p>
                             }
@@ -1690,39 +1726,52 @@
                           </div>
                         } @else if (flightPricesData()[flight.id]) {
                           @let pData = flightPricesData()[flight.id];
-                          <div class="split-tiers-list">
-                            @for (tier of pData.fareTiers; track tier.id) {
-                              <div class="split-tier-row">
-                                <div class="tier-info">
-                                  <div class="tier-name-wrap">
-                                    <span
-                                      class="source-dot-inline"
-                                      [class.dot-uapi]="tier.source === 'UAPI'"
-                                      [class.dot-tbo]="tier.source !== 'UAPI'"
-                                      [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
-                                    ></span>
-                                    <strong>{{ tier.tierName }}</strong>
-                                  </div>
-                                  <span class="tier-cost">{{ tier.totalPrice | currencyFormat }}</span>
-                                </div>
-                                <div class="tier-summary-text">
-                                  <span>Base: {{ tier.baseFare | currencyFormat }}</span>
-                                  <span>Taxes: {{ tier.taxes | currencyFormat }}</span>
-                                </div>
-                                <button type="button" class="btn-select-sm" (click)="selectFareTierAndBook(flight, tier, $event)">
-                                  Select
-                                </button>
+                          @if (pData.status === false || pData.isSessionExpired) {
+                            <div class="split-session-expired-box">
+                              <span class="expired-icon">⏱️</span>
+                              <div class="expired-msg">
+                                <strong>Session Expired</strong>
+                                <p>{{ pData.message || 'Session expired. Search again.' }}</p>
                               </div>
-                            }
-                          </div>
-                          <div class="split-json-toggle">
-                            <button type="button" class="btn-json-link" (click)="toggleRawApiResponse(flight.id, $event)">
-                              &lbrace;&rbrace; {{ showRawApiResponse()[flight.id] ? 'Hide' : 'View' }} API Response JSON
-                            </button>
-                            @if (showRawApiResponse()[flight.id]) {
-                              <pre class="split-json-pre"><code>{{ pData | json }}</code></pre>
-                            }
-                          </div>
+                              <button type="button" class="btn-split-search-again" (click)="searchAgain()">
+                                Search Again
+                              </button>
+                            </div>
+                          } @else {
+                            <div class="split-tiers-list">
+                              @for (tier of pData.fareTiers; track tier.id) {
+                                <div class="split-tier-row">
+                                  <div class="tier-info">
+                                    <div class="tier-name-wrap">
+                                      <span
+                                        class="source-dot-inline"
+                                        [class.dot-uapi]="tier.source === 'UAPI'"
+                                        [class.dot-tbo]="tier.source !== 'UAPI'"
+                                        [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
+                                      ></span>
+                                      <strong>{{ tier.tierName }}</strong>
+                                    </div>
+                                    <span class="tier-cost">{{ tier.totalPrice | currencyFormat }}</span>
+                                  </div>
+                                  <div class="tier-summary-text">
+                                    <span>Base: {{ tier.baseFare | currencyFormat }}</span>
+                                    <span>Taxes: {{ tier.taxes | currencyFormat }}</span>
+                                  </div>
+                                  <button type="button" class="btn-select-sm" (click)="selectFareTierAndBook(flight, tier, $event)">
+                                    Select
+                                  </button>
+                                </div>
+                              }
+                            </div>
+                            <div class="split-json-toggle">
+                              <button type="button" class="btn-json-link" (click)="toggleRawApiResponse(flight.id, $event)">
+                                &lbrace;&rbrace; {{ showRawApiResponse()[flight.id] ? 'Hide' : 'View' }} API Response JSON
+                              </button>
+                              @if (showRawApiResponse()[flight.id]) {
+                                <pre class="split-json-pre"><code>{{ pData | json }}</code></pre>
+                              }
+                            </div>
+                          }
                         }
                       </div>
                     }

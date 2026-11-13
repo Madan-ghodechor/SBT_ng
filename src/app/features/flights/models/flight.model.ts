@@ -235,6 +235,7 @@ export interface SsrBaggageOption {
   Price: number;
   Origin: string;
   Destination: string;
+  Text?: string;
 }
 
 export interface SsrMealOption {

@@ -747,8 +747,9 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     // Open THIS card (keep any other open cards open as well)
     this.openPriceFlightIds.update((map) => ({ ...map, [flightId]: true }));
 
-    // If already loaded for this flight, serve from local state
-    if (this.flightPricesData()[flightId]) {
+    // If already loaded successfully for this flight, serve from local state
+    const existing = this.flightPricesData()[flightId];
+    if (existing && existing.status !== false && !existing.isSessionExpired) {
       return;
     }
 
@@ -761,14 +762,26 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
           delete next[flightId];
           return next;
         });
-        if (response?.prices?.TotalPrice && response.prices.TotalPrice > 0) {
-          flight.price.total = response.prices.TotalPrice;
-          if (response.prices.BaseFare) flight.price.basePrice = response.prices.BaseFare;
-          if (response.prices.Taxes) flight.price.taxes = response.prices.Taxes;
-          if (response.prices.SupplierFareClass) flight.fareClass = response.prices.SupplierFareClass;
+
+        // Only update flight price if status is NOT false and NOT session expired
+        if (response?.status !== false && !response?.isSessionExpired) {
+          if (response?.prices?.TotalPrice && response.prices.TotalPrice > 0) {
+            flight.price.total = response.prices.TotalPrice;
+            if (response.prices.BaseFare) flight.price.basePrice = response.prices.BaseFare;
+            if (response.prices.Taxes) flight.price.taxes = response.prices.Taxes;
+            if (response.prices.SupplierFareClass) flight.fareClass = response.prices.SupplierFareClass;
+          }
         }
       },
       error: () => {
+        this.flightPricesData.update((map) => ({
+          ...map,
+          [flightId]: {
+            status: false,
+            isSessionExpired: true,
+            message: 'Session expired. Search again.'
+          }
+        }));
         this.priceLoadingFlightIds.update((map) => {
           const next = { ...map };
           delete next[flightId];
@@ -776,6 +789,19 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         });
       }
     });
+  }
+
+  /**
+   * Called when session is expired: clears state and triggers fresh flight search
+   */
+  searchAgain(): void {
+    this.clearAllResultState();
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    const oCode = this.origin().code || 'DEL';
+    const dCode = this.destination().code || 'BOM';
+    this.loadFlightResults(oCode, dCode);
   }
 
   toggleRawApiResponse(flightId: string, event?: Event): void {
@@ -803,23 +829,72 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       this.selectedReturnFlight() || undefined
     );
 
-    this.flightService.setSsrPayload(ssrPayload);
-    this.flightService.selectedFlight.set(flight);
-    this.flightService.selectedFareTier.set(tier);
+    const bookedTotal = Number(tier?.totalPrice) || flight.price.total;
+    const bookedBase = Number(tier?.baseFare) || Math.round(bookedTotal * 0.8);
+    const bookedTaxes = Number(tier?.taxes) || (bookedTotal - bookedBase);
 
-    this.router.navigate(['/flights/details', flight.id], {
+    const bookedFlight: FlightOffer = {
+      ...flight,
+      fareClass: tier?.fareClass || flight.fareClass,
+      source_type: tier?.source || flight.source_type,
+      price: {
+        basePrice: bookedBase,
+        taxes: bookedTaxes,
+        total: bookedTotal,
+        currency: tier?.currency || flight.price.currency || 'INR'
+      }
+    };
+
+    this.flightService.setSsrPayload(ssrPayload);
+    this.flightService.setSelectedFlight(bookedFlight);
+    this.flightService.setSelectedFareTier(tier);
+
+    this.router.navigate(['/flights/details', bookedFlight.id], {
       state: {
         ssrPayload,
         selectedTier: tier,
-        flight
+        flight: bookedFlight
       },
       queryParams: {
-        fareClass: tier.fareClass || flight.fareClass,
-        price: tier.totalPrice || flight.price.total,
-        source: tier.source || flight.source_type,
-        traceId: ssrPayload.onwardKeys.traceId
+        fareClass: bookedFlight.fareClass,
+        price: bookedFlight.price.total,
+        source: bookedFlight.source_type,
+        traceId: ssrPayload.onwardKeys.traceId,
+        origin: this.origin()?.code || bookedFlight.segments[0]?.departureAirport?.code || 'DEL',
+        dest: this.destination()?.code || bookedFlight.segments[bookedFlight.segments.length - 1]?.arrivalAirport?.code || 'BOM',
+        depDate: this.departureDate() || '2026-11-10',
+        trip: this.tripType() || 'ONE_WAY',
+        adults: this.adults() || 1,
+        cabin: this.cabinClass() || 'ECONOMY'
       }
     });
+  }
+
+  /**
+   * Clears all flight result state, cards, open price trays, and cached selections
+   */
+  clearAllResultState(): void {
+    // 1. Clear flights lists & active selections in results component
+    this.allFlights.set([]);
+    this.allReturnFlights.set([]);
+    this.selectedOnwardFlight.set(null);
+    this.selectedReturnFlight.set(null);
+
+    // 2. Clear view-prices, fare tiers, loading and drawer states
+    this.flightPricesData.set({});
+    this.openPriceFlightIds.set({});
+    this.priceLoadingFlightIds.set({});
+    this.showRawApiResponse.set({});
+
+    // 3. Clear accordion flight card expansion states
+    this.expandedFlightId.set(null);
+    this.activeTabByFlight.set({});
+
+    // 4. Reset loaded from state indicator
+    this.isLoadedFromState.set(false);
+
+    // 5. Clear global flight service results state & cache
+    this.flightService.clearAllResultsState();
   }
 
   // ===========================================================================
@@ -830,8 +905,18 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.searchSubscription) {
+      this.searchSubscription.unsubscribe();
+    }
+
+    // 1. On click of button clear all result state immediately
+    this.clearAllResultState();
+
+    // 2. Set loading flags
     this.isDevApiCalling.set(true);
-    this.devApiStatus.set('Calling /searchFlights_new API...');
+    this.isLoading.set(true);
+    this.loadingMessage.set('Fetching fresh real-time airfares & seat availability from API...');
+    this.devApiStatus.set('Cleared state. Calling /searchFlights_new API...');
 
     const orig = this.origin()?.code || 'DEL';
     const dest = this.destination()?.code || 'BOM';
@@ -852,6 +937,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
     this.flightService.searchFlightsFromApi(payload).subscribe({
       next: (result) => {
+        this.isLoading.set(false);
         this.isDevApiCalling.set(false);
         const onward = result.onward || [];
         const returnFlights = result.returnFlights || [];
@@ -913,6 +999,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         }, 5000);
       },
       error: (err) => {
+        this.isLoading.set(false);
         this.isDevApiCalling.set(false);
         this.devApiStatus.set('❌ API call error (check console)');
         console.error('[DEV MODE] searchFlights_new API call failed:', err);
@@ -942,29 +1029,52 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       r || undefined
     );
 
+    const bookedOnward: FlightOffer = {
+      ...on,
+      fareClass: on.fareClass || 'Regular',
+      price: { ...on.price }
+    };
     this.flightService.setSsrPayload(ssrPayload);
-    this.flightService.selectedFlight.set(on);
+    this.flightService.setSelectedFlight(bookedOnward);
     if (r) {
       this.flightService.selectedReturnFlight.set(r);
       this.router.navigate(['/flights/details', on.id], {
         state: {
           ssrPayload,
-          flight: on,
+          flight: bookedOnward,
           returnFlight: r
         },
         queryParams: {
+          fareClass: bookedOnward.fareClass,
+          price: bookedOnward.price.total + r.price.total,
+          source: bookedOnward.source_type,
           returnFlightId: r.id,
-          traceId: ssrPayload.onwardKeys.traceId
+          traceId: ssrPayload.onwardKeys.traceId,
+          origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
+          dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
+          depDate: this.departureDate() || '2026-11-10',
+          trip: this.tripType() || 'ROUND_TRIP',
+          adults: this.adults() || 1,
+          cabin: this.cabinClass() || 'ECONOMY'
         }
       });
     } else {
       this.router.navigate(['/flights/details', on.id], {
         state: {
           ssrPayload,
-          flight: on
+          flight: bookedOnward
         },
         queryParams: {
-          traceId: ssrPayload.onwardKeys.traceId
+          fareClass: bookedOnward.fareClass,
+          price: bookedOnward.price.total,
+          source: bookedOnward.source_type,
+          traceId: ssrPayload.onwardKeys.traceId,
+          origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
+          dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
+          depDate: this.departureDate() || '2026-11-10',
+          trip: this.tripType() || 'ONE_WAY',
+          adults: this.adults() || 1,
+          cabin: this.cabinClass() || 'ECONOMY'
         }
       });
     }

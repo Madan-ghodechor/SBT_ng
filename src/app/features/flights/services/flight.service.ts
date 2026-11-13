@@ -27,7 +27,6 @@ import {
   SeatMapPassengerItem
 } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
-import { AUTHENTIC_PRICE_RESPONSE } from '../data/authentic-price-response.data';
 
 const STORAGE_AIRPORTS_KEY = 'sbt_airports_cache';
 const STORAGE_SEARCH_CACHE_KEY = 'sbt_flight_search_state_cache';
@@ -84,12 +83,12 @@ export class FlightService {
   // SEAT, MEAL & BAGGAGE (SSR) & MAKE_PRICE_REQUEST STATE MANAGEMENT
   readonly currentSsrPayload = signal<FlightSsrPayload | null>(null);
   readonly selectedFareTier = signal<any | null>(null);
-  readonly makePriceRequestResponse = signal<any | null>(AUTHENTIC_PRICE_RESPONSE);
+  readonly makePriceRequestResponse = signal<any | null>(null);
   readonly isMakePriceRequestLoading = signal<boolean>(false);
   readonly selectedSsrSelections = signal<SsrBookingSelections>({});
 
-  // SEAT MAP REQUEST (POST https://www.nirixak.com/uapi/api/flights/seatMapRequest)
-  readonly seatMapResponse = signal<any | null>(AUTHENTIC_PRICE_RESPONSE?.onward?.FlightSSR_Response || null);
+  // SEAT MAP REQUEST (POST https://www.nirixak.com/uapi/api/flights/seatMapRequest or from TBO FlightSSR_Response)
+  readonly seatMapResponse = signal<any | null>(null);
   readonly isSeatMapLoading = signal<boolean>(false);
 
   // FLIGHT DETAILS & BAGGAGE (cancellationsPolicies) STATE MANAGEMENT
@@ -102,6 +101,23 @@ export class FlightService {
     this.hydrateAirportsFromState();
     this.hydrateSearchCacheFromState();
     this.hydrateSsrPayloadFromState();
+    this.hydrateSelectedFlightFromState();
+  }
+
+  /**
+   * Hydrates previous selected flight and tier from session/local storage
+   */
+  private hydrateSelectedFlightFromState(): void {
+    const cachedFlight = this.storageService.getSessionItem<FlightOffer>('CURRENT_SELECTED_FLIGHT')
+      || this.storageService.getItem<FlightOffer>('CURRENT_SELECTED_FLIGHT');
+    if (cachedFlight) {
+      this.selectedFlight.set(cachedFlight);
+    }
+    const cachedTier = this.storageService.getSessionItem<any>('CURRENT_SELECTED_TIER')
+      || this.storageService.getItem<any>('CURRENT_SELECTED_TIER');
+    if (cachedTier) {
+      this.selectedFareTier.set(cachedTier);
+    }
   }
 
   /**
@@ -408,6 +424,36 @@ export class FlightService {
   }
 
   /**
+   * Clears all search results, selections, and cached result state
+   */
+  clearAllResultsState(): void {
+    this.searchResults.set([]);
+    this.returnSearchResults.set([]);
+    this.selectedFlight.set(null);
+    this.selectedReturnFlight.set(null);
+    this.selectedFareTier.set(null);
+    this.isServingFromState.set(false);
+    this.makePriceRequestResponse.set(null);
+    this.seatMapResponse.set(null);
+    this.currentSsrPayload.set(null);
+    this.selectedSsrSelections.set({});
+    this.flightPoliciesData.set({});
+    this.policyLoadingFlightId.set(null);
+    this.searchCache.set({});
+    this.lastSearchKey.set(null);
+    this.storageService.removeSessionItem(STORAGE_SEARCH_CACHE_KEY);
+    this.storageService.removeItem(STORAGE_SEARCH_CACHE_KEY);
+    this.storageService.removeSessionItem('CURRENT_SELECTED_FLIGHT');
+    this.storageService.removeItem('CURRENT_SELECTED_FLIGHT');
+    this.storageService.removeSessionItem('CURRENT_SELECTED_TIER');
+    this.storageService.removeItem('CURRENT_SELECTED_TIER');
+    this.storageService.removeSessionItem('CURRENT_SSR_PAYLOAD');
+    this.storageService.removeItem('CURRENT_SSR_PAYLOAD');
+    this.storageService.removeSessionItem('CURRENT_SSR_SELECTIONS');
+    this.storageService.removeItem('CURRENT_SSR_SELECTIONS');
+  }
+
+  /**
    * Executes flight search using state management:
    * - If the user reloads or re-submits the SAME request:
    *   Emits results from state with a 3-second delay (setTimeout).
@@ -644,13 +690,41 @@ export class FlightService {
     return this.apiService.post<any>(url, payload).pipe(
       map((response) => this.formatPriceApiResponse(response, flight, payload)),
       catchError((error) => {
-        console.warn('API call to', url, 'returned error or is not reachable. Using structured pricing payload for UI display:', error);
-        return of(this.generateFallbackPriceApiResponse(flight, payload));
+        console.warn('searchPrices API call to', url, 'failed or returned error:', error);
+        const errObj = error?.error || error;
+        const msg = errObj?.message || errObj?.data?.message || 'Session expired. Search again.';
+        return of({
+          status: false,
+          isSessionExpired: true,
+          message: msg,
+          fareTiers: [],
+          rawApiData: errObj
+        });
       })
     );
   }
 
   private formatPriceApiResponse(response: any, flight: FlightOffer, requestPayload?: any): any {
+    // If status is false from API or session expired, return status: false with message
+    if (
+      response?.status === false ||
+      response?.status === 'false' ||
+      response?.data?.status === false ||
+      response?.data?.status === 'false' ||
+      response?.statusCode === 400 ||
+      response?.statusCode === 401 ||
+      (typeof response?.message === 'string' && response.message.toLowerCase().includes('expired'))
+    ) {
+      const msg = response?.message || response?.data?.message || 'Session expired. Search again.';
+      return {
+        status: false,
+        isSessionExpired: true,
+        message: msg,
+        fareTiers: [],
+        rawApiData: response
+      };
+    }
+
     const rawData = response?.data || response || {};
 
     // 1. Extract real supplier fares list from API (e.g. tbo_fares, uapi_fares, fares)
@@ -963,8 +1037,8 @@ export class FlightService {
       sourceType: first.source_type || 'Tbo',
       fareBasisCode: fareRuleFirst.FareBasisCode || 'GNSA000',
       isNonRefundable: fareRuleFirst.NonRefundable ?? (parsedFirst.isNonRefunable ?? false),
-      cabinBaggage: cabin,
-      checkInBaggage: checkIn,
+      cabinBaggage: cabin || 'Not available at the moment',
+      checkInBaggage: checkIn || 'Not available at the moment',
       mealsIncluded: ssr.Meals || '',
       seatsIncluded: ssr.Seats || '',
       inclusions,
@@ -981,8 +1055,8 @@ export class FlightService {
       sourceType: requestPayload.onwardKeys.source_type || 'Tbo',
       fareBasisCode: 'GNSA000',
       isNonRefundable: !flight.refundable,
-      cabinBaggage: '...',
-      checkInBaggage: '...',
+      cabinBaggage: 'Not available at the moment',
+      checkInBaggage: 'Not available at the moment',
       mealsIncluded: '',
       seatsIncluded: '',
       inclusions: [],
@@ -1317,30 +1391,75 @@ export class FlightService {
     return this.apiService.post<any>(url, payload).pipe(
       map((response) => {
         this.isMakePriceRequestLoading.set(false);
-        const data = response?.data || response;
+        const rawData = response?.data;
+        const status = response?.status;
+        const message = response?.message;
+
+        // Check if API returned failure or onward is null (e.g. "data": {"onward": null})
+        const isOnwardNull =
+          (rawData && 'onward' in rawData && (rawData.onward === null || rawData.onward === undefined)) ||
+          (response && 'onward' in response && (response.onward === null || (response.onward === undefined && !response.FareQuote_Response)));
+
+        if (status === false || isOnwardNull) {
+          const failMsg = (!message || message.toLowerCase().includes('data fetched') || message.toLowerCase().includes('success'))
+            ? 'Session expired. Search again.'
+            : message;
+          const failResult = {
+            status: false,
+            isFailed: true,
+            isSessionExpired: true,
+            message: failMsg,
+            data: rawData || { onward: null },
+            onward: null,
+            rawResponse: response
+          };
+          this.makePriceRequestResponse.set(failResult);
+          return failResult;
+        }
+
+        const data = rawData || response;
         if (data && (data.onward || data.data?.onward)) {
           const onwardData = data.onward ? data : data.data;
           this.makePriceRequestResponse.set(onwardData);
+
+          // For TBO flights: FlightSSR_Response includes SeatDynamic, Baggage and MealDynamic directly
+          const ssr = onwardData?.onward?.FlightSSR_Response || onwardData?.FlightSSR_Response;
+          if (ssr?.SeatDynamic && Array.isArray(ssr.SeatDynamic) && ssr.SeatDynamic.length > 0) {
+            this.seatMapResponse.set(ssr);
+          }
           return onwardData;
         }
-        if (AUTHENTIC_PRICE_RESPONSE?.onward) {
-          this.makePriceRequestResponse.set(AUTHENTIC_PRICE_RESPONSE);
-          return AUTHENTIC_PRICE_RESPONSE;
+        if (data) {
+          this.makePriceRequestResponse.set(data);
+          const ssr = data?.FlightSSR_Response || data?.data?.FlightSSR_Response;
+          if (ssr?.SeatDynamic && Array.isArray(ssr.SeatDynamic) && ssr.SeatDynamic.length > 0) {
+            this.seatMapResponse.set(ssr);
+          }
+          return data;
         }
-        this.makePriceRequestResponse.set(data);
-        return data;
+        this.makePriceRequestResponse.set(null);
+        return null;
       }),
       catchError((error) => {
         this.isMakePriceRequestLoading.set(false);
-        console.warn('makePriceRequest API call to', url, 'failed or returned error. Using authentic data fallback:', error);
-        this.makePriceRequestResponse.set(AUTHENTIC_PRICE_RESPONSE);
-        return of(AUTHENTIC_PRICE_RESPONSE);
+        console.warn('makePriceRequest API call to', url, 'failed:', error);
+        const errorResult = {
+          status: false,
+          isFailed: true,
+          isSessionExpired: true,
+          message: 'Session expired. Search again.',
+          data: { onward: null },
+          onward: null,
+          rawError: error
+        };
+        this.makePriceRequestResponse.set(errorResult);
+        return of(errorResult);
       })
     );
   }
 
   /**
-   * Calls the live seatMapRequest API to fetch the full aircraft seat map
+   * Calls the live seatMapRequest API to fetch the full aircraft seat map (for UAPI flights or on-demand fetch)
    * Endpoint: POST https://www.nirixak.com/uapi/api/flights/seatMapRequest
    * Payload format:
    * {
@@ -1368,10 +1487,9 @@ export class FlightService {
       }),
       catchError((error) => {
         this.isSeatMapLoading.set(false);
-        console.warn('seatMapRequest API call to', url, 'failed or blocked. Providing authentic seat layout fallback:', error);
-        const fallbackSeatData = AUTHENTIC_PRICE_RESPONSE?.onward?.FlightSSR_Response || AUTHENTIC_PRICE_RESPONSE;
-        this.seatMapResponse.set(fallbackSeatData);
-        return of(fallbackSeatData);
+        console.warn('seatMapRequest API call to', url, 'failed or unavailable:', error);
+        this.seatMapResponse.set(null);
+        return of(null);
       })
     );
   }
@@ -1383,6 +1501,76 @@ export class FlightService {
 
   getSsrSelections(): SsrBookingSelections {
     return this.selectedSsrSelections() || this.storageService.getSessionItem<SsrBookingSelections>('CURRENT_SSR_SELECTIONS') || {};
+  }
+
+  /**
+   * Sets and persists the selected flight in state and storage
+   */
+  setSelectedFlight(flight: FlightOffer): void {
+    this.selectedFlight.set(flight);
+    this.storageService.setSessionItem('CURRENT_SELECTED_FLIGHT', flight);
+    this.storageService.setItem('CURRENT_SELECTED_FLIGHT', flight);
+  }
+
+  /**
+   * Retrieves the selected flight from signal state or persistent storage
+   */
+  getSelectedFlight(): FlightOffer | null {
+    if (this.selectedFlight()) {
+      return this.selectedFlight();
+    }
+    const stored = this.storageService.getSessionItem<FlightOffer>('CURRENT_SELECTED_FLIGHT')
+      || this.storageService.getItem<FlightOffer>('CURRENT_SELECTED_FLIGHT');
+    if (stored) {
+      this.selectedFlight.set(stored);
+      return stored;
+    }
+    return null;
+  }
+
+  /**
+   * Sets and persists the selected fare tier
+   */
+  setSelectedFareTier(tier: any): void {
+    this.selectedFareTier.set(tier);
+    this.storageService.setSessionItem('CURRENT_SELECTED_TIER', tier);
+    this.storageService.setItem('CURRENT_SELECTED_TIER', tier);
+  }
+
+  /**
+   * Retrieves the selected fare tier
+   */
+  getSelectedFareTier(): any | null {
+    if (this.selectedFareTier()) {
+      return this.selectedFareTier();
+    }
+    const stored = this.storageService.getSessionItem<any>('CURRENT_SELECTED_TIER')
+      || this.storageService.getItem<any>('CURRENT_SELECTED_TIER');
+    if (stored) {
+      this.selectedFareTier.set(stored);
+      return stored;
+    }
+    return null;
+  }
+
+  /**
+   * Searches the entire flight search cache for a flight with the given ID
+   */
+  findFlightInSearchCache(id: string): FlightOffer | null {
+    const cleanId = id.replace(/^(ON|RET)-/, '');
+    const cache = this.searchCache();
+    for (const key of Object.keys(cache)) {
+      const entry = cache[key]?.result;
+      if (entry) {
+        const found = entry.onward?.find((f: FlightOffer) =>
+          f.id === id || f.unique_id === id || f.unique_id === cleanId || f.id.replace(/^(ON|RET)-/, '') === cleanId
+        ) || entry.returnFlights?.find((f: FlightOffer) =>
+          f.id === id || f.unique_id === id || f.unique_id === cleanId || f.id.replace(/^(ON|RET)-/, '') === cleanId
+        );
+        if (found) return found;
+      }
+    }
+    return null;
   }
 }
 

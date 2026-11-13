@@ -36,18 +36,39 @@ export class SeatMapComponent {
     totalSeatPrice: number;
   }>();
 
-  // Parse Seat Rows from seatMapRequest response
+  // Active sector / flight segment (for multi-leg / connecting journeys like DEL -> AMD -> BOM)
+  readonly activeSegmentIndex = signal<number>(0);
+
+  // Flight segments list extracted from SeatDynamic
+  readonly segmentsList = computed<Array<{ index: number; origin: string; destination: string; flightNumber: string; craft: string }>>(() => {
+    const data = this.seatMapData();
+    if (!data) return [];
+    const seatDynamic = data.SeatDynamic || data.onward?.FlightSSR_Response?.SeatDynamic || data.FlightSSR_Response?.SeatDynamic;
+    if (!Array.isArray(seatDynamic) || seatDynamic.length <= 1) return [];
+
+    return seatDynamic.map((seg: any, idx: number) => {
+      const firstSeat = seg.SegmentSeat?.[0]?.RowSeats?.[1]?.Seats?.[0] || seg.SegmentSeat?.[0]?.RowSeats?.[0]?.Seats?.[0];
+      const origin = seg.SegmentSeat?.[0]?.OriginAirport?.airport_iata_code || firstSeat?.Origin || `Sector ${idx + 1}`;
+      const destination = seg.SegmentSeat?.[0]?.DestinationAirport?.airport_iata_code || firstSeat?.Destination || '';
+      const flightNumber = firstSeat?.FlightNumber ? `${firstSeat.AirlineCode || ''} ${firstSeat.FlightNumber}`.trim() : '';
+      const craft = firstSeat?.CraftType ? `A${firstSeat.CraftType}` : '';
+      return { index: idx, origin, destination, flightNumber, craft };
+    });
+  });
+
+  // Parse Seat Rows from seatMapRequest response (or from active segment in SeatDynamic)
   readonly aircraftRows = computed<ProcessedSeatRow[]>(() => {
     const data = this.seatMapData();
     if (!data) return [];
 
+    const segIdx = this.activeSegmentIndex();
     let rawRows: any[] = [];
-    if (data.SeatDynamic?.[0]?.SegmentSeat?.[0]?.RowSeats) {
-      rawRows = data.SeatDynamic[0].SegmentSeat[0].RowSeats;
-    } else if (data.onward?.FlightSSR_Response?.SeatDynamic?.[0]?.SegmentSeat?.[0]?.RowSeats) {
-      rawRows = data.onward.FlightSSR_Response.SeatDynamic[0].SegmentSeat[0].RowSeats;
-    } else if (data.FlightSSR_Response?.SeatDynamic?.[0]?.SegmentSeat?.[0]?.RowSeats) {
-      rawRows = data.FlightSSR_Response.SeatDynamic[0].SegmentSeat[0].RowSeats;
+    const seatDynamic = data.SeatDynamic || data.onward?.FlightSSR_Response?.SeatDynamic || data.FlightSSR_Response?.SeatDynamic;
+
+    if (Array.isArray(seatDynamic) && seatDynamic[segIdx]?.SegmentSeat?.[0]?.RowSeats) {
+      rawRows = seatDynamic[segIdx].SegmentSeat[0].RowSeats;
+    } else if (Array.isArray(seatDynamic) && seatDynamic[0]?.SegmentSeat?.[0]?.RowSeats) {
+      rawRows = seatDynamic[0].SegmentSeat[0].RowSeats;
     } else if (data.SegmentSeat?.[0]?.RowSeats) {
       rawRows = data.SegmentSeat[0].RowSeats;
     } else if (Array.isArray(data.RowSeats)) {
@@ -93,6 +114,10 @@ export class SeatMapComponent {
     }
   }
 
+  setActiveSegment(index: number): void {
+    this.activeSegmentIndex.set(index);
+  }
+
   isSeatAssignedToAny(code: string): { assigned: boolean; passengerIndex: number; passengerName: string } {
     const seats = this.assignedSeats();
     const pax = this.passengers();
@@ -112,7 +137,7 @@ export class SeatMapComponent {
   }
 
   selectSeat(seat: SsrSeatItem): void {
-    if (seat.AvailablityType === 1 || seat.Code === 'NoSeat') {
+    if (!seat.Code || seat.Code === 'NoSeat' || seat.AvailablityType === 0) {
       return;
     }
 
@@ -164,13 +189,15 @@ export class SeatMapComponent {
   }
 
   getSeatClass(seat: SsrSeatItem): string {
-    if (seat.AvailablityType === 1) return 'seat-occupied';
+    if (!seat.Code || seat.Code === 'NoSeat' || seat.AvailablityType === 0) return 'seat-empty-aisle';
     const check = this.isSeatAssignedToAny(seat.Code);
     if (check.assigned) {
       return check.passengerIndex === this.activePassengerIndex() ? 'seat-selected-active' : 'seat-selected-other';
     }
     if (seat.Price === 0) return 'seat-free';
-    if (seat.Price >= 1200) return 'seat-legroom';
+    if (seat.Price >= 1200 || seat.SeatType === 20 || seat.SeatType === 22 || seat.RowNo === '1' || seat.RowNo === '12' || seat.RowNo === '13') {
+      return 'seat-legroom';
+    }
     return 'seat-standard';
   }
 }
