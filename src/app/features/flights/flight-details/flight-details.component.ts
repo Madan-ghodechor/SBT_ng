@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule, JsonPipe } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { FlightService, POPULAR_AIRPORTS_FALLBACK } from '../services/flight.service';
 import {
   FlightOffer,
@@ -10,10 +10,13 @@ import {
   SsrBaggageOption,
   SsrMealOption,
   SsrSpecialService,
-  MiniFareRuleItem
+  MiniFareRuleItem,
+  GstDetails
 } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
+import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
 
 export interface ProcessedSeatRow {
   rowNo: string;
@@ -22,15 +25,20 @@ export interface ProcessedSeatRow {
   rightSeats: SsrSeatItem[];
 }
 
+export type AddonTab = 'baggage' | 'meals' | 'services' | 'rules';
+
 @Component({
   selector: 'app-flight-details',
   standalone: true,
   imports: [
     CommonModule,
+    ReactiveFormsModule,
     FormsModule,
     JsonPipe,
     CurrencyFormatPipe,
-    LoadingSpinnerComponent
+    DurationPipe,
+    LoadingSpinnerComponent,
+    PhoneInputComponent
   ],
   templateUrl: './flight-details.component.html',
   styleUrl: './flight-details.component.scss'
@@ -39,6 +47,7 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
+  private readonly fb = inject(FormBuilder);
 
   readonly flightId = signal<string>('');
   readonly flight = signal<FlightOffer | null>(null);
@@ -46,9 +55,146 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   readonly returnFlight = signal<FlightOffer | null>(null);
   readonly isLoading = signal<boolean>(false);
 
-  // Seat, Meal & Baggage (SSR) payload carried from results page
+  // Seat, Meal & Baggage (SSR) payload & generated keys carried from results page
   readonly ssrPayload = signal<FlightSsrPayload | null>(null);
+  readonly generatedKeys = signal<any | null>(null);
   readonly showSsrPayloadJson = signal<boolean>(false);
+
+  // Primary Contact Info for Booking
+  readonly primaryCountryCode = signal<string>('91');
+  readonly primaryContactPhone = signal<string>('');
+  readonly passengerFormSubmitted = signal<boolean>(false);
+
+  // Grouped Passenger Form mapped to Carried Generated Keys
+  readonly passengerForm: FormGroup = this.fb.group({
+    contactEmail: ['madan.ghodechor@cotrav.co', [Validators.required, Validators.email]],
+    passengers: this.fb.array([])
+  });
+
+  get passengersArray(): FormArray {
+    return this.passengerForm.get('passengers') as FormArray;
+  }
+
+  // GST Details Form for Corporate & Business Booking
+  readonly gstFormSubmitted = signal<boolean>(false);
+  readonly gstContactPhone = signal<string>('');
+  readonly gstContactCountryCode = signal<string>('91');
+
+  readonly gstForm: FormGroup = this.fb.group({
+    gstin: ['01DNRPG5170A1Z5', [Validators.required, Validators.minLength(15), Validators.maxLength(15)]],
+    companyName: ['BAI', [Validators.required, Validators.minLength(2)]],
+    companyAddress: ['Baner pune', [Validators.required, Validators.minLength(5)]],
+    contactNumber: ['9309804106']
+  });
+
+  onGstinInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (input) {
+      const upper = input.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+      input.value = upper;
+      this.gstForm.patchValue({ gstin: upper }, { emitEvent: false });
+    }
+  }
+
+  // Group carried generated keys into Adults, Children, and Infants
+  readonly groupedPassengerKeys = computed(() => {
+    const details: any[] = this.generatedKeys()?.passengerDetails
+      || this.ssrPayload()?.passengerDetails
+      || this.flightService.getPassengerDetails()
+      || [{ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }];
+
+    const adults = details.filter((p: any) => p.Code === 'ADT' || p.Code === 'ADULT');
+    const children = details.filter((p: any) => p.Code === 'CNN' || p.Code === 'CHD' || p.Code === 'CHILD');
+    const infants = details.filter((p: any) => p.Code === 'INF' || p.Code === 'INFANT');
+
+    return {
+      all: details,
+      adults,
+      children,
+      infants,
+      totalCount: details.length,
+      adultCount: Math.max(1, adults.length),
+      childCount: children.length,
+      infantCount: infants.length
+    };
+  });
+
+  createPassengerGroup(type = 'ADULT', key = '', code = 'ADT', index = 0): FormGroup {
+    const isChild = type === 'CHILD' || code === 'CNN';
+    const isInfant = type === 'INFANT' || code === 'INF';
+    const defaultTitle = isChild || isInfant ? 'Master' : 'Mr';
+    const defaultDob = isChild ? '2016-01-01' : (isInfant ? '2024-01-01' : '1990-01-01');
+
+    return this.fb.group({
+      passengerKey: [key],
+      passengerCode: [code],
+      type: [type, Validators.required],
+      title: [defaultTitle, Validators.required],
+      firstName: ['Madan', [Validators.required, Validators.minLength(2)]],
+      lastName: ['Ghodechor', [Validators.required, Validators.minLength(2)]],
+      gender: ['Male', Validators.required],
+      dateOfBirth: [defaultDob, Validators.required],
+      email: ['madan.ghodechor@cotrav.co', [Validators.email]],
+      countryCode: ['91'],
+      contactNo: ['9309804106']
+    });
+  }
+
+  populatePassengerFormFromKeys(): void {
+    const navState = history.state || {};
+    if (Array.isArray(navState.passengers) && navState.passengers.length > 0) {
+      this.passengersArray.clear();
+      navState.passengers.forEach((p: any, idx: number) => {
+        const grp = this.createPassengerGroup(p.type || 'ADULT', p.passengerKey || '', p.passengerCode || 'ADT', idx);
+        grp.patchValue({
+          title: p.title || 'Mr',
+          firstName: p.firstName || '',
+          lastName: p.lastName || '',
+          gender: p.gender || 'Male',
+          dateOfBirth: p.dateOfBirth || '1990-01-01',
+          email: p.email || (idx === 0 ? navState.contactEmail : '') || '',
+          countryCode: p.countryCode || (idx === 0 ? navState.contactCountryCode : '91') || '91',
+          contactNo: p.contactNo || (idx === 0 ? navState.contactPhone : '') || ''
+        });
+        this.passengersArray.push(grp);
+      });
+      return;
+    }
+
+    const details = this.groupedPassengerKeys().all;
+    const arr = this.passengersArray;
+    arr.clear();
+
+    details.forEach((p: any, idx: number) => {
+      const type = (p.Code === 'CNN' || p.Code === 'CHD') ? 'CHILD' : (p.Code === 'INF' ? 'INFANT' : 'ADULT');
+      arr.push(this.createPassengerGroup(type, p.Key, p.Code, idx));
+    });
+
+    if (arr.length === 0) {
+      arr.push(this.createPassengerGroup('ADULT', 'qfqeeHSgkWEzeCKuaUEAAA==', 'ADT', 0));
+    }
+  }
+
+  private updateSsrPayloadWithCurrentPassengers(): void {
+    const pDetails = this.passengersArray.controls.map((ctrl) => ({
+      Code: ctrl.get('passengerCode')?.value || 'ADT',
+      Key: ctrl.get('passengerKey')?.value || 'qfqeeHSgkWEzeCKuaUEAAA=='
+    }));
+    this.flightService.setPassengerDetails(pDetails);
+
+    const payload = this.ssrPayload();
+    if (payload) {
+      payload.passengerDetails = pDetails;
+      this.ssrPayload.set({ ...payload });
+      this.flightService.setSsrPayload(payload);
+    }
+  }
+
+  formatKeyDisplay(key?: string): string {
+    if (!key) return 'GDS-KEY-PENDING';
+    if (key.length <= 16) return key;
+    return `${key.substring(0, 8)}...${key.substring(key.length - 6)}`;
+  }
 
   // makePriceRequest API State
   readonly isPriceRequestLoading = this.flightService.isMakePriceRequestLoading;
@@ -61,8 +207,56 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   readonly redirectCountdown = signal<number>(8);
   private redirectTimer: any = null;
 
-  // MakeMyTrip Add-ons Navigation Tab (Review Baggage, Meals & Policies in Step 2; Seat selection is in Step 4)
-  readonly activeTab = signal<'baggage' | 'meals' | 'services' | 'rules'>('baggage');
+  // MakeMyTrip Add-ons Navigation Tab (Mandatory to review before proceeding to passenger details)
+  readonly ADDON_TABS: readonly AddonTab[] = ['baggage', 'meals', 'services', 'rules'];
+  readonly activeTab = signal<AddonTab>('baggage');
+  readonly visitedTabs = signal<Record<AddonTab, boolean>>({
+    baggage: true,
+    meals: false,
+    services: false,
+    rules: false
+  });
+  readonly tabValidationMessage = signal<string | null>(null);
+
+  readonly visitedTabCount = computed(() => {
+    const v = this.visitedTabs();
+    return (v.baggage ? 1 : 0) + (v.meals ? 1 : 0) + (v.services ? 1 : 0) + (v.rules ? 1 : 0);
+  });
+
+  readonly allAddonTabsVisited = computed(() => {
+    const v = this.visitedTabs();
+    return v.baggage && v.meals && v.services && v.rules;
+  });
+
+  readonly firstUnvisitedTab = computed<AddonTab | null>(() => {
+    const v = this.visitedTabs();
+    for (const tab of this.ADDON_TABS) {
+      if (!v[tab]) return tab;
+    }
+    return null;
+  });
+
+  switchAddonTab(tab: AddonTab): void {
+    this.activeTab.set(tab);
+    this.visitedTabs.update(v => ({ ...v, [tab]: true }));
+    if (this.allAddonTabsVisited()) {
+      this.tabValidationMessage.set(null);
+    }
+  }
+
+  goToNextAddonTab(tab: AddonTab): void {
+    this.switchAddonTab(tab);
+    this.scrollToAddons();
+  }
+
+  scrollToAddons(): void {
+    if (typeof document !== 'undefined') {
+      const el = document.getElementById('addons-container-card');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  }
 
   // SSR Booking Selections
   readonly selectedSeat = signal<SsrSeatItem | null>(null);
@@ -266,15 +460,106 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     const id = this.route.snapshot.paramMap.get('id') || 'FL-101';
     this.flightId.set(id);
 
-    // 1. Retrieve and persist Seat, Meal & Baggage (SSR) payload
+    // 1. Retrieve and persist Seat, Meal & Baggage (SSR) payload and carried keys from results page
+    const qParams = this.route.snapshot.queryParamMap;
+    const qKey = qParams.get('key');
+    const qTraceId = qParams.get('traceId');
+    const qReturnKey = qParams.get('returnKey');
+    const qReturnTraceId = qParams.get('returnTraceId');
+    const qPassengerKey = qParams.get('passengerKey');
+
+    const stateGeneratedKeys = history.state?.generatedKeys;
+    const statePassengerDetails = history.state?.passengerDetails || stateGeneratedKeys?.passengerDetails;
+    if (statePassengerDetails && statePassengerDetails.length > 0) {
+      this.flightService.setPassengerDetails(statePassengerDetails);
+    }
+
     let activePayload: FlightSsrPayload | null = (history.state?.ssrPayload as FlightSsrPayload) || null;
+    if (!activePayload) {
+      activePayload = this.flightService.getSsrPayload();
+    }
+
     if (activePayload) {
+      if (!activePayload.onwardKeys.key && qKey) {
+        activePayload.onwardKeys.key = qKey;
+      }
+      if (!activePayload.onwardKeys.traceId && qTraceId) {
+        activePayload.onwardKeys.traceId = qTraceId;
+      }
+      if (qReturnKey && (!activePayload.returnKeys || !activePayload.returnKeys.key)) {
+        activePayload.returnKeys = {
+          key: qReturnKey,
+          traceId: qReturnTraceId || activePayload.onwardKeys.traceId,
+          source_type: activePayload.onwardKeys.source_type || 'Tbo',
+          origin: activePayload.onwardKeys.destination,
+          destination: activePayload.onwardKeys.origin
+        };
+      }
+      if (!activePayload.passengerDetails || activePayload.passengerDetails.length === 0) {
+        activePayload.passengerDetails = statePassengerDetails || (qPassengerKey ? [{ Code: 'ADT', Key: qPassengerKey }] : this.flightService.getPassengerDetails());
+      }
       this.ssrPayload.set(activePayload);
       this.flightService.setSsrPayload(activePayload);
-    } else {
-      activePayload = this.flightService.getSsrPayload();
-      if (activePayload) {
-        this.ssrPayload.set(activePayload);
+    } else if (qKey || qTraceId) {
+      const pDetails = statePassengerDetails || (qPassengerKey ? [{ Code: 'ADT', Key: qPassengerKey }] : this.flightService.getPassengerDetails());
+      activePayload = {
+        onwardKeys: {
+          key: qKey || '',
+          traceId: qTraceId || '',
+          source_type: qParams.get('source') || 'Tbo',
+          origin: qParams.get('origin') || 'DEL',
+          destination: qParams.get('dest') || 'BOM'
+        },
+        passengerDetails: pDetails
+      };
+      if (qReturnKey) {
+        activePayload.returnKeys = {
+          key: qReturnKey,
+          traceId: qReturnTraceId || qTraceId || '',
+          source_type: qParams.get('source') || 'Tbo',
+          origin: qParams.get('dest') || 'BOM',
+          destination: qParams.get('origin') || 'DEL'
+        };
+      }
+      this.ssrPayload.set(activePayload);
+      this.flightService.setSsrPayload(activePayload);
+    }
+
+    const carriedKeys = stateGeneratedKeys || {
+      onwardKey: activePayload?.onwardKeys?.key || qKey || '',
+      traceId: activePayload?.onwardKeys?.traceId || qTraceId || '',
+      returnKey: activePayload?.returnKeys?.key || qReturnKey || '',
+      returnTraceId: activePayload?.returnKeys?.traceId || qReturnTraceId || '',
+      passengerDetails: activePayload?.passengerDetails || (qPassengerKey ? [{ Code: 'ADT', Key: qPassengerKey }] : this.flightService.getPassengerDetails()),
+      passengerKeys: activePayload?.passengerDetails?.map((p: any) => p.Key) || (qPassengerKey ? [qPassengerKey] : []),
+      bookingKey: stateGeneratedKeys?.bookingKey || ''
+    };
+    this.generatedKeys.set(carriedKeys);
+    this.populatePassengerFormFromKeys();
+    if (history.state?.contactEmail) {
+      this.passengerForm.patchValue({ contactEmail: history.state.contactEmail });
+    }
+    if (history.state?.contactPhone) {
+      this.primaryContactPhone.set(history.state.contactPhone);
+    }
+    if (history.state?.contactCountryCode) {
+      this.primaryCountryCode.set(history.state.contactCountryCode);
+    }
+
+    // Hydrate GST Details if present
+    const carriedGst = history.state?.gstDetails || this.flightService.getGstDetails();
+    if (carriedGst) {
+      this.gstForm.patchValue({
+        gstin: carriedGst.gstin || '',
+        companyName: carriedGst.companyName || '',
+        companyAddress: carriedGst.companyAddress || '',
+        contactNumber: carriedGst.contactNumber || ''
+      });
+      if (carriedGst.contactNumber) {
+        this.gstContactPhone.set(carriedGst.contactNumber);
+      }
+      if (carriedGst.countryCode) {
+        this.gstContactCountryCode.set(carriedGst.countryCode);
       }
     }
 
@@ -496,6 +781,74 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // Auto-sync primary contact with passenger 1 if either is filled
+    const firstPaxCtrl = this.passengersArray.at(0);
+    if (firstPaxCtrl) {
+      if (!firstPaxCtrl.get('email')?.value && this.passengerForm.get('contactEmail')?.value) {
+        firstPaxCtrl.patchValue({ email: this.passengerForm.get('contactEmail')?.value });
+      }
+      if (!firstPaxCtrl.get('contactNo')?.value && this.primaryContactPhone()) {
+        firstPaxCtrl.patchValue({
+          contactNo: this.primaryContactPhone(),
+          countryCode: this.primaryCountryCode()
+        });
+      }
+      if (!this.passengerForm.get('contactEmail')?.value && firstPaxCtrl.get('email')?.value) {
+        this.passengerForm.patchValue({ contactEmail: firstPaxCtrl.get('email')?.value });
+      }
+      if (!this.primaryContactPhone() && firstPaxCtrl.get('contactNo')?.value) {
+        this.primaryContactPhone.set(firstPaxCtrl.get('contactNo')?.value);
+        this.primaryCountryCode.set(firstPaxCtrl.get('countryCode')?.value || '91');
+      }
+    }
+
+    // 1. Validate Traveller Form & Primary Contact details
+    this.passengerFormSubmitted.set(true);
+    if (this.passengerForm.invalid || !this.primaryContactPhone()) {
+      this.tabValidationMessage.set(
+        'Please enter all required passenger names and contact details in the Traveller Details section above.'
+      );
+      if (typeof document !== 'undefined') {
+        const el = document.getElementById('passenger-details-section');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
+
+    // 2. Validate GST Details directly (GSTIN*, Name*, GST Address*, GST Contact*)
+    this.gstFormSubmitted.set(true);
+    const contactVal = this.gstForm.get('contactNumber')?.value || this.gstContactPhone();
+    if (this.gstForm.invalid || !contactVal) {
+      this.tabValidationMessage.set(
+        'Please enter all required GST details (GSTIN, Name, GST Address, and GST Contact) in the GST section.'
+      );
+      if (typeof document !== 'undefined') {
+        const el = document.getElementById('gst-details-section');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
+
+    // 3. Mandatory: User must review all 4 add-on tabs (Baggage, Meals, Services, Fare Rules) before proceeding
+    if (!this.allAddonTabsVisited()) {
+      const missingTab = this.firstUnvisitedTab() || 'meals';
+      const tabLabels: Record<AddonTab, string> = {
+        baggage: 'Excess Baggage',
+        meals: 'In-flight Meals',
+        services: 'Priority Add-ons',
+        rules: 'Fare Rules & Policy'
+      };
+      this.tabValidationMessage.set(
+        `Please review all add-on tabs (${tabLabels[missingTab]} is pending) before continuing to Seat Selection.`
+      );
+      this.switchAddonTab(missingTab);
+      this.scrollToAddons();
+      return;
+    }
+
+    this.tabValidationMessage.set(null);
+    this.updateSsrPayloadWithCurrentPassengers();
+
     const payload = this.ssrPayload() || this.flightService.getSsrPayload();
     const selections = {
       seat: null,
@@ -505,12 +858,37 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     };
     this.flightService.setSsrSelections(selections);
 
+    const gstData: GstDetails = {
+      useGst: true,
+      gstin: (this.gstForm.get('gstin')?.value || '').trim().toUpperCase(),
+      companyName: (this.gstForm.get('companyName')?.value || '').trim(),
+      companyAddress: (this.gstForm.get('companyAddress')?.value || '').trim(),
+      contactNumber: (this.gstForm.get('contactNumber')?.value || this.gstContactPhone() || '').trim(),
+      countryCode: this.gstContactCountryCode() || '91'
+    };
+
+    this.flightService.setGstDetails(gstData);
+
     this.router.navigate(['/flights/passenger-details', this.flightId()], {
       state: {
         ssrPayload: payload,
         flight: this.flight(),
         returnFlight: this.returnFlight(),
         selections,
+        passengers: this.passengersArray.value,
+        contactEmail: this.passengerForm.get('contactEmail')?.value,
+        contactPhone: this.primaryContactPhone(),
+        contactCountryCode: this.primaryCountryCode(),
+        gstDetails: gstData,
+        generatedKeys: this.generatedKeys() || {
+          onwardKey: payload?.onwardKeys?.key,
+          traceId: payload?.onwardKeys?.traceId,
+          returnKey: payload?.returnKeys?.key,
+          returnTraceId: payload?.returnKeys?.traceId,
+          passengerDetails: payload?.passengerDetails,
+          passengerKeys: payload?.passengerDetails?.map((p: any) => p.Key)
+        },
+        passengerDetails: payload?.passengerDetails,
         pricing: {
           baseFare: this.baseFare(),
           taxes: this.taxes(),
@@ -527,15 +905,42 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   }
 
   onPrevStep(): void {
-    this.backToResults();
+    const currentTab = this.activeTab();
+    if (currentTab === 'rules') {
+      this.switchAddonTab('services');
+      this.scrollToAddons();
+    } else if (currentTab === 'services') {
+      this.switchAddonTab('meals');
+      this.scrollToAddons();
+    } else if (currentTab === 'meals') {
+      this.switchAddonTab('baggage');
+      this.scrollToAddons();
+    } else {
+      this.backToResults();
+    }
   }
 
   onNextStep(): void {
-    this.proceedToPassengerDetails();
+    if (this.showFareFailedModal() || this.priceRequestResponse()?.isFailed) {
+      this.returnToSearch();
+      return;
+    }
+
+    const currentTab = this.activeTab();
+    if (currentTab === 'baggage') {
+      this.goToNextAddonTab('meals');
+    } else if (currentTab === 'meals') {
+      this.goToNextAddonTab('services');
+    } else if (currentTab === 'services') {
+      this.goToNextAddonTab('rules');
+    } else {
+      this.proceedToPassengerDetails();
+    }
   }
 
   private loadDetails(id: string): void {
     const qParams = this.route.snapshot.queryParamMap;
+    const qKey = qParams.get('key');
     const qFareClass = qParams.get('fareClass');
     const qPrice = Number(qParams.get('price'));
     const qSource = qParams.get('source');
@@ -590,6 +995,10 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         cloned.price.taxes = stateTier?.taxes ? Number(stateTier.taxes) : (qPrice - cloned.price.basePrice);
       }
       if (qSource) cloned.source_type = qSource;
+      if (qKey) {
+        cloned.trace_option = qKey;
+        cloned.traceOption = qKey;
+      }
       if (qTraceId) {
         cloned.tracePrice = qTraceId;
         cloned.traceSearch = qTraceId;
@@ -599,7 +1008,12 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       this.isLoading.set(false);
 
       if (!this.ssrPayload()) {
-        const payload = this.flightService.createSsrPayload(cloned, stateTier || undefined, undefined, this.returnFlight() || undefined);
+        const payload = this.flightService.createSsrPayload(
+          cloned,
+          stateTier || undefined,
+          this.generatedKeys()?.passengerDetails || undefined,
+          this.returnFlight() || undefined
+        );
         this.ssrPayload.set(payload);
         this.flightService.setSsrPayload(payload);
       }
@@ -649,13 +1063,19 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       baggageAllowance: { cabin: '', checkIn: '' },
       source_type: qSource || 'TBO',
       tracePrice: qTraceId || '',
-      traceSearch: qTraceId || ''
+      traceSearch: qTraceId || '',
+      trace_option: qKey || '',
+      traceOption: qKey || ''
     };
 
     this.flight.set(fallbackFlight);
     this.flightService.setSelectedFlight(fallbackFlight);
     if (!this.ssrPayload()) {
-      const payload = this.flightService.createSsrPayload(fallbackFlight, stateTier || undefined);
+      const payload = this.flightService.createSsrPayload(
+        fallbackFlight,
+        stateTier || undefined,
+        this.generatedKeys()?.passengerDetails || undefined
+      );
       this.ssrPayload.set(payload);
       this.flightService.setSsrPayload(payload);
     }
@@ -671,5 +1091,28 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       return `More than ${rule.From} ${unit} before departure`;
     }
     return 'Before departure';
+  }
+
+  formatTerminal(terminal?: string): string {
+    if (!terminal || !terminal.trim()) return '';
+    const t = terminal.trim();
+    if (t.toLowerCase().startsWith('terminal')) {
+      return t;
+    }
+    if (t.toLowerCase().startsWith('t-') || t.toLowerCase().startsWith('t ')) {
+      return `Terminal ${t.substring(2).trim()}`;
+    }
+    return `Terminal ${t}`;
+  }
+
+  onImageError(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (target) {
+      target.style.display = 'none';
+      const fallback = target.nextElementSibling as HTMLElement | null;
+      if (fallback) {
+        fallback.style.display = 'flex';
+      }
+    }
   }
 }

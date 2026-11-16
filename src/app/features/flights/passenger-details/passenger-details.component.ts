@@ -10,7 +10,8 @@ import {
   FlightSsrPayload,
   SeatMapRequestPayload,
   SeatMapPassengerItem,
-  SsrSeatItem
+  SsrSeatItem,
+  GstDetails
 } from '../models/flight.model';
 import { BookingRequest } from '../../booking/models/booking.model';
 import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
@@ -65,9 +66,10 @@ export class PassengerDetailsComponent implements OnInit {
   readonly assignedSeats = signal<Record<number, SsrSeatItem | null>>({});
   readonly totalSeatCharges = signal<number>(0);
 
-  // Primary Contact Info
+  // Primary Contact Info & GST Details
   readonly primaryCountryCode = signal<string>('91');
   readonly primaryContactPhone = signal<string>('');
+  readonly gstDetails = signal<GstDetails | null>(null);
 
   // Previous Addons & Base Fare
   readonly baseFare = signal<number>(3782);
@@ -166,7 +168,74 @@ export class PassengerDetailsComponent implements OnInit {
       }
     }
 
-    // Call backend API oninit for unique passenger keys
+    // Hydrate contact info if carried from flight-details
+    if (navState.contactEmail) {
+      this.passengerForm.patchValue({ contactEmail: navState.contactEmail });
+    }
+    if (navState.contactPhone) {
+      this.primaryContactPhone.set(navState.contactPhone);
+    }
+    if (navState.contactCountryCode) {
+      this.primaryCountryCode.set(navState.contactCountryCode);
+    }
+
+    const carriedGst = navState.gstDetails || this.flightService.getGstDetails();
+    if (carriedGst) {
+      this.gstDetails.set(carriedGst);
+    }
+
+    if (navState.generatedKeys?.bookingKey) {
+      this.bookingKey.set(navState.generatedKeys.bookingKey);
+    }
+
+    const carriedPassengers = navState.passengers;
+    const carriedPassengerDetails = navState.passengerDetails || navState.generatedKeys?.passengerDetails || this.flightService.getPassengerDetails();
+
+    if (Array.isArray(carriedPassengers) && carriedPassengers.length > 0) {
+      this.passengersArray.clear();
+      const carriedKeys: string[] = [];
+
+      carriedPassengers.forEach((p: any, idx: number) => {
+        const key = p.passengerKey || carriedPassengerDetails?.[idx]?.Key || '';
+        if (key) {
+          carriedKeys.push(key);
+        }
+        const grp = this.fb.group({
+          passengerKey: [key],
+          title: [p.title || 'Mr', Validators.required],
+          firstName: [p.firstName || '', [Validators.required, Validators.minLength(2)]],
+          lastName: [p.lastName || '', [Validators.required, Validators.minLength(2)]],
+          gender: [p.gender || 'Male', Validators.required],
+          dateOfBirth: [p.dateOfBirth || '1990-01-01', Validators.required],
+          email: [p.email || navState.contactEmail || '', [Validators.email]],
+          countryCode: [p.countryCode || navState.contactCountryCode || '91'],
+          contactNo: [p.contactNo || navState.contactPhone || ''],
+          passportNumber: [p.passportNumber || ''],
+          passportExpiry: [p.passportExpiry || ''],
+          type: [p.type || 'ADULT', Validators.required]
+        });
+        this.passengersArray.push(grp);
+      });
+
+      if (carriedKeys.length > 0) {
+        this.backendPassengerKeys.set(carriedKeys);
+        this.keysLoaded.set(true);
+      }
+
+      // If all passengers have valid names and contact info is complete, proceed directly to seat map
+      if (this.passengerForm.valid) {
+        this.proceedToSeatMap();
+        return;
+      }
+    } else if (Array.isArray(carriedPassengerDetails) && carriedPassengerDetails.length > 0) {
+      const keys = carriedPassengerDetails.map((p: any) => p.Key).filter(Boolean);
+      if (keys.length > 0) {
+        this.backendPassengerKeys.set(keys);
+        this.keysLoaded.set(true);
+      }
+    }
+
+    // Call backend API oninit for unique passenger keys if not already carried
     this.loadPassengerKeysFromApi();
   }
 
@@ -240,44 +309,6 @@ export class PassengerDetailsComponent implements OnInit {
         this.keyGenerationStatus.set('Local fallback keys created for uniqueness.');
       }
     });
-  }
-
-  addPassenger(): void {
-    if (this.passengersArray.length < 9) {
-      const nextIndex = this.passengersArray.length;
-      const existingKeys = this.backendPassengerKeys();
-
-      if (existingKeys[nextIndex]) {
-        const group = this.createPassengerGroup('ADULT', existingKeys[nextIndex]);
-        this.passengersArray.push(group);
-      } else {
-        this.flightService.generatePassengerKeys({ ADT: 1, CNN: 0, INF: 0 }).subscribe({
-          next: (res) => {
-            const detail = res.passengerDetails?.[0];
-            const key = detail?.Key || res.keys[0] || this.generateFallbackKey(nextIndex + 1);
-            this.backendPassengerKeys.update((keys) => [...keys, key]);
-            const group = this.createPassengerGroup('ADULT', key);
-            this.passengersArray.push(group);
-          },
-          error: () => {
-            const key = this.generateFallbackKey(nextIndex + 1);
-            this.backendPassengerKeys.update((keys) => [...keys, key]);
-            const group = this.createPassengerGroup('ADULT', key);
-            this.passengersArray.push(group);
-          }
-        });
-      }
-    }
-  }
-
-  removePassenger(index: number): void {
-    if (this.passengersArray.length > 1) {
-      this.passengersArray.removeAt(index);
-      // Remove any assigned seat for this passenger
-      const currentAssignments = { ...this.assignedSeats() };
-      delete currentAssignments[index];
-      this.assignedSeats.set(currentAssignments);
-    }
   }
 
   /**
@@ -367,8 +398,21 @@ export class PassengerDetailsComponent implements OnInit {
     this.router.navigate(['/flights/details', flightId], {
       state: {
         flight: flight,
+        returnFlight: this.returnFlight(),
         ssrPayload: this.ssrPayload() || this.flightService.getSsrPayload(),
-        selectedTier: this.flightService.getSelectedFareTier()
+        selectedTier: this.flightService.getSelectedFareTier(),
+        passengers: this.passengersArray.value,
+        contactEmail: this.passengerForm.get('contactEmail')?.value,
+        contactPhone: this.primaryContactPhone(),
+        contactCountryCode: this.primaryCountryCode(),
+        gstDetails: this.gstDetails() || this.flightService.getGstDetails(),
+        passengerDetails: this.flightService.getPassengerDetails(),
+        pricing: {
+          baseFare: this.baseFare(),
+          taxes: this.taxes(),
+          addonsTotal: this.otherAddons(),
+          grandTotal: this.grandTotal()
+        }
       }
     });
   }
@@ -459,6 +503,7 @@ export class PassengerDetailsComponent implements OnInit {
         ssrPayload: this.ssrPayload() || this.flightService.getSsrPayload(),
         assignedSeats: this.assignedSeats(),
         totalSeatCharges: this.totalSeatCharges(),
+        gstDetails: this.gstDetails() || this.flightService.getGstDetails(),
         grandTotal: this.grandTotal()
       }
     });

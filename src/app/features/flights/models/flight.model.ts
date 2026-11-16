@@ -309,6 +309,16 @@ export interface SeatMapRequestPayload {
   passengerDetails: SeatMapPassengerItem[];
 }
 
+export interface GstDetails {
+  useGst: boolean;
+  gstin: string;
+  companyName: string;
+  companyAddress: string;
+  contactNumber: string;
+  countryCode?: string;
+  email?: string;
+}
+
 
 
 

@@ -140,7 +140,7 @@
                   <p>Enter details required by airline GDS before requesting the Seat Map.</p>
                 </div>
               </div>
-              <button type="button" class="btn-add-pax" (click)="addPassenger()">+ Add Adult</button>
+              <span class="strict-pax-badge">🔒 Strictly locked to confirmed booking keys</span>
             </div>
 
             @for (passenger of passengersArray.controls; track $index; let i = $index) {
@@ -156,12 +156,6 @@
                       <span class="seat-badge-none">Seat will be chosen in Step 4</span>
                     }
                   </div>
-
-                  @if (passengersArray.length > 1) {
-                    <button type="button" class="btn-remove-pax" (click)="removePassenger(i)" title="Remove Passenger">
-                      ✕ Remove
-                    </button>
-                  }
                 </div>
 
                 <div class="pax-form-grid">

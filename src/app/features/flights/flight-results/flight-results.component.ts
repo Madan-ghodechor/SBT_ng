@@ -646,36 +646,23 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         const onward = result.onward || [];
         const returnFlights = result.returnFlights || [];
 
-        let resolvedOnward = onward;
-        let resolvedReturn = returnFlights;
-
-        if (onward.length > 0) {
-          this.allFlights.set(onward);
-        } else {
-          resolvedOnward = this.generateRealisticFlights(orig, dest, false);
-          this.allFlights.set(resolvedOnward);
-        }
-
-        if (returnFlights.length > 0) {
+        this.allFlights.set(onward);
+        if (this.isRoundTrip()) {
           this.allReturnFlights.set(returnFlights);
-        } else if (this.isRoundTrip()) {
-          resolvedReturn = this.generateRealisticFlights(dest, orig, true);
-          this.allReturnFlights.set(resolvedReturn);
         } else {
-          resolvedReturn = [];
           this.allReturnFlights.set([]);
         }
 
-        // Cache the fully resolved offers if newly fetched
-        if (!fromState) {
+        // Cache ONLY real flights from API - do NOT store static or mock data
+        if (!fromState && (onward.length > 0 || returnFlights.length > 0)) {
           this.flightService.saveSearchResultToState(payload, {
-            onward: resolvedOnward,
-            returnFlights: resolvedReturn
+            onward,
+            returnFlights
           });
         }
 
         const combined = [...this.allFlights(), ...this.allReturnFlights()];
-        const maxP = Math.max(...combined.map((f) => f.price.total));
+        const maxP = Math.max(...combined.map((f) => f.price.total), 0);
         this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
 
         if (this.isRoundTrip()) {
@@ -690,27 +677,12 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         this.isLoading.set(false);
       },
       error: (err) => {
-        console.warn('Flight search API error, serving fallback:', err);
-        const generatedOn = this.generateRealisticFlights(orig, dest, false);
-        this.allFlights.set(generatedOn);
-
-        let generatedRet: FlightOffer[] = [];
-        if (this.isRoundTrip()) {
-          generatedRet = this.generateRealisticFlights(dest, orig, true);
-          this.allReturnFlights.set(generatedRet);
-          this.selectedOnwardFlight.set(generatedOn[0] || null);
-          this.selectedReturnFlight.set(generatedRet[0] || null);
-        } else {
-          this.allReturnFlights.set([]);
-        }
-
-        this.flightService.saveSearchResultToState(payload, {
-          onward: generatedOn,
-          returnFlights: generatedRet
-        });
-
-        const combined = [...this.allFlights(), ...this.allReturnFlights()];
-        this.maxPrice.set(Math.max(...combined.map((f) => f.price.total)) + 500);
+        console.warn('Flight search API error:', err);
+        // Do NOT store or generate static fallback data
+        this.allFlights.set([]);
+        this.allReturnFlights.set([]);
+        this.selectedOnwardFlight.set(null);
+        this.selectedReturnFlight.set(null);
         this.isLoading.set(false);
       }
     });
@@ -837,6 +809,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       ...flight,
       fareClass: tier?.fareClass || flight.fareClass,
       source_type: tier?.source || flight.source_type,
+      traceOption: ssrPayload.onwardKeys.key,
+      trace_option: ssrPayload.onwardKeys.key,
+      tracePrice: ssrPayload.onwardKeys.traceId,
+      trace_price: ssrPayload.onwardKeys.traceId,
       price: {
         basePrice: bookedBase,
         taxes: bookedTaxes,
@@ -845,21 +821,41 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       }
     };
 
+    const generatedKeys = {
+      onwardKey: ssrPayload.onwardKeys.key,
+      traceId: ssrPayload.onwardKeys.traceId,
+      returnKey: ssrPayload.returnKeys?.key || '',
+      returnTraceId: ssrPayload.returnKeys?.traceId || '',
+      passengerDetails: ssrPayload.passengerDetails,
+      passengerKeys: ssrPayload.passengerDetails?.map((p: any) => p.Key) || [],
+      bookingKey: priceData?.bookingKey || ''
+    };
+
     this.flightService.setSsrPayload(ssrPayload);
     this.flightService.setSelectedFlight(bookedFlight);
     this.flightService.setSelectedFareTier(tier);
+    if (passengerDetails && passengerDetails.length > 0) {
+      this.flightService.setPassengerDetails(passengerDetails);
+    }
 
     this.router.navigate(['/flights/details', bookedFlight.id], {
       state: {
         ssrPayload,
         selectedTier: tier,
-        flight: bookedFlight
+        flight: bookedFlight,
+        returnFlight: this.selectedReturnFlight() || undefined,
+        generatedKeys,
+        passengerDetails: ssrPayload.passengerDetails
       },
       queryParams: {
         fareClass: bookedFlight.fareClass,
         price: bookedFlight.price.total,
         source: bookedFlight.source_type,
+        key: ssrPayload.onwardKeys.key,
         traceId: ssrPayload.onwardKeys.traceId,
+        returnKey: ssrPayload.returnKeys?.key || undefined,
+        returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
+        passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
         origin: this.origin()?.code || bookedFlight.segments[0]?.departureAirport?.code || 'DEL',
         dest: this.destination()?.code || bookedFlight.segments[bookedFlight.segments.length - 1]?.arrivalAirport?.code || 'BOM',
         depDate: this.departureDate() || '2026-11-10',
@@ -942,35 +938,24 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         const onward = result.onward || [];
         const returnFlights = result.returnFlights || [];
 
-        let resolvedOnward = onward;
-        let resolvedReturn = returnFlights;
-
-        if (onward.length > 0) {
-          this.allFlights.set(onward);
-        } else {
-          resolvedOnward = this.generateRealisticFlights(orig, dest, false);
-          this.allFlights.set(resolvedOnward);
-        }
-
-        if (returnFlights.length > 0) {
+        this.allFlights.set(onward);
+        if (this.isRoundTrip()) {
           this.allReturnFlights.set(returnFlights);
-        } else if (this.isRoundTrip()) {
-          resolvedReturn = this.generateRealisticFlights(dest, orig, true);
-          this.allReturnFlights.set(resolvedReturn);
         } else {
-          resolvedReturn = [];
           this.allReturnFlights.set([]);
         }
 
-        // Store data in state management
-        this.flightService.saveSearchResultToState(payload, {
-          onward: resolvedOnward,
-          returnFlights: resolvedReturn
-        });
+        // Store data in state management ONLY if real flights exist - never store static data
+        if (onward.length > 0 || returnFlights.length > 0) {
+          this.flightService.saveSearchResultToState(payload, {
+            onward,
+            returnFlights
+          });
+        }
 
         // Recalculate price bounds
         const combined = [...this.allFlights(), ...this.allReturnFlights()];
-        const maxP = Math.max(...combined.map((f) => f.price.total));
+        const maxP = Math.max(...combined.map((f) => f.price.total), 0);
         this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
 
         if (this.isRoundTrip()) {
@@ -984,11 +969,13 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
         this.isLoadedFromState.set(false);
 
-        const statusMsg = `✅ API Success! ${resolvedOnward.length} onward${this.isRoundTrip() ? `, ${resolvedReturn.length} return` : ''} saved to state`;
+        const statusMsg = onward.length > 0
+          ? `✅ API Success! ${onward.length} onward${this.isRoundTrip() ? `, ${returnFlights.length} return` : ''} loaded from live API`
+          : `⚠️ Live API returned 0 flights for this route`;
         this.devApiStatus.set(statusMsg);
-        console.log('[DEV MODE] Successfully fetched API flights and saved to state:', {
-          onward: resolvedOnward.length,
-          return: resolvedReturn.length
+        console.log('[DEV MODE] Successfully fetched API flights:', {
+          onward: onward.length,
+          return: returnFlights.length
         });
 
         if (this.devStatusTimer) {
@@ -1032,24 +1019,49 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     const bookedOnward: FlightOffer = {
       ...on,
       fareClass: on.fareClass || 'Regular',
+      traceOption: ssrPayload.onwardKeys.key,
+      trace_option: ssrPayload.onwardKeys.key,
+      tracePrice: ssrPayload.onwardKeys.traceId,
+      trace_price: ssrPayload.onwardKeys.traceId,
       price: { ...on.price }
     };
+
+    const generatedKeys = {
+      onwardKey: ssrPayload.onwardKeys.key,
+      traceId: ssrPayload.onwardKeys.traceId,
+      returnKey: ssrPayload.returnKeys?.key || '',
+      returnTraceId: ssrPayload.returnKeys?.traceId || '',
+      passengerDetails: ssrPayload.passengerDetails,
+      passengerKeys: ssrPayload.passengerDetails?.map((p: any) => p.Key) || [],
+      bookingKey: priceDataOn?.bookingKey || ''
+    };
+
     this.flightService.setSsrPayload(ssrPayload);
     this.flightService.setSelectedFlight(bookedOnward);
+    if (passengerDetails && passengerDetails.length > 0) {
+      this.flightService.setPassengerDetails(passengerDetails);
+    }
+
     if (r) {
       this.flightService.selectedReturnFlight.set(r);
       this.router.navigate(['/flights/details', on.id], {
         state: {
           ssrPayload,
           flight: bookedOnward,
-          returnFlight: r
+          returnFlight: r,
+          generatedKeys,
+          passengerDetails: ssrPayload.passengerDetails
         },
         queryParams: {
           fareClass: bookedOnward.fareClass,
           price: bookedOnward.price.total + r.price.total,
           source: bookedOnward.source_type,
           returnFlightId: r.id,
+          key: ssrPayload.onwardKeys.key,
           traceId: ssrPayload.onwardKeys.traceId,
+          returnKey: ssrPayload.returnKeys?.key || undefined,
+          returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
+          passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
           origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
           dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
           depDate: this.departureDate() || '2026-11-10',
@@ -1062,13 +1074,17 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       this.router.navigate(['/flights/details', on.id], {
         state: {
           ssrPayload,
-          flight: bookedOnward
+          flight: bookedOnward,
+          generatedKeys,
+          passengerDetails: ssrPayload.passengerDetails
         },
         queryParams: {
           fareClass: bookedOnward.fareClass,
           price: bookedOnward.price.total,
           source: bookedOnward.source_type,
+          key: ssrPayload.onwardKeys.key,
           traceId: ssrPayload.onwardKeys.traceId,
+          passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
           origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
           dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
           depDate: this.departureDate() || '2026-11-10',
@@ -1100,10 +1116,12 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     this.roundTripMobileTab.set(tab);
   }
 
-  private generateRealisticFlights(orig: string, dest: string, isReturn: boolean = false): FlightOffer[] {
-    const o = isReturn ? this.appliedSearch().destination : this.appliedSearch().origin;
-    const d = isReturn ? this.appliedSearch().origin : this.appliedSearch().destination;
-    const prefix = isReturn ? 'RET-' : 'FL-';
+  private generateRealisticFlights(_orig: string, _dest: string, _isReturn: boolean = false): FlightOffer[] {
+    // Static fallback disabled - only real live API data is returned and cached
+    return [];
+    const o = _isReturn ? this.appliedSearch().destination : this.appliedSearch().origin;
+    const d = _isReturn ? this.appliedSearch().origin : this.appliedSearch().destination;
+    const prefix = _isReturn ? 'RET-' : 'FL-';
 
     return [
       {

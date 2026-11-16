@@ -73,8 +73,17 @@
 
           <div class="flight-meta-strip">
             <div class="airline-brand">
-              <div class="airline-logo-box">
-                <span class="logo-text">{{ f.segments[0].airlineCode }}</span>
+              <div class="airline-logo-box" [attr.data-airline]="f.segments[0].airlineCode">
+                <img
+                  [src]="'https://devapi.taxivaxi.com/airline_logo_images/' + f.segments[0].airlineCode + '.png'"
+                  [alt]="f.segments[0].airlineName || f.segments[0].airlineCode"
+                  class="airline-logo-img"
+                  loading="lazy"
+                  (error)="onImageError($event)"
+                />
+                <span class="airline-code-fallback" style="display: none;">
+                  {{ f.segments[0].airlineCode }}
+                </span>
               </div>
               <div class="airline-names">
                 <strong>{{ f.segments[0].airlineName }}</strong>
@@ -87,31 +96,71 @@
           </div>
 
           <div class="flight-timing-row">
+            <!-- Origin / Departure Block -->
             <div class="timing-block origin">
-              <span class="time">{{ f.segments[0].departureTime }}</span>
-              <span class="airport-code">{{ f.segments[0].departureAirport.code }}</span>
-              <span class="airport-name">{{ f.segments[0].departureAirport.name }}</span>
+              <div class="time-row">
+                <span class="time">{{ f.segments[0].departureTime }}</span>
+              </div>
+              <div class="city-code-row">
+                <span class="city-name">{{ f.segments[0].departureAirport.city }}</span>
+                <span class="airport-code-pill">{{ f.segments[0].departureAirport.code }}</span>
+              </div>
+              <span class="airport-name" [title]="f.segments[0].departureAirport.name">
+                {{ f.segments[0].departureAirport.name }}
+              </span>
               @if (f.segments[0].departureAirport.terminal) {
-                <span class="terminal-tag">Terminal {{ f.segments[0].departureAirport.terminal }}</span>
+                <span class="terminal-tag">
+                  <span class="terminal-dot"></span>
+                  {{ formatTerminal(f.segments[0].departureAirport.terminal) }}
+                </span>
               }
             </div>
 
+            <!-- Flight Duration & Route Graphic -->
             <div class="timing-duration">
-              <span class="duration-text">{{ f.totalDurationMinutes }} mins</span>
-              <div class="flight-track-line">
-                <span class="track-dot start"></span>
-                <span class="track-plane">✈</span>
-                <span class="track-dot end"></span>
+              <div class="duration-badge">
+                <svg class="clock-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>{{ f.totalDurationMinutes | duration }}</span>
               </div>
-              <span class="stop-type">{{ f.stops === 0 ? 'Direct Flight' : (f.stops + ' Stop Flight') }}</span>
+
+              <div class="flight-track-line">
+                <span class="track-dot start" title="Departure"></span>
+                <div class="track-bar"></div>
+                <div class="track-plane-icon" title="In flight">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                  </svg>
+                </div>
+                <div class="track-bar"></div>
+                <span class="track-dot end" title="Arrival"></span>
+              </div>
+
+              <div class="stop-badge" [class.direct]="f.stops === 0" [class.has-stops]="f.stops > 0">
+                <span class="stop-indicator-dot"></span>
+                <span>{{ f.stops === 0 ? 'Direct Flight' : (f.stops === 1 ? '1 Stop Flight' : f.stops + ' Stops') }}</span>
+              </div>
             </div>
 
+            <!-- Destination / Arrival Block -->
             <div class="timing-block destination">
-              <span class="time">{{ f.segments[f.segments.length - 1].arrivalTime }}</span>
-              <span class="airport-code">{{ f.segments[f.segments.length - 1].arrivalAirport.code }}</span>
-              <span class="airport-name">{{ f.segments[f.segments.length - 1].arrivalAirport.name }}</span>
+              <div class="time-row">
+                <span class="time">{{ f.segments[f.segments.length - 1].arrivalTime }}</span>
+              </div>
+              <div class="city-code-row">
+                <span class="airport-code-pill">{{ f.segments[f.segments.length - 1].arrivalAirport.code }}</span>
+                <span class="city-name">{{ f.segments[f.segments.length - 1].arrivalAirport.city }}</span>
+              </div>
+              <span class="airport-name" [title]="f.segments[f.segments.length - 1].arrivalAirport.name">
+                {{ f.segments[f.segments.length - 1].arrivalAirport.name }}
+              </span>
               @if (f.segments[f.segments.length - 1].arrivalAirport.terminal) {
-                <span class="terminal-tag">Terminal {{ f.segments[f.segments.length - 1].arrivalAirport.terminal }}</span>
+                <span class="terminal-tag">
+                  <span class="terminal-dot"></span>
+                  {{ formatTerminal(f.segments[f.segments.length - 1].arrivalAirport.terminal) }}
+                </span>
               }
             </div>
           </div>
@@ -142,19 +191,77 @@
 
           <!-- Included Baggage Bar -->
           <div class="included-baggage-bar">
-            <div class="baggage-item">
-              <span class="bag-icon">🧳</span>
-              <span><strong>Cabin:</strong> {{ includedBaggage().cabin }}@if (includedBaggage().cabin !== 'Not available at the moment') { (1 piece/adult)}</span>
+            <div class="baggage-header-strip">
+              <div class="header-left">
+                <svg class="shield-check-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <polyline points="9 12 11 14 15 10"/>
+                </svg>
+                <span class="bar-title">Included Baggage &amp; Fare Amenities</span>
+              </div>
+              <span class="badge-included">Included in Fare</span>
             </div>
-            <span class="sep-dot">&bull;</span>
-            <div class="baggage-item">
-              <span class="bag-icon">🎒</span>
-              <span><strong>Check-in:</strong> {{ includedBaggage().checkIn }}@if (includedBaggage().checkIn !== 'Not available at the moment') { (1 piece/adult)}</span>
-            </div>
-            <span class="sep-dot">&bull;</span>
-            <div class="baggage-item">
-              <span class="bag-icon">🍱</span>
-              <span><strong>Food:</strong> Available for purchase</span>
+
+            <div class="baggage-items-grid">
+              <!-- Cabin Baggage -->
+              <div class="baggage-card">
+                <div class="icon-wrap cabin" title="Cabin Bag">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="6" y="7" width="12" height="13" rx="2"></rect>
+                    <path d="M9 7V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v3"></path>
+                    <line x1="6" y1="12" x2="18" y2="12"></line>
+                  </svg>
+                </div>
+                <div class="item-text">
+                  <span class="item-label">Cabin Baggage</span>
+                  <strong class="item-value" [class.not-avail]="includedBaggage().cabin === 'Not available at the moment'">
+                    {{ includedBaggage().cabin }}
+                  </strong>
+                  @if (includedBaggage().cabin !== 'Not available at the moment') {
+                    <span class="item-sub">1 piece per passenger</span>
+                  }
+                </div>
+              </div>
+
+              <!-- Check-in Baggage -->
+              <div class="baggage-card">
+                <div class="icon-wrap checkin" title="Check-in Bag">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="6" width="16" height="14" rx="2"></rect>
+                    <path d="M10 6V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2"></path>
+                    <circle cx="8" cy="20" r="1.5" fill="currentColor"></circle>
+                    <circle cx="16" cy="20" r="1.5" fill="currentColor"></circle>
+                    <line x1="9" y1="11" x2="15" y2="11"></line>
+                  </svg>
+                </div>
+                <div class="item-text">
+                  <span class="item-label">Check-in Baggage</span>
+                  <strong class="item-value" [class.not-avail]="includedBaggage().checkIn === 'Not available at the moment'">
+                    {{ includedBaggage().checkIn }}
+                  </strong>
+                  @if (includedBaggage().checkIn !== 'Not available at the moment') {
+                    <span class="item-sub">1 piece per passenger</span>
+                  }
+                </div>
+              </div>
+
+              <!-- In-flight Meal -->
+              <div class="baggage-card">
+                <div class="icon-wrap meal" title="In-flight Meals">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+                    <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+                    <line x1="6" y1="1" x2="6" y2="4"></line>
+                    <line x1="10" y1="1" x2="10" y2="4"></line>
+                    <line x1="14" y1="1" x2="14" y2="4"></line>
+                  </svg>
+                </div>
+                <div class="item-text">
+                  <span class="item-label">In-flight Meal</span>
+                  <strong class="item-value">Available for purchase</strong>
+                  <span class="item-sub">Pre-bookable in Add-ons</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -172,114 +279,680 @@
               </span>
             </div>
 
-            <div class="flight-timing-row">
-              <div class="timing-block origin">
-                <span class="time">{{ rf.segments[0].departureTime }}</span>
-                <span class="airport-code">{{ rf.segments[0].departureAirport.code }}</span>
-                <span class="airport-name">{{ rf.segments[0].departureAirport.name }}</span>
-              </div>
-              <div class="timing-duration">
-                <span class="duration-text">{{ rf.totalDurationMinutes }} mins</span>
-                <div class="flight-track-line">
-                  <span class="track-dot start"></span>
-                  <span class="track-plane">✈</span>
-                  <span class="track-dot end"></span>
+            <div class="flight-meta-strip">
+              <div class="airline-brand">
+                <div class="airline-logo-box" [attr.data-airline]="rf.segments[0].airlineCode">
+                  <img
+                    [src]="'https://devapi.taxivaxi.com/airline_logo_images/' + rf.segments[0].airlineCode + '.png'"
+                    [alt]="rf.segments[0].airlineName || rf.segments[0].airlineCode"
+                    class="airline-logo-img"
+                    loading="lazy"
+                    (error)="onImageError($event)"
+                  />
+                  <span class="airline-code-fallback" style="display: none;">
+                    {{ rf.segments[0].airlineCode }}
+                  </span>
+                </div>
+                <div class="airline-names">
+                  <strong>{{ rf.segments[0].airlineName }}</strong>
+                  <span class="flight-no">{{ rf.segments[0].flightNumber }}</span>
                 </div>
               </div>
+              <div class="craft-tag">
+                <span>Aircraft: {{ rf.segments[0].aircraft }}</span>
+              </div>
+            </div>
+
+            <div class="flight-timing-row">
+              <!-- Origin / Departure Block -->
+              <div class="timing-block origin">
+                <div class="time-row">
+                  <span class="time">{{ rf.segments[0].departureTime }}</span>
+                </div>
+                <div class="city-code-row">
+                  <span class="city-name">{{ rf.segments[0].departureAirport.city }}</span>
+                  <span class="airport-code-pill">{{ rf.segments[0].departureAirport.code }}</span>
+                </div>
+                <span class="airport-name" [title]="rf.segments[0].departureAirport.name">
+                  {{ rf.segments[0].departureAirport.name }}
+                </span>
+                @if (rf.segments[0].departureAirport.terminal) {
+                  <span class="terminal-tag">
+                    <span class="terminal-dot"></span>
+                    {{ formatTerminal(rf.segments[0].departureAirport.terminal) }}
+                  </span>
+                }
+              </div>
+
+              <!-- Flight Duration & Route Graphic -->
+              <div class="timing-duration">
+                <div class="duration-badge">
+                  <svg class="clock-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                  </svg>
+                  <span>{{ rf.totalDurationMinutes | duration }}</span>
+                </div>
+
+                <div class="flight-track-line">
+                  <span class="track-dot start" title="Departure"></span>
+                  <div class="track-bar"></div>
+                  <div class="track-plane-icon" title="In flight">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                    </svg>
+                  </div>
+                  <div class="track-bar"></div>
+                  <span class="track-dot end" title="Arrival"></span>
+                </div>
+
+                <div class="stop-badge" [class.direct]="rf.stops === 0" [class.has-stops]="rf.stops > 0">
+                  <span class="stop-indicator-dot"></span>
+                  <span>{{ rf.stops === 0 ? 'Direct Flight' : (rf.stops === 1 ? '1 Stop Flight' : rf.stops + ' Stops') }}</span>
+                </div>
+              </div>
+
+              <!-- Destination / Arrival Block -->
               <div class="timing-block destination">
-                <span class="time">{{ rf.segments[0].arrivalTime }}</span>
-                <span class="airport-code">{{ rf.segments[0].arrivalAirport.code }}</span>
-                <span class="airport-name">{{ rf.segments[0].arrivalAirport.name }}</span>
+                <div class="time-row">
+                  <span class="time">{{ rf.segments[rf.segments.length - 1].arrivalTime }}</span>
+                </div>
+                <div class="city-code-row">
+                  <span class="airport-code-pill">{{ rf.segments[rf.segments.length - 1].arrivalAirport.code }}</span>
+                  <span class="city-name">{{ rf.segments[rf.segments.length - 1].arrivalAirport.city }}</span>
+                </div>
+                <span class="airport-name" [title]="rf.segments[rf.segments.length - 1].arrivalAirport.name">
+                  {{ rf.segments[rf.segments.length - 1].arrivalAirport.name }}
+                </span>
+                @if (rf.segments[rf.segments.length - 1].arrivalAirport.terminal) {
+                  <span class="terminal-tag">
+                    <span class="terminal-dot"></span>
+                    {{ formatTerminal(rf.segments[rf.segments.length - 1].arrivalAirport.terminal) }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            <!-- Included Baggage Bar for Return Flight -->
+            <div class="included-baggage-bar">
+              <div class="baggage-header-strip">
+                <div class="header-left">
+                  <svg class="shield-check-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <polyline points="9 12 11 14 15 10"/>
+                  </svg>
+                  <span class="bar-title">Included Baggage &amp; Fare Amenities</span>
+                </div>
+                <span class="badge-included">Included in Fare</span>
+              </div>
+
+              <div class="baggage-items-grid">
+                <!-- Cabin Baggage -->
+                <div class="baggage-card">
+                  <div class="icon-wrap cabin" title="Cabin Bag">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="6" y="7" width="12" height="13" rx="2"></rect>
+                      <path d="M9 7V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v3"></path>
+                      <line x1="6" y1="12" x2="18" y2="12"></line>
+                    </svg>
+                  </div>
+                  <div class="item-text">
+                    <span class="item-label">Cabin Baggage</span>
+                    <strong class="item-value" [class.not-avail]="includedBaggage().cabin === 'Not available at the moment'">
+                      {{ includedBaggage().cabin }}
+                    </strong>
+                    @if (includedBaggage().cabin !== 'Not available at the moment') {
+                      <span class="item-sub">1 piece per passenger</span>
+                    }
+                  </div>
+                </div>
+
+                <!-- Check-in Baggage -->
+                <div class="baggage-card">
+                  <div class="icon-wrap checkin" title="Check-in Bag">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="4" y="6" width="16" height="14" rx="2"></rect>
+                      <path d="M10 6V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2"></path>
+                      <circle cx="8" cy="20" r="1.5" fill="currentColor"></circle>
+                      <circle cx="16" cy="20" r="1.5" fill="currentColor"></circle>
+                      <line x1="9" y1="11" x2="15" y2="11"></line>
+                    </svg>
+                  </div>
+                  <div class="item-text">
+                    <span class="item-label">Check-in Baggage</span>
+                    <strong class="item-value" [class.not-avail]="includedBaggage().checkIn === 'Not available at the moment'">
+                      {{ includedBaggage().checkIn }}
+                    </strong>
+                    @if (includedBaggage().checkIn !== 'Not available at the moment') {
+                      <span class="item-sub">1 piece per passenger</span>
+                    }
+                  </div>
+                </div>
+
+                <!-- In-flight Meal -->
+                <div class="baggage-card">
+                  <div class="icon-wrap meal" title="In-flight Meals">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+                      <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+                      <line x1="6" y1="1" x2="6" y2="4"></line>
+                      <line x1="10" y1="1" x2="10" y2="4"></line>
+                      <line x1="14" y1="1" x2="14" y2="4"></line>
+                    </svg>
+                  </div>
+                  <div class="item-text">
+                    <span class="item-label">In-flight Meal</span>
+                    <strong class="item-value">Available for purchase</strong>
+                    <span class="item-sub">Pre-bookable in Add-ons</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         }
 
-        <!-- MakeMyTrip Add-ons Tabs Container -->
-        <div class="card addons-container-card">
-          <div class="addons-nav-header">
-            <div class="addons-nav-title">
-              <h3>Customize Your Flight (Add-on Services)</h3>
-              <p>Pre-book delicious meals, add excess baggage &amp; check fare rules (Seat selection is in Step 4)</p>
+        <!-- Passenger Details Form Card (Mapped to Carried Keys) -->
+        <div class="card passenger-form-card" id="passenger-details-section">
+          <!-- Card Header & Grouped Keys Summary Bar -->
+          <div class="passenger-card-header">
+            <div class="title-wrap">
+              <div class="header-icon-box">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+              </div>
+              <div class="header-text">
+                <h3>Traveller Information</h3>
+                <p>Names must match government-issued photo ID (Passport / Aadhaar / Voter ID) for flight check-in</p>
+              </div>
+            </div>
+
+            <!-- Grouped Keys Summary Badge Pills -->
+            <div class="grouped-keys-strip">
+              <div class="summary-pill total">
+                <span class="pill-dot"></span>
+                <strong>{{ groupedPassengerKeys().totalCount }} Traveller{{ groupedPassengerKeys().totalCount > 1 ? 's' : '' }}</strong>
+                <span class="pill-sub">({{ groupedPassengerKeys().adultCount }} Adult{{ groupedPassengerKeys().adultCount > 1 ? 's' : '' }}@if (groupedPassengerKeys().childCount > 0) {, {{ groupedPassengerKeys().childCount }} Child}@if (groupedPassengerKeys().infantCount > 0) {, {{ groupedPassengerKeys().infantCount }} Infant})</span>
+              </div>
+              <div class="summary-pill keys">
+                <svg class="key-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 2l-2 2m-1.5 1.5L16 7l-2 2-2-2-2 2-2-2-4 4a5 5 0 1 0 7.07 7.07l4-4 2 2 2-2 2 2 2-2 2-2z"/>
+                </svg>
+                <span>{{ groupedPassengerKeys().totalCount }} GDS Key{{ groupedPassengerKeys().totalCount > 1 ? 's' : '' }}</span>
+                <span class="badge-synced">✓ Confirmed</span>
+              </div>
             </div>
           </div>
 
+          <form [formGroup]="passengerForm" class="passenger-reactive-form">
+            <!-- 1. Primary Booking Contact Information -->
+            <div class="contact-info-section">
+              <div class="contact-section-top">
+                <div class="section-subhead">
+                  <div class="subhead-icon-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                      <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                  </div>
+                  <div class="subhead-text">
+                    <h4>Booking Contact Details</h4>
+                    <span class="subhead-hint">E-ticket, invoice &amp; real-time flight updates will be delivered here</span>
+                  </div>
+                </div>
+                <span class="primary-contact-pill">Primary Contact</span>
+              </div>
+
+              <div class="contact-inputs-grid">
+                <div class="input-field">
+                  <label for="detailsContactEmail">Email Address <span class="req">*</span></label>
+                  <div class="input-icon-wrap">
+                    <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                      <polyline points="22,6 12,13 2,6"></polyline>
+                    </svg>
+                    <input
+                      id="detailsContactEmail"
+                      type="email"
+                      formControlName="contactEmail"
+                      placeholder="e.g. traveller@example.com"
+                      [class.is-invalid]="passengerFormSubmitted() && passengerForm.get('contactEmail')?.invalid"
+                    />
+                  </div>
+                  @if (passengerFormSubmitted() && passengerForm.get('contactEmail')?.invalid) {
+                    <span class="field-error">Valid email address is required</span>
+                  }
+                </div>
+
+                <div class="input-field">
+                  <label>Mobile Number <span class="req">*</span></label>
+                  <app-phone-input
+                    placeholder="10-digit mobile number"
+                    [(countryCode)]="primaryCountryCode"
+                    [(phoneNumber)]="primaryContactPhone"
+                  />
+                  @if (passengerFormSubmitted() && !primaryContactPhone()) {
+                    <span class="field-error">Mobile number is required for flight SMS updates</span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Passenger Form Items mapped to Carried Keys -->
+            <div class="passengers-list-wrapper" formArrayName="passengers">
+              <div class="section-subhead pax-subhead">
+                <div class="subhead-left">
+                  <div class="subhead-icon-box id-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                      <circle cx="9" cy="10" r="2"></circle>
+                      <line x1="15" y1="8" x2="17" y2="8"></line>
+                      <line x1="15" y1="12" x2="17" y2="12"></line>
+                      <line x1="7" y1="16" x2="17" y2="16"></line>
+                    </svg>
+                  </div>
+                  <div class="subhead-text">
+                    <h4>Traveller Identification</h4>
+                    <span class="subhead-hint">Please enter names exactly as on government ID</span>
+                  </div>
+                </div>
+                <div class="strict-pax-badge">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                  <span>Strict Validation: {{ groupedPassengerKeys().totalCount }} Confirmed GDS Key{{ groupedPassengerKeys().totalCount > 1 ? 's' : '' }}</span>
+                </div>
+              </div>
+
+              @for (passenger of passengersArray.controls; track $index; let i = $index) {
+                <div [formGroupName]="i" class="passenger-item-card">
+                  <!-- Passenger Item Header with Mapped Key Pill -->
+                  <div class="pax-item-topbar">
+                    <div class="pax-identity">
+                      <span class="pax-avatar-badge">{{ i + 1 }}</span>
+                      <div class="pax-identity-text">
+                        <strong class="pax-index-title">Passenger {{ i + 1 }}</strong>
+                        <span class="pax-type-badge" [class.child]="passenger.get('type')?.value === 'CHILD'" [class.infant]="passenger.get('type')?.value === 'INFANT'">
+                          {{ passenger.get('type')?.value === 'CHILD' ? 'Child (2-12 yrs)' : (passenger.get('type')?.value === 'INFANT' ? 'Infant (<2 yrs)' : 'Adult (12+ yrs)') }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Mapped Generated Key Display -->
+                    <div class="pax-key-mapping" [title]="'Backend GDS Key: ' + passenger.get('passengerKey')?.value">
+                      <svg class="key-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 2l-2 2m-1.5 1.5L16 7l-2 2-2-2-2 2-2-2-4 4a5 5 0 1 0 7.07 7.07l4-4 2 2 2-2 2 2 2-2 2-2z"/>
+                      </svg>
+                      <span class="key-label">Key:</span>
+                      <code class="key-code">{{ formatKeyDisplay(passenger.get('passengerKey')?.value) }}</code>
+                      <span class="key-status-indicator">
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                        Mapped
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Passenger Form Grid Structured in Two Balanced Rows -->
+                  <div class="pax-fields-layout">
+                    <!-- Row 1: Identity Info -->
+                    <div class="pax-fields-row primary-row">
+                      <!-- Title / Salutation -->
+                      <div class="input-field col-title">
+                        <label>Title <span class="req">*</span></label>
+                        <div class="select-wrap">
+                          <select formControlName="title">
+                            @if (passenger.get('type')?.value === 'CHILD' || passenger.get('type')?.value === 'INFANT') {
+                              <option value="Master">Master</option>
+                              <option value="Miss">Miss</option>
+                            } @else {
+                              <option value="Mr">Mr</option>
+                              <option value="Mrs">Mrs</option>
+                              <option value="Ms">Ms</option>
+                            }
+                          </select>
+                          <span class="select-chevron">▾</span>
+                        </div>
+                      </div>
+
+                      <!-- First & Middle Name -->
+                      <div class="input-field col-fname">
+                        <label>First &amp; Middle Name <span class="req">*</span></label>
+                        <input
+                          type="text"
+                          formControlName="firstName"
+                          placeholder="e.g. Rahul"
+                          [class.is-invalid]="passengerFormSubmitted() && passenger.get('firstName')?.invalid"
+                        />
+                        @if (passengerFormSubmitted() && passenger.get('firstName')?.invalid) {
+                          <span class="field-error">First name is required</span>
+                        }
+                      </div>
+
+                      <!-- Last Name / Surname -->
+                      <div class="input-field col-lname">
+                        <label>Last Name / Surname <span class="req">*</span></label>
+                        <input
+                          type="text"
+                          formControlName="lastName"
+                          placeholder="e.g. Sharma"
+                          [class.is-invalid]="passengerFormSubmitted() && passenger.get('lastName')?.invalid"
+                        />
+                        @if (passengerFormSubmitted() && passenger.get('lastName')?.invalid) {
+                          <span class="field-error">Last name is required</span>
+                        }
+                      </div>
+
+                      <!-- Gender -->
+                      <div class="input-field col-gender">
+                        <label>Gender <span class="req">*</span></label>
+                        <div class="select-wrap">
+                          <select formControlName="gender">
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                          </select>
+                          <span class="select-chevron">▾</span>
+                        </div>
+                      </div>
+
+                      <!-- Date of Birth -->
+                      <div class="input-field col-dob">
+                        <label>Date of Birth <span class="req">*</span></label>
+                        <input
+                          type="date"
+                          formControlName="dateOfBirth"
+                          [class.is-invalid]="passengerFormSubmitted() && passenger.get('dateOfBirth')?.invalid"
+                        />
+                        @if (passengerFormSubmitted() && passenger.get('dateOfBirth')?.invalid) {
+                          <span class="field-error">DOB required</span>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- Row 2: Contact Details -->
+                    <div class="pax-fields-row contact-row">
+                      <!-- Email Address -->
+                      <div class="input-field col-email">
+                        <label>Email Address</label>
+                        <div class="input-icon-wrap">
+                          <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                            <polyline points="22,6 12,13 2,6"></polyline>
+                          </svg>
+                          <input
+                            type="email"
+                            formControlName="email"
+                            placeholder="e.g. passenger@example.com"
+                            [class.is-invalid]="passengerFormSubmitted() && passenger.get('email')?.invalid"
+                          />
+                        </div>
+                        @if (passengerFormSubmitted() && passenger.get('email')?.invalid) {
+                          <span class="field-error">Valid email address required</span>
+                        }
+                      </div>
+
+                      <!-- Mobile Number -->
+                      <div class="input-field col-phone">
+                        <label>Mobile Number</label>
+                        <app-phone-input
+                          placeholder="10-digit mobile number"
+                          [countryCode]="passenger.get('countryCode')?.value || '91'"
+                          (countryCodeChange)="passenger.get('countryCode')?.setValue($event)"
+                          [phoneNumber]="passenger.get('contactNo')?.value || ''"
+                          (phoneNumberChange)="passenger.get('contactNo')?.setValue($event)"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          </form>
+        </div>
+
+        <!-- GST Details Form Card (Corporate & Business Invoicing) -->
+        <div class="card gst-form-card" id="gst-details-section">
+          <form [formGroup]="gstForm" class="gst-reactive-form">
+            <!-- Header & Benefits Bar -->
+            <div class="gst-card-header">
+              <div class="title-wrap">
+                <div class="header-icon-box gst-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                  </svg>
+                </div>
+                <div class="header-text">
+                  <div class="title-row">
+                    <h3>GST Details</h3>
+                    <span class="business-pill">Corporate / Business Booking</span>
+                  </div>
+                  <p>Claim up to 18% Input Tax Credit (ITC) on your flight ticket by adding your company's registered GSTIN</p>
+                </div>
+              </div>
+
+              <div class="gst-badge-strip">
+                <span class="tax-credit-badge">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  Eligible for ITC (Input Tax Credit)
+                </span>
+              </div>
+            </div>
+
+            <!-- GST Direct Inputs Section -->
+            <div class="gst-inputs-container">
+              <div class="gst-notice-banner">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Please ensure GSTIN and Registered Company Name match your official GST portal registration. Taxes once billed cannot be modified.</span>
+              </div>
+
+              <div class="gst-fields-grid">
+                <!-- 1. GSTIN* -->
+                <div class="input-field col-gstin">
+                  <label for="gstinInput">GSTIN <span class="req">*</span></label>
+                  <div class="input-icon-wrap">
+                    <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                      <line x1="7" y1="8" x2="17" y2="8"></line>
+                      <line x1="7" y1="12" x2="12" y2="12"></line>
+                    </svg>
+                    <input
+                      id="gstinInput"
+                      type="text"
+                      formControlName="gstin"
+                      placeholder="e.g. 07AAAAA0000A1Z5"
+                      maxlength="15"
+                      (input)="onGstinInput($event)"
+                      [class.is-invalid]="gstFormSubmitted() && gstForm.get('gstin')?.invalid"
+                    />
+                  </div>
+                  @if (gstFormSubmitted() && gstForm.get('gstin')?.invalid) {
+                    <span class="field-error">Enter a valid 15-character GSTIN (e.g. 07AAAAA0000A1Z5)</span>
+                  } @else {
+                    <span class="field-hint">15-digit alphanumeric GST registration number</span>
+                  }
+                </div>
+
+                <!-- 2. Name* -->
+                <div class="input-field col-company-name">
+                  <label for="gstCompanyName">Name <span class="req">*</span></label>
+                  <div class="input-icon-wrap">
+                    <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 21h18"></path>
+                      <path d="M5 21V7l8-4v18"></path>
+                      <path d="M19 21V11l-6-4"></path>
+                      <path d="M9 9v.01"></path>
+                      <path d="M9 12v.01"></path>
+                      <path d="M9 15v.01"></path>
+                      <path d="M9 18v.01"></path>
+                    </svg>
+                    <input
+                      id="gstCompanyName"
+                      type="text"
+                      formControlName="companyName"
+                      placeholder="e.g. Acme Technologies Private Limited"
+                      [class.is-invalid]="gstFormSubmitted() && gstForm.get('companyName')?.invalid"
+                    />
+                  </div>
+                  @if (gstFormSubmitted() && gstForm.get('companyName')?.invalid) {
+                    <span class="field-error">Registered company name is required</span>
+                  }
+                </div>
+
+                <!-- 3. GST Address* -->
+                <div class="input-field col-address">
+                  <label for="gstAddress">GST Address <span class="req">*</span></label>
+                  <div class="input-icon-wrap">
+                    <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                    <input
+                      id="gstAddress"
+                      type="text"
+                      formControlName="companyAddress"
+                      placeholder="e.g. Plot 42, Cyber City, Sector 29, Gurugram, Haryana - 122002"
+                      [class.is-invalid]="gstFormSubmitted() && gstForm.get('companyAddress')?.invalid"
+                    />
+                  </div>
+                  @if (gstFormSubmitted() && gstForm.get('companyAddress')?.invalid) {
+                    <span class="field-error">Registered GST office address is required</span>
+                  }
+                </div>
+
+                <!-- 4. GST Contact* -->
+                <div class="input-field col-contact">
+                  <label>GST Contact <span class="req">*</span></label>
+                  <app-phone-input
+                    placeholder="10-digit registered contact"
+                    [(countryCode)]="gstContactCountryCode"
+                    [(phoneNumber)]="gstContactPhone"
+                  />
+                  @if (gstFormSubmitted() && !gstContactPhone() && !gstForm.get('contactNumber')?.value) {
+                    <span class="field-error">Registered business contact number is required</span>
+                  }
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- MakeMyTrip Add-ons Tabs Container -->
+        <div class="card addons-container-card" id="addons-container-card">
+          <div class="addons-nav-header">
+            <div class="addons-nav-title">
+              <h3>Customize Your Flight (Add-on Services)</h3>
+              <p>Pre-book baggage, meals &amp; check fare rules before proceeding to Seat Selection</p>
+            </div>
+            <div class="addons-progress-badge" [class.all-done]="allAddonTabsVisited()">
+              <span class="progress-label">
+                @if (allAddonTabsVisited()) {
+                  All 4 Tabs Reviewed &bull; Unlocked
+                } @else {
+                  {{ visitedTabCount() }} of 4 Tabs Visited
+                }
+              </span>
+            </div>
+          </div>
+
+          @if (tabValidationMessage(); as msg) {
+            <div class="tab-validation-banner">
+              <span class="banner-icon">⚠️</span>
+              <div class="banner-text">
+                <strong>Review Required:</strong> {{ msg }}
+              </div>
+            </div>
+          }
+
           <!-- Tab Navigation Strip -->
           <div class="mmt-tab-nav">
+            <!-- TAB 1: Excess Baggage -->
             <button
               type="button"
               class="tab-btn"
               [class.active]="activeTab() === 'baggage'"
-              (click)="activeTab.set('baggage')"
+              (click)="switchAddonTab('baggage')"
             >
               <span class="tab-icon">🧳</span>
               <div class="tab-text">
-                <strong>Excess Baggage</strong>
-                <small>
+                <strong class="tab-title">Excess Baggage</strong>
+                <span class="tab-subtext">
                   @if (selectedBaggage(); as b) {
                     +{{ b.Weight }} Kg ({{ b.Price | currencyFormat }})
                   } @else if (isPriceRequestLoading()) {
-                    Checking API...
+                    Checking live rates...
                   } @else if (baggageOptions().length > 0) {
-                    {{ baggageOptions().length }} options from API
+                    {{ baggageOptions().length }} options available
                   } @else {
                     {{ includedBaggage().checkIn }} included
                   }
-                </small>
+                </span>
               </div>
-              @if (selectedBaggage() && selectedBaggage()!.Weight > 0) {
-                <span class="tab-selected-dot">✓</span>
-              }
             </button>
 
+            <!-- TAB 2: In-flight Meals -->
             <button
               type="button"
               class="tab-btn"
               [class.active]="activeTab() === 'meals'"
-              (click)="activeTab.set('meals')"
+              (click)="switchAddonTab('meals')"
             >
               <span class="tab-icon">🍱</span>
               <div class="tab-text">
-                <strong>In-flight Meals</strong>
-                <small>
+                <strong class="tab-title">In-flight Meals</strong>
+                <span class="tab-subtext">
                   @if (selectedMeal(); as m) {
                     {{ m.Price > 0 ? (m.Price | currencyFormat) : 'Selected' }}
                   } @else {
                     Pre-book fresh snacks
                   }
-                </small>
+                </span>
               </div>
-              @if (selectedMeal() && selectedMeal()!.Price > 0) {
-                <span class="tab-selected-dot">✓</span>
-              }
             </button>
 
+            <!-- TAB 3: Priority Add-ons -->
             <button
               type="button"
               class="tab-btn"
               [class.active]="activeTab() === 'services'"
-              (click)="activeTab.set('services')"
+              (click)="switchAddonTab('services')"
             >
               <span class="tab-icon">⚡</span>
               <div class="tab-text">
-                <strong>Priority Add-ons</strong>
-                <small>Fast Forward Check-in</small>
+                <strong class="tab-title">Priority Add-ons</strong>
+                <span class="tab-subtext">
+                  @if (selectedSpecialServices().length > 0) {
+                    {{ selectedSpecialServices().length }} Services Added
+                  } @else {
+                    Fast Forward Check-in
+                  }
+                </span>
               </div>
-              @if (selectedSpecialServices().length > 0) {
-                <span class="tab-selected-dot">✓</span>
-              }
             </button>
 
+            <!-- TAB 4: Fare Rules & Policy -->
             <button
               type="button"
               class="tab-btn"
               [class.active]="activeTab() === 'rules'"
-              (click)="activeTab.set('rules')"
+              (click)="switchAddonTab('rules')"
             >
               <span class="tab-icon">📋</span>
               <div class="tab-text">
-                <strong>Fare Rules &amp; Policy</strong>
-                <small>Cancellation &amp; Date change</small>
+                <strong class="tab-title">Fare Rules &amp; Policy</strong>
+                <span class="tab-subtext">Cancellation &amp; Change</span>
               </div>
             </button>
           </div>
@@ -344,6 +1017,18 @@
                   }
                 </div>
               }
+
+              <!-- Tab Bottom Navigation -->
+              <div class="tab-bottom-nav">
+                <div class="tab-progress-hint">
+                  <span class="hint-dot">●</span> Step 1 of 4: Excess Baggage Reviewed
+                </div>
+                <div class="tab-nav-actions">
+                  <button type="button" class="btn-tab-nav next" (click)="goToNextAddonTab('meals')">
+                    Continue to In-flight Meals &rarr;
+                  </button>
+                </div>
+              </div>
             </div>
           }
 
@@ -393,6 +1078,21 @@
                   <p>{{ f.segments[0].airlineName }} does not provide advance online meal selection on this flight segment. Snacks and beverages can be purchased on board.</p>
                 </div>
               }
+
+              <!-- Tab Bottom Navigation -->
+              <div class="tab-bottom-nav">
+                <button type="button" class="btn-tab-nav prev" (click)="goToNextAddonTab('baggage')">
+                  &larr; Back to Baggage
+                </button>
+                <div class="tab-progress-hint">
+                  <span class="hint-dot">●</span> Step 2 of 4: In-flight Meals Reviewed
+                </div>
+                <div class="tab-nav-actions">
+                  <button type="button" class="btn-tab-nav next" (click)="goToNextAddonTab('services')">
+                    Continue to Priority Services &rarr;
+                  </button>
+                </div>
+              </div>
             </div>
           }
 
@@ -440,6 +1140,21 @@
                   <p>Standard airport check-in and boarding procedures apply for this flight.</p>
                 </div>
               }
+
+              <!-- Tab Bottom Navigation -->
+              <div class="tab-bottom-nav">
+                <button type="button" class="btn-tab-nav prev" (click)="goToNextAddonTab('meals')">
+                  &larr; Back to Meals
+                </button>
+                <div class="tab-progress-hint">
+                  <span class="hint-dot">●</span> Step 3 of 4: Priority Services Reviewed
+                </div>
+                <div class="tab-nav-actions">
+                  <button type="button" class="btn-tab-nav next" (click)="goToNextAddonTab('rules')">
+                    Continue to Fare Rules &rarr;
+                  </button>
+                </div>
+              </div>
             </div>
           }
 
@@ -516,6 +1231,25 @@
                     <div class="detailed-fare-html" [innerHTML]="fareRuleDetailHtml()"></div>
                   </div>
                 }
+              </div>
+
+              <!-- Tab Bottom Navigation -->
+              <div class="tab-bottom-nav">
+                <button type="button" class="btn-tab-nav prev" (click)="goToNextAddonTab('services')">
+                  &larr; Back to Services
+                </button>
+                <div class="tab-progress-hint">
+                  <span class="hint-dot">●</span> Step 4 of 4: Fare Policies Reviewed
+                </div>
+                <div class="tab-nav-actions">
+                  <button
+                    type="button"
+                    class="btn-tab-nav proceed"
+                    (click)="proceedToPassengerDetails()"
+                  >
+                    Proceed to Passenger Details &rarr;
+                  </button>
+                </div>
               </div>
             </div>
           }
@@ -712,25 +1446,39 @@
 
           <!-- Proceed Box with Stepper Controls -->
           <div class="proceed-box">
+            @if (tabValidationMessage(); as msg) {
+              <div class="sidebar-warning-note">
+                <span>⚠️ {{ msg }}</span>
+              </div>
+            }
             <div class="sidebar-stepper-controls">
               <button
                 type="button"
                 class="btn-sidebar-prev"
-                (click)="backToResults()"
-                title="Back to Flight Selection (Results)"
+                (click)="onPrevStep()"
+                title="Previous Add-on Tab or Results"
               >
                 &larr; Prev
               </button>
               <button
                 type="button"
                 class="btn-sidebar-next"
+                [class.unlocked]="allAddonTabsVisited()"
                 (click)="proceedToPassengerDetails()"
-                title="Continue to Passenger Details"
+                title="Continue to Seat Selection"
               >
-                PASSENGER DETAILS &rarr;
+                @if (allAddonTabsVisited()) {
+                  SEAT SELECTION &rarr;
+                } @else {
+                  NEXT: {{ activeTab() === 'baggage' ? 'MEALS' : (activeTab() === 'meals' ? 'SERVICES' : (activeTab() === 'services' ? 'FARE RULES' : 'SEATS')) }} &rarr;
+                }
               </button>
             </div>
-            <span class="reassurance-tag">🔒 100% Safe &amp; Secure 256-bit SSL Checkout</span>
+            @if (!allAddonTabsVisited()) {
+              <span class="reassurance-tag warning-text">⚡ Mandatory: Visit all 4 add-on tabs ({{ visitedTabCount() }}/4 visited)</span>
+            } @else {
+              <span class="reassurance-tag">🔒 100% Safe &amp; Secure 256-bit SSL Checkout</span>
+            }
           </div>
         </div>
       </div>

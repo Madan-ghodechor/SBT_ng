@@ -24,7 +24,8 @@ import {
   SsrFlightKeyItem,
   SsrBookingSelections,
   SeatMapRequestPayload,
-  SeatMapPassengerItem
+  SeatMapPassengerItem,
+  GstDetails
 } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 
@@ -86,6 +87,7 @@ export class FlightService {
   readonly makePriceRequestResponse = signal<any | null>(null);
   readonly isMakePriceRequestLoading = signal<boolean>(false);
   readonly selectedSsrSelections = signal<SsrBookingSelections>({});
+  readonly currentGstDetails = signal<GstDetails | null>(null);
 
   // SEAT MAP REQUEST (POST https://www.nirixak.com/uapi/api/flights/seatMapRequest or from TBO FlightSSR_Response)
   readonly seatMapResponse = signal<any | null>(null);
@@ -102,6 +104,7 @@ export class FlightService {
     this.hydrateSearchCacheFromState();
     this.hydrateSsrPayloadFromState();
     this.hydrateSelectedFlightFromState();
+    this.hydrateGstDetailsFromState();
   }
 
   /**
@@ -127,7 +130,25 @@ export class FlightService {
     const cached = this.storageService.getSessionItem<Record<string, CachedSearchState>>(STORAGE_SEARCH_CACHE_KEY)
       || this.storageService.getItem<Record<string, CachedSearchState>>(STORAGE_SEARCH_CACHE_KEY);
     if (cached && typeof cached === 'object') {
-      this.searchCache.set(cached);
+      // Purge any static/mock entries so static data is never served from cache
+      const cleanCache: Record<string, CachedSearchState> = {};
+      let hasPurged = false;
+      for (const [key, entry] of Object.entries(cached)) {
+        const onward = entry?.result?.onward || [];
+        const returnFlights = entry?.result?.returnFlights || [];
+        const hasStatic = onward.some((f: any) => f.id?.startsWith('FL-6E') || f.id?.startsWith('RET-6E'))
+          || returnFlights.some((f: any) => f.id?.startsWith('FL-6E') || f.id?.startsWith('RET-6E'));
+        if (!hasStatic && (onward.length > 0 || returnFlights.length > 0)) {
+          cleanCache[key] = entry;
+        } else {
+          hasPurged = true;
+        }
+      }
+      this.searchCache.set(cleanCache);
+      if (hasPurged) {
+        this.storageService.setSessionItem(STORAGE_SEARCH_CACHE_KEY, cleanCache);
+        this.storageService.setItem(STORAGE_SEARCH_CACHE_KEY, cleanCache);
+      }
     }
   }
 
@@ -139,6 +160,11 @@ export class FlightService {
       || this.storageService.getItem<FlightSsrPayload>('CURRENT_SSR_PAYLOAD');
     if (cached) {
       this.currentSsrPayload.set(cached);
+    }
+    const cachedPax = this.storageService.getSessionItem<PassengerDetailItem[]>('CURRENT_PASSENGER_DETAILS')
+      || this.storageService.getItem<PassengerDetailItem[]>('CURRENT_PASSENGER_DETAILS');
+    if (cachedPax && cachedPax.length > 0) {
+      this.currentPassengerDetails.set(cachedPax);
     }
   }
 
@@ -387,6 +413,14 @@ export class FlightService {
     if (!entry || !entry.result) {
       return false;
     }
+    // Never serve static mock data or empty results from cache
+    const onward = entry.result.onward || [];
+    const returnFlights = entry.result.returnFlights || [];
+    const hasStatic = onward.some((f: any) => f.id?.startsWith('FL-6E') || f.id?.startsWith('RET-6E'))
+      || returnFlights.some((f: any) => f.id?.startsWith('FL-6E') || f.id?.startsWith('RET-6E'));
+    if (hasStatic || (onward.length === 0 && returnFlights.length === 0)) {
+      return false;
+    }
     // Consider state valid for 30 minutes
     const isFresh = Date.now() - entry.timestamp < 30 * 60 * 1000;
     return isFresh;
@@ -405,6 +439,16 @@ export class FlightService {
    * Persists search result into state management (signal state + persistent session storage)
    */
   saveSearchResultToState(payload: FlightSearchApiPayload, result: SearchFlightsResult): void {
+    const onward = result.onward || [];
+    const returnFlights = result.returnFlights || [];
+
+    // DO NOT store static data into cache. Only cache if genuine API flights were returned!
+    const hasStatic = onward.some((f: any) => f.id?.startsWith('FL-6E') || f.id?.startsWith('RET-6E'))
+      || returnFlights.some((f: any) => f.id?.startsWith('FL-6E') || f.id?.startsWith('RET-6E'));
+    if (hasStatic || (onward.length === 0 && returnFlights.length === 0)) {
+      return;
+    }
+
     const key = this.generateRequestKey(payload);
     const entry: CachedSearchState = {
       requestKey: key,
@@ -491,7 +535,10 @@ export class FlightService {
     this.isServingFromState.set(false);
     return this.searchFlightsFromApi(payload).pipe(
       map((result) => {
-        this.saveSearchResultToState(payload, result);
+        // Only save to cache if actual flights were returned - do not store static or empty data
+        if ((result.onward && result.onward.length > 0) || (result.returnFlights && result.returnFlights.length > 0)) {
+          this.saveSearchResultToState(payload, result);
+        }
         return { result, fromState: false };
       })
     );
@@ -1221,8 +1268,8 @@ export class FlightService {
 
     const bookingKey = raw.bookingKey || raw.booking_key || raw.unique_id || `BK-KEY-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
-    // Update state with latest passengerDetails for searchPrices
-    this.currentPassengerDetails.set(passengerDetails);
+    // Update state and persistent storage with latest passengerDetails for searchPrices and booking
+    this.setPassengerDetails(passengerDetails);
 
     return {
       passengerDetails,
@@ -1265,7 +1312,7 @@ export class FlightService {
     }
 
     const bookingKey = `BK-KEY-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    this.currentPassengerDetails.set(passengerDetails);
+    this.setPassengerDetails(passengerDetails);
 
     return {
       passengerDetails,
@@ -1273,6 +1320,70 @@ export class FlightService {
       bookingKey,
       rawResponse: { fallback: true, payload, passengerDetails, bookingKey }
     };
+  }
+
+  /**
+   * Sets and persists the passenger details / keys generated from /generateKeys or /searchPrices
+   */
+  setPassengerDetails(details: PassengerDetailItem[]): void {
+    if (!details || details.length === 0) return;
+    this.currentPassengerDetails.set(details);
+    this.storageService.setSessionItem('CURRENT_PASSENGER_DETAILS', details);
+    this.storageService.setItem('CURRENT_PASSENGER_DETAILS', details);
+  }
+
+  /**
+   * Retrieves the passenger details / keys from state or persistent storage
+   */
+  getPassengerDetails(): PassengerDetailItem[] {
+    if (this.currentPassengerDetails().length > 0 && this.currentPassengerDetails()[0].Key !== 'qfqeeHSgkWEzeCKuaUEAAA==') {
+      return this.currentPassengerDetails();
+    }
+    const cached = this.storageService.getSessionItem<PassengerDetailItem[]>('CURRENT_PASSENGER_DETAILS')
+      || this.storageService.getItem<PassengerDetailItem[]>('CURRENT_PASSENGER_DETAILS');
+    if (cached && cached.length > 0) {
+      this.currentPassengerDetails.set(cached);
+      return cached;
+    }
+    return this.currentPassengerDetails();
+  }
+
+  private hydrateGstDetailsFromState(): void {
+    const cached = this.storageService.getSessionItem<GstDetails>('CURRENT_GST_DETAILS')
+      || this.storageService.getItem<GstDetails>('CURRENT_GST_DETAILS');
+    if (cached) {
+      this.currentGstDetails.set(cached);
+    }
+  }
+
+  /**
+   * Sets and persists the GST Details
+   */
+  setGstDetails(gst: GstDetails | null): void {
+    this.currentGstDetails.set(gst);
+    if (gst) {
+      this.storageService.setSessionItem('CURRENT_GST_DETAILS', gst);
+      this.storageService.setItem('CURRENT_GST_DETAILS', gst);
+    } else {
+      this.storageService.removeSessionItem('CURRENT_GST_DETAILS');
+      this.storageService.removeItem('CURRENT_GST_DETAILS');
+    }
+  }
+
+  /**
+   * Retrieves the GST Details from state or persistent storage
+   */
+  getGstDetails(): GstDetails | null {
+    if (this.currentGstDetails()) {
+      return this.currentGstDetails();
+    }
+    const cached = this.storageService.getSessionItem<GstDetails>('CURRENT_GST_DETAILS')
+      || this.storageService.getItem<GstDetails>('CURRENT_GST_DETAILS');
+    if (cached) {
+      this.currentGstDetails.set(cached);
+      return cached;
+    }
+    return null;
   }
 
   /**
@@ -1332,9 +1443,13 @@ export class FlightService {
 
     const pDetails = (passengerDetails && passengerDetails.length > 0)
       ? passengerDetails
-      : (this.currentPassengerDetails().length > 0
-          ? this.currentPassengerDetails()
+      : (this.getPassengerDetails().length > 0
+          ? this.getPassengerDetails()
           : [{ Code: 'ADT', Key: 'qfo3n3aZVYOlmuIZP4cAAA==' }]);
+
+    if (pDetails && pDetails.length > 0) {
+      this.setPassengerDetails(pDetails);
+    }
 
     const payload: FlightSsrPayload = {
       onwardKeys: {
