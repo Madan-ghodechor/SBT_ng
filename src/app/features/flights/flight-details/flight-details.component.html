@@ -15,27 +15,55 @@
       </button>
 
       <div class="mmt-stepper-bar">
+        <!-- Step 1: Flight Selection -->
         <div class="step completed" (click)="backToResults()" title="Step 1: Flight Selection" style="cursor: pointer;">
           <span class="step-num">✓</span>
           <span class="step-label">Flight Selection</span>
         </div>
         <div class="step-divider active"></div>
-        <div class="step active" title="Step 2: Review Itinerary">
-          <span class="step-num">2</span>
+
+        <!-- Step 2: Review Itinerary -->
+        <div
+          class="step"
+          [class.active]="activeMainStep() === 'review'"
+          [class.completed]="activeMainStep() === 'addons'"
+          (click)="goToReviewStep()"
+          title="Step 2: Review Itinerary & Travellers"
+          style="cursor: pointer;"
+        >
+          <span class="step-num">{{ activeMainStep() === 'addons' ? '✓' : '2' }}</span>
           <span class="step-label">Review Itinerary</span>
         </div>
-        <div class="step-divider"></div>
-        <div class="step pending" (click)="proceedToPassengerDetails()" title="Step 3: Passenger Details" style="cursor: pointer;">
+        <div class="step-divider" [class.active]="activeMainStep() === 'addons'"></div>
+
+        <!-- Step 3: Add-on Services -->
+        <div
+          class="step"
+          [class.active]="activeMainStep() === 'addons'"
+          [class.pending]="activeMainStep() === 'review'"
+          (click)="goToAddonsStep()"
+          title="Step 3: Add-on Services (Baggage & Meals)"
+          style="cursor: pointer;"
+        >
           <span class="step-num">3</span>
-          <span class="step-label">Passenger Details</span>
+          <span class="step-label">Add-on Services</span>
         </div>
         <div class="step-divider"></div>
-        <div class="step pending">
+
+        <!-- Step 4: Seat Selection -->
+        <div
+          class="step pending"
+          (click)="proceedToPassengerDetails()"
+          title="Step 4: Seat Selection"
+          style="cursor: pointer;"
+        >
           <span class="step-num">4</span>
           <span class="step-label">Seat Selection</span>
         </div>
         <div class="step-divider"></div>
-        <div class="step pending">
+
+        <!-- Step 5: Payment -->
+        <div class="step pending" title="Step 5: Payment">
           <span class="step-num">5</span>
           <span class="step-label">Payment</span>
         </div>
@@ -45,7 +73,7 @@
         type="button"
         class="btn-stepper-nav next"
         (click)="onNextStep()"
-        title="Proceed to Passenger Details"
+        title="Proceed to Seat Selection"
       >
         <span class="nav-text">Next</span>
         <span class="nav-arrow">&rarr;</span>
@@ -56,8 +84,10 @@
       <!-- Main Content Column -->
       <div class="main-column">
 
-        <!-- Flight Itinerary Card -->
-        <div class="card itinerary-card">
+        <!-- STEP 2: REVIEW ITINERARY & PASSENGER DETAILS -->
+        @if (activeMainStep() === 'review') {
+          <!-- Flight Itinerary Card -->
+          <div class="card itinerary-card">
           <div class="itinerary-header">
             <div class="route-info">
               <h2>{{ f.segments[0].departureAirport.city }} → {{ f.segments[f.segments.length - 1].arrivalAirport.city }}</h2>
@@ -599,9 +629,18 @@
                   </div>
 
                   <!-- Passenger Form Grid Structured in Two Balanced Rows -->
+                  <div class="pax-id-notice">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="16" x2="12" y2="12"></line>
+                      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <span>Name must match government-issued photo ID (Passport / Aadhaar / Voter ID). Title &amp; Gender cannot be altered after ticket issuance.</span>
+                  </div>
+
                   <div class="pax-fields-layout">
-                    <!-- Row 1: Identity Info -->
-                    <div class="pax-fields-row primary-row">
+                    <!-- Row 1: Traveller Name (Spacious 3-column layout) -->
+                    <div class="pax-fields-row name-row">
                       <!-- Title / Salutation -->
                       <div class="input-field col-title">
                         <label>Title <span class="req">*</span></label>
@@ -616,7 +655,9 @@
                               <option value="Ms">Ms</option>
                             }
                           </select>
-                          <span class="select-chevron">▾</span>
+                          <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                          </svg>
                         </div>
                       </div>
 
@@ -647,7 +688,10 @@
                           <span class="field-error">Last name is required</span>
                         }
                       </div>
+                    </div>
 
+                    <!-- Row 2: Demographics (Gender & Date of Birth) -->
+                    <div class="pax-fields-row demo-row">
                       <!-- Gender -->
                       <div class="input-field col-gender">
                         <label>Gender <span class="req">*</span></label>
@@ -657,7 +701,9 @@
                             <option value="Female">Female</option>
                             <option value="Other">Other</option>
                           </select>
-                          <span class="select-chevron">▾</span>
+                          <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                          </svg>
                         </div>
                       </div>
 
@@ -675,11 +721,14 @@
                       </div>
                     </div>
 
-                    <!-- Row 2: Contact Details -->
+                    <!-- Row 3: Contact Details (Spacious Full-Width Email & Mobile) -->
                     <div class="pax-fields-row contact-row">
                       <!-- Email Address -->
                       <div class="input-field col-email">
-                        <label>Email Address</label>
+                        <label>
+                          <span>Email Address</span>
+                          <span class="opt-tag">Optional</span>
+                        </label>
                         <div class="input-icon-wrap">
                           <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
@@ -699,7 +748,10 @@
 
                       <!-- Mobile Number -->
                       <div class="input-field col-phone">
-                        <label>Mobile Number</label>
+                        <label>
+                          <span>Mobile Number</span>
+                          <span class="opt-tag">Optional</span>
+                        </label>
                         <app-phone-input
                           placeholder="10-digit mobile number"
                           [countryCode]="passenger.get('countryCode')?.value || '91'"
@@ -849,7 +901,31 @@
           </form>
         </div>
 
-        <!-- MakeMyTrip Add-ons Tabs Container -->
+        <!-- Continue to Add-on Services Footer Card on Review Step -->
+        <div class="card review-step-footer-card">
+          <div class="footer-hint">
+            <span class="hint-icon">🧳</span>
+            <div class="hint-text">
+              <strong>Next Step: Add-on Services (Baggage &amp; Meals)</strong>
+              <p>Customize excess baggage allowance per passenger, pre-book fresh dining, and view airline fare rules.</p>
+            </div>
+          </div>
+          <button type="button" class="btn-continue-to-addons" (click)="goToAddonsStep()">
+            Continue to Add-on Services (Baggage &amp; Meals) &rarr;
+          </button>
+        </div>
+      } @else if (activeMainStep() === 'addons') {
+        <!-- Back to Review Header Strip -->
+        <div class="addons-step-header-strip">
+          <button type="button" class="btn-back-to-review-link" (click)="goToReviewStep()">
+            &larr; Back to Flight Review &amp; Passenger Details
+          </button>
+          <div class="pax-count-hint">
+            <span>👥 Configuring add-ons for <strong>{{ passengersList().length }} traveller{{ passengersList().length > 1 ? 's' : '' }}</strong></span>
+          </div>
+        </div>
+
+        <!-- STEP 3: CUSTOMIZE YOUR FLIGHT (ADD-ON SERVICES) -->
         <div class="card addons-container-card" id="addons-container-card">
           <div class="addons-nav-header">
             <div class="addons-nav-title">
@@ -889,8 +965,8 @@
               <div class="tab-text">
                 <strong class="tab-title">Excess Baggage</strong>
                 <span class="tab-subtext">
-                  @if (selectedBaggage(); as b) {
-                    +{{ b.Weight }} Kg ({{ b.Price | currencyFormat }})
+                  @if (selectedBaggageCount() > 0) {
+                    {{ selectedBaggageCount() }} pax (+{{ baggagePrice() | currencyFormat }})
                   } @else if (isPriceRequestLoading()) {
                     Checking live rates...
                   } @else if (baggageOptions().length > 0) {
@@ -913,8 +989,8 @@
               <div class="tab-text">
                 <strong class="tab-title">In-flight Meals</strong>
                 <span class="tab-subtext">
-                  @if (selectedMeal(); as m) {
-                    {{ m.Price > 0 ? (m.Price | currencyFormat) : 'Selected' }}
+                  @if (selectedMealCount() > 0) {
+                    {{ selectedMealCount() }} meal{{ selectedMealCount() > 1 ? 's' : '' }} (+{{ mealPrice() | currencyFormat }})
                   } @else {
                     Pre-book fresh snacks
                   }
@@ -957,7 +1033,7 @@
             </button>
           </div>
 
-          <!-- Tab 1: Excess Baggage -->
+          <!-- Tab 1: Excess Baggage (Multi-Passenger Supported) -->
           @if (activeTab() === 'baggage') {
             <div class="tab-content baggage-tab-content">
               <div class="tab-banner">
@@ -966,7 +1042,7 @@
                   <p>Excess baggage options fetched directly from airline live API</p>
                 </div>
                 <div class="included-tag">
-                  <span>Included with ticket: Check-in <strong>{{ includedBaggage().checkIn }}</strong> &bull; Cabin <strong>{{ includedBaggage().cabin }}</strong></span>
+                  <span>Included with ticket: Check-in <strong>{{ includedBaggage().checkIn }}</strong> &bull; Cabin <strong>{{ includedBaggage().cabin }}</strong> (per passenger)</span>
                 </div>
               </div>
 
@@ -976,20 +1052,110 @@
                   <p>Checking live excess baggage options from airline API...</p>
                 </div>
               } @else if (baggageOptions().length > 0) {
+                <!-- Multi-Passenger Header Strip: Click to switch passenger baggage view -->
+                @if (passengersList().length > 1) {
+                  <div class="passenger-selector-strip">
+                    <div class="strip-header">
+                      <div class="header-left">
+                        <span class="strip-icon">👥</span>
+                        <span class="strip-title">Select Baggage For Each Passenger:</span>
+                      </div>
+                      <span class="active-pax-indicator">
+                        Passenger {{ activeBaggagePassengerIndex() + 1 }} of {{ passengersList().length }}
+                      </span>
+                    </div>
+
+                    <div class="passenger-pills-row">
+                      @for (pax of passengersList(); track pax.index; let idx = $index) {
+                        <button
+                          type="button"
+                          class="pax-pill"
+                          [class.active]="activeBaggagePassengerIndex() === idx"
+                          [class.has-baggage]="selectedBaggageMap()[idx]"
+                          (click)="setActiveBaggagePassenger(idx)"
+                        >
+                          <div class="pax-pill-left">
+                            <span class="pax-avatar">{{ selectedBaggageMap()[idx] ? '🧳' : '👤' }}</span>
+                            <div class="pax-meta">
+                              <strong>{{ pax.name }}</strong>
+                              <small>
+                                @if (selectedBaggageMap()[idx]; as b) {
+                                  <span class="bag-assigned-tag">
+                                    +{{ b.Weight }} Kg ({{ b.Price > 0 ? (b.Price | currencyFormat) : 'FREE' }})
+                                  </span>
+                                } @else {
+                                  <span class="no-bag-tag">Standard {{ includedBaggage().checkIn }}</span>
+                                }
+                              </small>
+                            </div>
+                          </div>
+
+                          @if (selectedBaggageMap()[idx]) {
+                            <span
+                              class="btn-remove-pill-bag"
+                              (click)="clearBaggageForPax(idx, $event)"
+                              title="Remove extra baggage"
+                            >✕</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  <!-- Active Passenger Context Banner -->
+                  @if (activeBaggagePassenger(); as currentPax) {
+                    <div class="active-selection-banner">
+                      <div class="banner-left">
+                        <span class="banner-icon">🎯</span>
+                        <div class="banner-text">
+                          <span>Assigning excess baggage for: <strong>{{ currentPax.name }}</strong> ({{ currentPax.type || 'Adult' }})</span>
+                          @if (getBaggageForPax(activeBaggagePassengerIndex()); as currentBag) {
+                            <div class="selected-bag-pill">
+                              <span class="bag-pill-icon">🧳</span>
+                              <strong>+{{ currentBag.Weight }} Kg</strong>
+                              <span class="bag-pill-price">({{ currentBag.Price > 0 ? (currentBag.Price | currencyFormat) : 'FREE' }})</span>
+                              <button
+                                type="button"
+                                class="btn-remove-active-bag"
+                                (click)="clearBaggageForPax(activeBaggagePassengerIndex(), $event)"
+                                title="Remove baggage for this passenger"
+                              >✕</button>
+                            </div>
+                          } @else {
+                            <span class="sub-hint">Included ticket allowance applies ({{ includedBaggage().checkIn }}). Select extra baggage below:</span>
+                          }
+                        </div>
+                      </div>
+
+                      @if (getBaggageForPax(activeBaggagePassengerIndex()); as b) {
+                        <button
+                          type="button"
+                          class="btn-apply-all"
+                          (click)="applyBaggageToAllPassengers(b, $event)"
+                          title="Apply this baggage allowance to all passengers"
+                        >
+                          ⚡ Apply to all passengers
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+
+                <!-- Baggage Selection Grid for Current Active Passenger Only -->
                 <div class="baggage-grid">
                   @for (bag of baggageOptions(); track bag.Code) {
                     <div
                       class="baggage-card"
-                      [class.selected]="selectedBaggage()?.Code === bag.Code"
-                      (click)="selectBaggage(bag)"
+                      [class.selected]="getBaggageForPax(activeBaggagePassengerIndex())?.Code === bag.Code"
+                      (click)="selectBaggageForPax(activeBaggagePassengerIndex(), bag)"
                     >
                       <div class="bag-card-top">
                         <div class="bag-weight-info">
                           <span class="weight-title">{{ bag.Weight === 0 ? 'No Extra Baggage' : '+' + bag.Weight + ' Kg' }}</span>
                           <span class="weight-sub">{{ bag.Text || (bag.Weight === 0 ? 'Default allowance' : 'Excess check-in luggage') }}</span>
                         </div>
-                        <div class="radio-indicator" [class.checked]="selectedBaggage()?.Code === bag.Code">
-                          @if (selectedBaggage()?.Code === bag.Code) {
+                        <div class="radio-indicator" [class.checked]="getBaggageForPax(activeBaggagePassengerIndex())?.Code === bag.Code">
+                          @if (getBaggageForPax(activeBaggagePassengerIndex())?.Code === bag.Code) {
                             <span>✓</span>
                           }
                         </div>
@@ -1000,12 +1166,41 @@
                           {{ bag.Price === 0 ? 'FREE' : (bag.Price | currencyFormat: bag.Currency) }}
                         </span>
                         <button type="button" class="btn-select-bag">
-                          {{ selectedBaggage()?.Code === bag.Code ? 'Added' : 'Add' }}
+                          {{ getBaggageForPax(activeBaggagePassengerIndex())?.Code === bag.Code ? 'Added' : 'Add' }}
                         </button>
                       </div>
                     </div>
                   }
                 </div>
+
+                <!-- Baggage Multi-Passenger Summary Strip -->
+                @if (selectedBaggageCount() > 0) {
+                  <div class="baggage-summary-bar">
+                    <div class="summary-left">
+                      <span class="summary-icon">🧳</span>
+                      <div class="summary-details">
+                        <strong>Selected Baggage ({{ selectedBaggageCount() }} passenger{{ selectedBaggageCount() > 1 ? 's' : '' }}):</strong>
+                        <div class="pax-bag-tags">
+                          @for (pax of passengersList(); track pax.index; let idx = $index) {
+                            @if (getBaggageForPax(idx); as b) {
+                              <span class="pax-tag">
+                                {{ pax.name }}: +{{ b.Weight }} Kg
+                                <span class="tag-price">({{ b.Price > 0 ? (b.Price | currencyFormat) : 'FREE' }})</span>
+                              </span>
+                            }
+                          }
+                        </div>
+                      </div>
+                    </div>
+                    <div class="summary-right">
+                      <div class="total-price-wrap">
+                        <span class="label">Total Excess Baggage</span>
+                        <span class="amount">{{ baggagePrice() | currencyFormat }}</span>
+                      </div>
+                      <button type="button" class="btn-clear-all" (click)="clearAllBaggage()">Clear All</button>
+                    </div>
+                  </div>
+                }
               } @else {
                 <div class="no-addons-placeholder">
                   <span class="placeholder-icon">🧳</span>
@@ -1032,7 +1227,7 @@
             </div>
           }
 
-          <!-- Tab 3: In-flight Meals -->
+          <!-- Tab 2: In-flight Meals (Reusable Component) -->
           @if (activeTab() === 'meals') {
             <div class="tab-content meals-tab-content">
               <div class="tab-banner">
@@ -1042,42 +1237,20 @@
                 </div>
               </div>
 
-              @if (mealOptions().length > 0) {
-                <div class="meals-grid">
-                  @for (meal of mealOptions(); track meal.Code) {
-                    <div
-                      class="meal-card"
-                      [class.selected]="selectedMeal()?.Code === meal.Code"
-                      (click)="selectMeal(meal)"
-                    >
-                      <div class="meal-indicator">
-                        @if (meal.Price > 0) {
-                          <span class="diet-dot" [class.veg]="meal.isVeg" [class.non-veg]="!meal.isVeg"></span>
-                        }
-                        <span class="diet-label">{{ meal.isVeg ? 'Vegetarian' : 'Non-Vegetarian' }}</span>
-                      </div>
-
-                      <div class="meal-info">
-                        <h4>{{ meal.AirlineDescription }}</h4>
-                        <p class="meal-desc">Airline Meal Code: {{ meal.Code }}</p>
-                      </div>
-
-                      <div class="meal-footer">
-                        <span class="meal-price">{{ meal.Price === 0 ? 'FREE' : (meal.Price | currencyFormat) }}</span>
-                        <button type="button" class="btn-meal-toggle" [class.added]="selectedMeal()?.Code === meal.Code">
-                          {{ selectedMeal()?.Code === meal.Code ? '✓ Added' : '+ Add' }}
-                        </button>
-                      </div>
-                    </div>
-                  }
-                </div>
-              } @else {
-                <div class="no-addons-placeholder">
-                  <span class="placeholder-icon">🍱</span>
-                  <h4>No Pre-bookable Meals Available</h4>
-                  <p>{{ f.segments[0].airlineName }} does not provide advance online meal selection on this flight segment. Snacks and beverages can be purchased on board.</p>
-                </div>
-              }
+              <!-- Reusable Meal Selection Component (Normalized API Model) -->
+              <app-meal-selection
+                [meals]="mealOptions()"
+                [passengers]="passengersList()"
+                [(assignedMeals)]="selectedMealMap"
+                [flightMeta]="{
+                  flightNumber: f.segments[0].flightNumber,
+                  airlineName: f.segments[0].airlineName,
+                  origin: f.segments[0].departureAirport.code,
+                  destination: f.segments[0].arrivalAirport.code
+                }"
+                [isLoading]="isPriceRequestLoading()"
+                (mealSelectionChanged)="onMealSelectionChanged($event)"
+              />
 
               <!-- Tab Bottom Navigation -->
               <div class="tab-bottom-nav">
@@ -1247,7 +1420,7 @@
                     class="btn-tab-nav proceed"
                     (click)="proceedToPassengerDetails()"
                   >
-                    Proceed to Passenger Details &rarr;
+                    Proceed to Seat Selection &rarr;
                   </button>
                 </div>
               </div>
@@ -1313,9 +1486,11 @@
             </div>
           }
         </div>
+      }
 
-        <!-- Bottom Step Navigation Footer -->
-        <div class="card stepper-nav-footer">
+      <!-- Bottom Step Navigation Footer -->
+      <div class="card stepper-nav-footer">
+        @if (activeMainStep() === 'review') {
           <button type="button" class="btn-step-prev" (click)="backToResults()" title="Back to Flight Selection">
             <span class="nav-icon">&larr;</span>
             <span class="nav-text">Back to Flight Selection</span>
@@ -1324,11 +1499,25 @@
             <span class="pill-dot"></span>
             <span class="pill-text">Step 2 of 5 &bull; Review Itinerary</span>
           </div>
-          <button type="button" class="btn-step-next" (click)="proceedToPassengerDetails()" title="Proceed to Passenger Details">
-            <span class="nav-text">Proceed to Passenger Details</span>
+          <button type="button" class="btn-step-next" (click)="goToAddonsStep()" title="Continue to Add-on Services">
+            <span class="nav-text">Continue to Add-on Services</span>
             <span class="nav-icon">&rarr;</span>
           </button>
-        </div>
+        } @else {
+          <button type="button" class="btn-step-prev" (click)="goToReviewStep()" title="Back to Review Itinerary">
+            <span class="nav-icon">&larr;</span>
+            <span class="nav-text">Back to Review Itinerary</span>
+          </button>
+          <div class="step-indicator-pill">
+            <span class="pill-dot"></span>
+            <span class="pill-text">Step 3 of 5 &bull; Add-on Services</span>
+          </div>
+          <button type="button" class="btn-step-next" (click)="proceedToPassengerDetails()" title="Proceed to Seat Selection">
+            <span class="nav-text">Proceed to Seat Selection</span>
+            <span class="nav-icon">&rarr;</span>
+          </button>
+        }
+      </div>
       </div>
 
       <!-- Right Column: MakeMyTrip Dynamic Fare Summary Sidebar -->
@@ -1369,22 +1558,18 @@
               <div class="addons-summary-block">
                 <span class="block-title">Selected Add-on Services</span>
 
-                @if (selectedBaggage(); as b) {
-                  @if (b.Weight > 0) {
-                    <div class="addon-line">
-                      <span>Excess Baggage (+{{ b.Weight }} Kg)</span>
-                      <span>{{ b.Price | currencyFormat }}</span>
-                    </div>
-                  }
+                @if (baggagePrice() > 0) {
+                  <div class="addon-line">
+                    <span>Excess Baggage ({{ selectedBaggageCount() }} traveller{{ selectedBaggageCount() > 1 ? 's' : '' }})</span>
+                    <span>{{ baggagePrice() | currencyFormat }}</span>
+                  </div>
                 }
 
-                @if (selectedMeal(); as m) {
-                  @if (m.Price > 0) {
-                    <div class="addon-line">
-                      <span>{{ m.AirlineDescription }}</span>
-                      <span>{{ m.Price | currencyFormat }}</span>
-                    </div>
-                  }
+                @if (mealPrice() > 0) {
+                  <div class="addon-line">
+                    <span>In-flight Dining ({{ selectedMealCount() }} meal{{ selectedMealCount() > 1 ? 's' : '' }})</span>
+                    <span>{{ mealPrice() | currencyFormat }}</span>
+                  </div>
                 }
 
                 @for (srv of selectedSpecialServices(); track srv.Code) {
@@ -1451,29 +1636,37 @@
                 <span>⚠️ {{ msg }}</span>
               </div>
             }
-            <div class="sidebar-stepper-controls">
-              <button
-                type="button"
-                class="btn-sidebar-prev"
-                (click)="onPrevStep()"
-                title="Previous Add-on Tab or Results"
-              >
-                &larr; Prev
-              </button>
-              <button
-                type="button"
-                class="btn-sidebar-next"
-                [class.unlocked]="allAddonTabsVisited()"
-                (click)="proceedToPassengerDetails()"
-                title="Continue to Seat Selection"
-              >
-                @if (allAddonTabsVisited()) {
+            @if (activeMainStep() === 'review') {
+              <div class="sidebar-main-action">
+                <button
+                  type="button"
+                  class="btn-proceed-main"
+                  (click)="goToAddonsStep()"
+                  title="Continue to Add-on Services"
+                >
+                  CONTINUE TO ADD-ONS &rarr;
+                </button>
+              </div>
+            } @else {
+              <div class="sidebar-stepper-controls">
+                <button
+                  type="button"
+                  class="btn-sidebar-prev"
+                  (click)="goToReviewStep()"
+                  title="Back to Review Itinerary & Travellers"
+                >
+                  &larr; Itinerary
+                </button>
+                <button
+                  type="button"
+                  class="btn-sidebar-next"
+                  (click)="proceedToPassengerDetails()"
+                  title="Continue to Seat Selection"
+                >
                   SEAT SELECTION &rarr;
-                } @else {
-                  NEXT: {{ activeTab() === 'baggage' ? 'MEALS' : (activeTab() === 'meals' ? 'SERVICES' : (activeTab() === 'services' ? 'FARE RULES' : 'SEATS')) }} &rarr;
-                }
-              </button>
-            </div>
+                </button>
+              </div>
+            }
             @if (!allAddonTabsVisited()) {
               <span class="reassurance-tag warning-text">⚡ Mandatory: Visit all 4 add-on tabs ({{ visitedTabCount() }}/4 visited)</span>
             } @else {

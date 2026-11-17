@@ -174,6 +174,109 @@
     }
   }
 
+  // Review Step Footer Action Card
+  .review-step-footer-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.25rem 1.5rem;
+    margin-top: 1.5rem;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    flex-wrap: wrap;
+
+    .footer-hint {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+
+      .hint-icon {
+        font-size: 1.6rem;
+        flex-shrink: 0;
+      }
+
+      .hint-text {
+        strong {
+          display: block;
+          font-size: 0.95rem;
+          color: #0f172a;
+          margin-bottom: 2px;
+        }
+
+        p {
+          margin: 0;
+          font-size: 0.82rem;
+          color: #64748b;
+        }
+      }
+    }
+
+    .btn-continue-to-addons {
+      background: linear-gradient(93deg, #0084ff, #0056b3);
+      color: #ffffff;
+      border: none;
+      padding: 0.85rem 1.5rem;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 132, 255, 0.25);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+
+      &:hover {
+        background: linear-gradient(93deg, #0077e6, #004494);
+        box-shadow: 0 6px 16px rgba(0, 132, 255, 0.35);
+        transform: translateY(-1px);
+      }
+
+      &:active {
+        transform: translateY(0);
+      }
+    }
+  }
+
+  // Add-ons Step Header Strip
+  .addons-step-header-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding: 0 0.25rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+
+    .btn-back-to-review-link {
+      background: none;
+      border: none;
+      color: #0084ff;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: color 0.15s ease;
+
+      &:hover {
+        color: #0056b3;
+        text-decoration: underline;
+      }
+    }
+
+    .pax-count-hint {
+      font-size: 0.82rem;
+      color: #475569;
+      background: #eff6ff;
+      padding: 3px 10px;
+      border-radius: 12px;
+      border: 1px solid #bfdbfe;
+    }
+  }
+
   // Bottom Stepper Navigation Footer
   .stepper-nav-footer {
     display: flex;
@@ -1133,7 +1236,7 @@
 
         .contact-inputs-grid {
           display: grid;
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: 1.4fr 1fr;
           gap: 1.25rem;
           align-items: start;
 
@@ -1143,25 +1246,37 @@
         }
       }
 
-      // Input field standard
+      // Input field standard - High visibility & clear inputs
       .input-field {
         display: flex;
         flex-direction: column;
         gap: 0.35rem;
 
         label {
-          font-size: 0.76rem;
+          font-size: 0.82rem;
           font-weight: 700;
-          color: #475569;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
+          color: #1e293b;
+          text-transform: none;
+          letter-spacing: -0.01em;
           margin-bottom: 2px;
-          display: block;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
 
           .req {
             color: #ef4444;
-            margin-left: 2px;
+            margin-left: 3px;
             font-weight: 800;
+          }
+
+          .opt-tag {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #64748b;
+            background: #f1f5f9;
+            padding: 1px 7px;
+            border-radius: 4px;
+            border: 1px solid #e2e8f0;
           }
         }
 
@@ -1170,24 +1285,28 @@
         input[type="date"],
         select {
           width: 100%;
-          height: 44px;
-          padding: 0 0.9rem;
-          border: 1.5px solid #cbd5e1;
+          height: 48px;
+          padding: 0 1rem;
+          border: 1.5px solid #94a3b8;
           border-radius: 10px;
-          font-size: 0.9rem;
+          font-size: 0.94rem;
+          font-weight: 500;
           color: #0f172a;
           background: #ffffff;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
           transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
           outline: none;
           box-sizing: border-box;
 
           &:hover {
-            border-color: #94a3b8;
+            border-color: #64748b;
+            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08);
           }
 
           &:focus {
-            border-color: #0084ff;
-            box-shadow: 0 0 0 3.5px rgba(0, 132, 255, 0.12);
+            border-color: #0284c7;
+            background: #ffffff;
+            box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08);
           }
 
           &.is-invalid {
@@ -1202,6 +1321,26 @@
           &::placeholder {
             color: #94a3b8;
             font-weight: 400;
+            font-size: 0.88rem;
+          }
+        }
+
+        &[type="date"],
+        input[type="date"] {
+          font-family: inherit;
+          cursor: pointer;
+          color: #0f172a;
+
+          &::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.65;
+            padding: 4px;
+            filter: invert(0.2);
+            transition: opacity 0.2s;
+
+            &:hover {
+              opacity: 1;
+            }
           }
         }
 
@@ -1212,18 +1351,24 @@
           select {
             appearance: none;
             -webkit-appearance: none;
-            padding-right: 2.2rem;
+            padding-right: 2.5rem;
             cursor: pointer;
+            font-weight: 600;
+            color: #0f172a;
           }
 
           .select-chevron {
             position: absolute;
-            right: 12px;
+            right: 14px;
             top: 50%;
             transform: translateY(-50%);
-            font-size: 0.75rem;
             color: #64748b;
             pointer-events: none;
+            transition: color 0.2s ease;
+          }
+
+          &:hover .select-chevron {
+            color: #0f172a;
           }
         }
 
@@ -1235,13 +1380,20 @@
 
           .field-icon {
             position: absolute;
-            left: 12px;
-            color: #94a3b8;
+            left: 14px;
+            color: #64748b;
             pointer-events: none;
+            transition: color 0.2s ease;
+            z-index: 1;
           }
 
           input {
-            padding-left: 36px;
+            padding-left: 42px;
+
+            &:focus ~ .field-icon,
+            &:focus + .field-icon {
+              color: #0284c7;
+            }
           }
         }
 
@@ -1250,35 +1402,43 @@
           width: 100%;
 
           ::ng-deep .phone-input-wrapper {
-            height: 44px !important;
+            height: 48px !important;
             border-radius: 10px !important;
-            border: 1.5px solid #cbd5e1 !important;
+            border: 1.5px solid #94a3b8 !important;
+            background: #ffffff !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
 
             &:hover {
-              border-color: #94a3b8 !important;
+              border-color: #64748b !important;
+              box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08) !important;
             }
 
             &:focus-within {
-              border-color: #0084ff !important;
-              box-shadow: 0 0 0 3.5px rgba(0, 132, 255, 0.12) !important;
+              border-color: #0284c7 !important;
+              box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08) !important;
             }
 
             .country-picker {
-              border-radius: 8px 0 0 8px !important;
+              border-radius: 9px 0 0 9px !important;
               background: #f8fafc !important;
-              border-right: 1.5px solid #e2e8f0 !important;
+              border-right: 1.5px solid #cbd5e1 !important;
+              padding: 0 12px !important;
+              font-weight: 600 !important;
+              color: #0f172a !important;
             }
 
             .phone-field {
-              font-size: 0.9rem !important;
+              font-size: 0.94rem !important;
+              font-weight: 500 !important;
               color: #0f172a !important;
+              padding-left: 12px !important;
             }
           }
         }
 
         .field-error {
-          font-size: 0.72rem;
+          font-size: 0.74rem;
           color: #ef4444;
           font-weight: 600;
           margin-top: 3px;
@@ -1483,44 +1643,73 @@
             }
           }
 
-          // Fields Layout with Two Rows
+          // Identification matching banner
+          .pax-id-notice {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 3px solid #0284c7;
+            border-radius: 8px;
+            padding: 0.6rem 0.95rem;
+            margin-bottom: 1.25rem;
+            font-size: 0.8rem;
+            color: #334155;
+            line-height: 1.45;
+
+            svg {
+              color: #0284c7;
+              flex-shrink: 0;
+            }
+
+            span {
+              font-weight: 500;
+            }
+          }
+
+          // Fields Layout with Two Spacious, Balanced Rows
           .pax-fields-layout {
             display: flex;
             flex-direction: column;
-            gap: 1rem;
+            gap: 1.15rem;
 
             .pax-fields-row {
+              &.name-row,
               &.primary-row {
                 display: grid;
-                grid-template-columns: 110px 1.4fr 1.4fr 125px 150px;
-                gap: 1rem;
+                grid-template-columns: 130px 1fr 1fr;
+                gap: 1.25rem;
                 align-items: start;
 
-                @media (max-width: 960px) {
+                @media (max-width: 768px) {
                   grid-template-columns: 110px 1fr 1fr;
-
-                  .col-gender,
-                  .col-dob {
-                    grid-column: span 1;
-                  }
+                  gap: 0.85rem;
                 }
 
-                @media (max-width: 600px) {
+                @media (max-width: 580px) {
                   grid-template-columns: 1fr;
+                }
+              }
 
-                  .col-title,
-                  .col-fname,
-                  .col-lname,
-                  .col-gender,
-                  .col-dob {
-                    grid-column: span 1;
-                  }
+              &.demo-row {
+                display: grid;
+                grid-template-columns: 160px 220px;
+                gap: 1.25rem;
+                align-items: start;
+
+                @media (max-width: 580px) {
+                  grid-template-columns: 1fr 1fr;
+                }
+
+                @media (max-width: 420px) {
+                  grid-template-columns: 1fr;
                 }
               }
 
               &.contact-row {
                 display: grid;
-                grid-template-columns: 1fr 1fr;
+                grid-template-columns: 1.4fr 1fr;
                 gap: 1.25rem;
                 align-items: start;
 
@@ -1676,24 +1865,24 @@
         }
       }
 
-      // Input field standard
+      // Input field standard - High visibility & clear inputs
       .input-field {
         display: flex;
         flex-direction: column;
         gap: 0.35rem;
 
         label {
-          font-size: 0.76rem;
+          font-size: 0.82rem;
           font-weight: 700;
-          color: #475569;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
+          color: #1e293b;
+          text-transform: none;
+          letter-spacing: -0.01em;
           margin-bottom: 2px;
           display: block;
 
           .req {
             color: #ef4444;
-            margin-left: 2px;
+            margin-left: 3px;
             font-weight: 800;
           }
         }
@@ -1701,24 +1890,28 @@
         input[type="text"],
         input[type="email"] {
           width: 100%;
-          height: 44px;
-          padding: 0 0.9rem;
-          border: 1.5px solid #cbd5e1;
+          height: 48px;
+          padding: 0 1rem;
+          border: 1.5px solid #94a3b8;
           border-radius: 10px;
-          font-size: 0.9rem;
+          font-size: 0.94rem;
+          font-weight: 500;
           color: #0f172a;
           background: #ffffff;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
           transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
           outline: none;
           box-sizing: border-box;
 
           &:hover {
-            border-color: #94a3b8;
+            border-color: #64748b;
+            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08);
           }
 
           &:focus {
-            border-color: #0084ff;
-            box-shadow: 0 0 0 3.5px rgba(0, 132, 255, 0.12);
+            border-color: #0284c7;
+            background: #ffffff;
+            box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08);
           }
 
           &.is-invalid {
@@ -1733,6 +1926,7 @@
           &::placeholder {
             color: #94a3b8;
             font-weight: 400;
+            font-size: 0.88rem;
           }
         }
 
@@ -1744,13 +1938,60 @@
 
           .field-icon {
             position: absolute;
-            left: 12px;
-            color: #94a3b8;
+            left: 14px;
+            color: #64748b;
             pointer-events: none;
+            transition: color 0.2s ease;
+            z-index: 1;
           }
 
           input {
-            padding-left: 36px;
+            padding-left: 42px;
+
+            &:focus ~ .field-icon,
+            &:focus + .field-icon {
+              color: #0284c7;
+            }
+          }
+        }
+
+        app-phone-input {
+          display: block;
+          width: 100%;
+
+          ::ng-deep .phone-input-wrapper {
+            height: 48px !important;
+            border-radius: 10px !important;
+            border: 1.5px solid #94a3b8 !important;
+            background: #ffffff !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+
+            &:hover {
+              border-color: #64748b !important;
+              box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08) !important;
+            }
+
+            &:focus-within {
+              border-color: #0284c7 !important;
+              box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+            }
+
+            .country-picker {
+              border-radius: 9px 0 0 9px !important;
+              background: #f8fafc !important;
+              border-right: 1.5px solid #cbd5e1 !important;
+              padding: 0 12px !important;
+              font-weight: 600 !important;
+              color: #0f172a !important;
+            }
+
+            .phone-field {
+              font-size: 0.94rem !important;
+              font-weight: 500 !important;
+              color: #0f172a !important;
+              padding-left: 12px !important;
+            }
           }
         }
 
@@ -2073,6 +2314,345 @@
 
     // TAB 1: EXCESS BAGGAGE STYLES
     .baggage-tab-content {
+      // Multi-Traveller Passenger Selector Strip
+      .passenger-selector-strip {
+        background: #f8fafc;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 1rem 1.25rem;
+        margin-bottom: 1.25rem;
+
+        .strip-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 0.85rem;
+
+          .header-left {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+
+            .strip-icon {
+              font-size: 1.1rem;
+            }
+
+            .strip-title {
+              font-size: 0.9rem;
+              font-weight: 700;
+              color: #1e293b;
+            }
+          }
+
+          .active-pax-indicator {
+            font-size: 0.78rem;
+            color: #475569;
+            background: #e2e8f0;
+            padding: 3px 10px;
+            border-radius: 16px;
+            font-weight: 700;
+          }
+        }
+
+        .passenger-pills-row {
+          display: flex;
+          gap: 0.75rem;
+          flex-wrap: wrap;
+
+          .pax-pill {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 0.6rem 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: left;
+            min-width: 220px;
+            flex: 1 1 auto;
+            max-width: 320px;
+
+            .pax-pill-left {
+              display: flex;
+              align-items: center;
+              gap: 0.65rem;
+              overflow: hidden;
+
+              .pax-avatar {
+                font-size: 1.25rem;
+                flex-shrink: 0;
+              }
+
+              .pax-meta {
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+
+                strong {
+                  font-size: 0.85rem;
+                  color: #0f172a;
+                  white-space: nowrap;
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+                }
+
+                small {
+                  font-size: 0.75rem;
+                  margin-top: 2px;
+                  white-space: nowrap;
+                  overflow: hidden;
+                  text-overflow: ellipsis;
+
+                  .bag-assigned-tag {
+                    color: #059669;
+                    font-weight: 700;
+                  }
+
+                  .no-bag-tag {
+                    color: #94a3b8;
+                  }
+                }
+              }
+            }
+
+            .btn-remove-pill-bag {
+              width: 20px;
+              height: 20px;
+              border-radius: 50%;
+              background: #fee2e2;
+              color: #dc2626;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 0.75rem;
+              font-weight: 800;
+              flex-shrink: 0;
+              transition: background 0.15s ease;
+
+              &:hover {
+                background: #fca5a5;
+              }
+            }
+
+            &:hover {
+              border-color: #94a3b8;
+              box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            }
+
+            &.active {
+              border-color: #0084ff;
+              background: #f0f7ff;
+              box-shadow: 0 0 0 2px rgba(0, 132, 255, 0.2);
+
+              .pax-meta strong {
+                color: #0084ff;
+              }
+            }
+
+            &.has-baggage {
+              border-color: #10b981;
+
+              &.active {
+                border-color: #0084ff;
+              }
+            }
+          }
+        }
+      }
+
+      // Active Passenger Assignment Context Banner
+      .active-selection-banner {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+        margin-bottom: 1.25rem;
+        gap: 1rem;
+        flex-wrap: wrap;
+
+        .banner-left {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+
+          .banner-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+          }
+
+          .banner-text {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            flex-wrap: wrap;
+            font-size: 0.88rem;
+            color: #1e3a8a;
+
+            strong {
+              color: #1d4ed8;
+            }
+
+            .sub-hint {
+              font-size: 0.8rem;
+              color: #64748b;
+            }
+
+            .selected-bag-pill {
+              display: inline-flex;
+              align-items: center;
+              gap: 0.4rem;
+              background: #ffffff;
+              border: 1px solid #93c5fd;
+              border-radius: 20px;
+              padding: 0.25rem 0.75rem;
+              font-size: 0.82rem;
+
+              .bag-pill-icon {
+                font-size: 0.9rem;
+              }
+
+              .bag-pill-price {
+                color: #2563eb;
+                font-weight: 700;
+              }
+
+              .btn-remove-active-bag {
+                background: none;
+                border: none;
+                color: #ef4444;
+                font-weight: 800;
+                font-size: 0.75rem;
+                cursor: pointer;
+                padding: 0 2px;
+              }
+            }
+          }
+        }
+
+        .btn-apply-all {
+          background: #ffffff;
+          border: 1px solid #93c5fd;
+          color: #1d4ed8;
+          font-size: 0.78rem;
+          font-weight: 700;
+          padding: 0.45rem 0.85rem;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+
+          &:hover {
+            background: #dbeafe;
+            border-color: #60a5fa;
+          }
+        }
+      }
+
+      // Baggage Multi-Passenger Summary Strip
+      .baggage-summary-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #f0fdf4;
+        border: 1.5px solid #86efac;
+        border-radius: 12px;
+        padding: 0.9rem 1.25rem;
+        margin-top: 1rem;
+        margin-bottom: 1.25rem;
+        gap: 1rem;
+        flex-wrap: wrap;
+
+        .summary-left {
+          display: flex;
+          align-items: center;
+          gap: 0.85rem;
+          flex: 1 1 auto;
+
+          .summary-icon {
+            font-size: 1.4rem;
+            flex-shrink: 0;
+          }
+
+          .summary-details {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+
+            strong {
+              font-size: 0.85rem;
+              color: #166534;
+            }
+
+            .pax-bag-tags {
+              display: flex;
+              gap: 0.5rem;
+              flex-wrap: wrap;
+
+              .pax-tag {
+                background: #ffffff;
+                border: 1px solid #bbf7d0;
+                border-radius: 16px;
+                padding: 2px 10px;
+                font-size: 0.75rem;
+                color: #15803d;
+                font-weight: 600;
+
+                .tag-price {
+                  font-weight: 800;
+                  color: #166534;
+                }
+              }
+            }
+          }
+        }
+
+        .summary-right {
+          display: flex;
+          align-items: center;
+          gap: 1.25rem;
+          flex-shrink: 0;
+
+          .total-price-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+
+            .label {
+              font-size: 0.72rem;
+              color: #15803d;
+              font-weight: 600;
+            }
+
+            .amount {
+              font-size: 1.15rem;
+              font-weight: 800;
+              color: #14532d;
+            }
+          }
+
+          .btn-clear-all {
+            background: #fee2e2;
+            border: 1px solid #fca5a5;
+            color: #b91c1c;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+
+            &:hover {
+              background: #fecaca;
+            }
+          }
+        }
+      }
+
       .baggage-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -2170,131 +2750,9 @@
       }
     }
 
-    // TAB 3: IN-FLIGHT MEALS STYLES
+    // TAB 3: IN-FLIGHT MEALS STYLES (Handled cleanly in app-meal-selection)
     .meals-tab-content {
-      .meals-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-        gap: 1rem;
-
-        .meal-card {
-          border: 1.5px solid #e2e8f0;
-          border-radius: 10px;
-          padding: 1rem;
-          background: #ffffff;
-          cursor: pointer;
-          transition: all 0.2s ease;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-
-          .meal-indicator {
-            display: flex;
-            align-items: center;
-            gap: 0.4rem;
-            margin-bottom: 0.5rem;
-
-            .diet-dot {
-              width: 14px;
-              height: 14px;
-              border-radius: 2px;
-              position: relative;
-              display: inline-block;
-
-              &.veg {
-                border: 2px solid #16a34a;
-                &::after {
-                  content: '';
-                  position: absolute;
-                  top: 50%;
-                  left: 50%;
-                  transform: translate(-50%, -50%);
-                  width: 6px;
-                  height: 6px;
-                  border-radius: 50%;
-                  background: #16a34a;
-                }
-              }
-
-              &.non-veg {
-                border: 2px solid #dc2626;
-                &::after {
-                  content: '';
-                  position: absolute;
-                  top: 50%;
-                  left: 50%;
-                  transform: translate(-50%, -50%);
-                  width: 6px;
-                  height: 6px;
-                  border-radius: 50%;
-                  background: #dc2626;
-                }
-              }
-            }
-
-            .diet-label {
-              font-size: 0.72rem;
-              font-weight: 600;
-              color: #64748b;
-            }
-          }
-
-          .meal-info {
-            h4 {
-              margin: 0 0 0.35rem 0;
-              font-size: 0.95rem;
-              font-weight: 700;
-              color: #0f172a;
-              line-height: 1.3;
-            }
-            .meal-desc {
-              margin: 0;
-              font-size: 0.78rem;
-              color: #64748b;
-            }
-          }
-
-          .meal-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 1rem;
-            border-top: 1px dashed #f1f5f9;
-            padding-top: 0.6rem;
-
-            .meal-price {
-              font-size: 1.05rem;
-              font-weight: 800;
-              color: #0f172a;
-            }
-
-            .btn-meal-toggle {
-              background: #f1f5f9;
-              color: #0084ff;
-              font-weight: 700;
-              border: none;
-              padding: 0.35rem 0.85rem;
-              border-radius: 6px;
-              font-size: 0.8rem;
-              cursor: pointer;
-
-              &.added {
-                background: #10b981;
-                color: #ffffff;
-              }
-            }
-          }
-
-          &:hover {
-            border-color: #93c5fd;
-          }
-
-          &.selected {
-            border-color: #0084ff;
-            background: #eff6ff;
-          }
-        }
-      }
+      width: 100%;
     }
 
     // TAB 4: SPECIAL SERVICES STYLES
@@ -2984,6 +3442,36 @@
         display: flex;
         flex-direction: column;
         gap: 0.6rem;
+
+        .sidebar-main-action {
+          width: 100%;
+
+          .btn-proceed-main {
+            width: 100%;
+            padding: 0.95rem 1rem;
+            font-size: 0.92rem;
+            font-weight: 800;
+            color: #ffffff;
+            background: linear-gradient(93deg, #53b2fe, #065af3);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: 0.4px;
+            box-shadow: 0 4px 12px rgba(6, 90, 243, 0.25);
+            text-align: center;
+
+            &:hover {
+              background: linear-gradient(93deg, #3fa5fc, #044ecc);
+              box-shadow: 0 6px 16px rgba(6, 90, 243, 0.35);
+              transform: translateY(-1px);
+            }
+
+            &:active {
+              transform: translateY(0);
+            }
+          }
+        }
 
         .sidebar-stepper-controls {
           display: flex;

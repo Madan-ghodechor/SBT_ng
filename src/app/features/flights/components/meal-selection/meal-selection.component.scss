@@ -1,0 +1,751 @@
+.meal-selection-container {
+  width: 100%;
+  font-family: inherit;
+
+  // 1. Multi-Traveller Passenger Selector Strip
+  .passenger-selector-strip {
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+
+    .strip-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.85rem;
+
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+
+        .strip-icon {
+          font-size: 1.1rem;
+        }
+
+        .strip-title {
+          font-size: 0.9rem;
+          font-weight: 700;
+          color: #1e293b;
+        }
+      }
+
+      .active-pax-indicator {
+        font-size: 0.78rem;
+        color: #475569;
+        background: #e2e8f0;
+        padding: 3px 10px;
+        border-radius: 16px;
+        font-weight: 700;
+      }
+    }
+
+    .passenger-pills-row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+
+      .pax-pill {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        background: #ffffff;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 0.6rem 0.95rem;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        text-align: left;
+        min-width: 220px;
+        flex: 1 1 auto;
+        max-width: 320px;
+
+        .pax-pill-left {
+          display: flex;
+          align-items: center;
+          gap: 0.65rem;
+          overflow: hidden;
+
+          .pax-avatar {
+            font-size: 1.25rem;
+            flex-shrink: 0;
+          }
+
+          .pax-meta {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+
+            strong {
+              font-size: 0.85rem;
+              color: #0f172a;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+
+            small {
+              font-size: 0.75rem;
+              margin-top: 2px;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+
+              .meal-assigned-tag {
+                color: #059669;
+                font-weight: 700;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+
+                .diet-mini-dot {
+                  width: 7px;
+                  height: 7px;
+                  border-radius: 50%;
+                  display: inline-block;
+
+                  &.veg {
+                    background: #16a34a;
+                  }
+
+                  &.non-veg {
+                    background: #dc2626;
+                  }
+                }
+              }
+
+              .no-meal-tag {
+                color: #94a3b8;
+              }
+            }
+          }
+        }
+
+        .btn-remove-pill-meal {
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: #fee2e2;
+          color: #dc2626;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 0.75rem;
+          font-weight: 800;
+          flex-shrink: 0;
+          transition: background 0.15s ease;
+
+          &:hover {
+            background: #fca5a5;
+          }
+        }
+
+        &:hover {
+          border-color: #94a3b8;
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        &.active {
+          border-color: #0084ff;
+          background: #f0f7ff;
+          box-shadow: 0 0 0 2px rgba(0, 132, 255, 0.2);
+
+          .pax-meta strong {
+            color: #0084ff;
+          }
+        }
+
+        &.has-meal {
+          border-color: #10b981;
+
+          &.active {
+            border-color: #0084ff;
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Active Passenger Assignment Context Banner
+  .active-selection-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+    gap: 1rem;
+    flex-wrap: wrap;
+
+    .banner-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+
+      .banner-icon {
+        font-size: 1.3rem;
+        flex-shrink: 0;
+      }
+
+      .banner-text {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+        font-size: 0.88rem;
+        color: #1e3a8a;
+
+        strong {
+          color: #1d4ed8;
+        }
+
+        .sub-hint {
+          font-size: 0.8rem;
+          color: #64748b;
+        }
+
+        .selected-meal-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          background: #ffffff;
+          border: 1px solid #93c5fd;
+          border-radius: 20px;
+          padding: 0.25rem 0.75rem;
+          font-size: 0.82rem;
+
+          .diet-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+
+            &.veg {
+              background: #16a34a;
+            }
+
+            &.non-veg {
+              background: #dc2626;
+            }
+          }
+
+          .meal-pill-price {
+            color: #2563eb;
+            font-weight: 700;
+          }
+
+          .btn-remove-active-meal {
+            background: none;
+            border: none;
+            color: #ef4444;
+            font-weight: 800;
+            font-size: 0.75rem;
+            cursor: pointer;
+            padding: 0 2px;
+          }
+        }
+      }
+    }
+
+    .btn-apply-all {
+      background: #ffffff;
+      border: 1px solid #93c5fd;
+      color: #1d4ed8;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        background: #dbeafe;
+        border-color: #60a5fa;
+      }
+    }
+  }
+
+  // 3. Filter and Search Controls
+  .filters-search-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+
+    .diet-filter-tabs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+
+      .filter-tab-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: #ffffff;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #475569;
+        cursor: pointer;
+        transition: all 0.2s ease;
+
+        .count-badge {
+          background: #f1f5f9;
+          color: #64748b;
+          font-size: 0.72rem;
+          padding: 1px 6px;
+          border-radius: 10px;
+          font-weight: 700;
+        }
+
+        &:hover {
+          border-color: #cbd5e1;
+          background: #f8fafc;
+        }
+
+        &.active {
+          border-color: #0084ff;
+          background: #f0f7ff;
+          color: #0084ff;
+
+          .count-badge {
+            background: #0084ff;
+            color: #ffffff;
+          }
+        }
+
+        &.veg-tab.active {
+          border-color: #16a34a;
+          background: #f0fdf4;
+          color: #15803d;
+
+          .count-badge {
+            background: #16a34a;
+            color: #ffffff;
+          }
+        }
+
+        &.non-veg-tab.active {
+          border-color: #dc2626;
+          background: #fef2f2;
+          color: #b91c1c;
+
+          .count-badge {
+            background: #dc2626;
+            color: #ffffff;
+          }
+        }
+
+        &.special-tab.active {
+          border-color: #8b5cf6;
+          background: #f5f3ff;
+          color: #7c3aed;
+
+          .count-badge {
+            background: #8b5cf6;
+            color: #ffffff;
+          }
+        }
+      }
+    }
+
+    .search-input-wrapper {
+      position: relative;
+      min-width: 260px;
+      flex: 1 1 260px;
+      max-width: 360px;
+
+      .search-icon {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 0.85rem;
+        pointer-events: none;
+      }
+
+      .search-input {
+        width: 100%;
+        height: 38px;
+        padding: 0 32px 0 34px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 0.84rem;
+        color: #0f172a;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        box-sizing: border-box;
+
+        &:focus {
+          border-color: #0084ff;
+          box-shadow: 0 0 0 3px rgba(0, 132, 255, 0.15);
+        }
+
+        &::placeholder {
+          color: #94a3b8;
+        }
+      }
+
+      .btn-clear-search {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 0.8rem;
+        padding: 4px;
+
+        &:hover {
+          color: #475569;
+        }
+      }
+    }
+  }
+
+  // 4. Loading State
+  .meals-loading-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+    background: #f8fafc;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 12px;
+    gap: 0.75rem;
+
+    .mini-spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #0084ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: #64748b;
+    }
+  }
+
+  // 5. Meals Cards Grid
+  .meals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.1rem;
+
+    .meal-card {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 1rem;
+      background: #ffffff;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+      position: relative;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+
+      &:hover {
+        border-color: #93c5fd;
+        box-shadow: 0 4px 12px rgba(0, 132, 255, 0.08);
+        transform: translateY(-2px);
+      }
+
+      &.selected {
+        border-color: #0084ff;
+        background: #f8fbff;
+        box-shadow: 0 4px 14px rgba(0, 132, 255, 0.12);
+
+        .btn-meal-select {
+          background: #0084ff;
+          color: #ffffff;
+          border-color: #0084ff;
+        }
+      }
+
+      .meal-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        .diet-tag {
+          display: flex;
+          align-items: center;
+          gap: 0.4rem;
+
+          .diet-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+
+            &.veg {
+              background: #16a34a;
+            }
+
+            &.non-veg {
+              background: #dc2626;
+            }
+
+            &.special {
+              background: #8b5cf6;
+            }
+          }
+
+          .diet-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #475569;
+          }
+        }
+
+        .meal-code-badge {
+          font-size: 0.7rem;
+          font-weight: 800;
+          color: #64748b;
+          background: #f1f5f9;
+          padding: 2px 7px;
+          border-radius: 4px;
+          letter-spacing: 0.5px;
+        }
+      }
+
+      .meal-card-body {
+        .meal-title {
+          font-size: 0.95rem;
+          font-weight: 700;
+          color: #0f172a;
+          margin: 0 0 0.25rem;
+          line-height: 1.35;
+        }
+
+        .meal-qty {
+          font-size: 0.72rem;
+          color: #64748b;
+        }
+      }
+
+      .meal-card-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px dashed #f1f5f9;
+        padding-top: 0.75rem;
+
+        .price-container {
+          display: flex;
+          align-items: baseline;
+          gap: 0.3rem;
+
+          .meal-price {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #0f172a;
+          }
+
+          .per-pax-tag {
+            font-size: 0.7rem;
+            color: #94a3b8;
+          }
+        }
+
+        .btn-meal-select {
+          background: #f1f5f9;
+          color: #0084ff;
+          font-weight: 700;
+          border: 1px solid #e2e8f0;
+          padding: 0.38rem 0.9rem;
+          border-radius: 7px;
+          font-size: 0.8rem;
+          cursor: pointer;
+          transition: all 0.2s ease;
+
+          &:hover {
+            background: #0084ff;
+            color: #ffffff;
+            border-color: #0084ff;
+          }
+
+          &.added {
+            background: #0084ff;
+            color: #ffffff;
+            border-color: #0084ff;
+          }
+        }
+      }
+    }
+  }
+
+  // 6. Empty State
+  .no-meals-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+    background: #f8fafc;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 12px;
+    text-align: center;
+    gap: 0.6rem;
+
+    .empty-icon {
+      font-size: 2.2rem;
+    }
+
+    h4 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin: 0;
+    }
+
+    p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #64748b;
+      max-width: 480px;
+      line-height: 1.45;
+    }
+
+    .btn-reset-filters {
+      margin-top: 0.5rem;
+      background: #0084ff;
+      color: #ffffff;
+      border: none;
+      padding: 0.45rem 1rem;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+
+      &:hover {
+        background: #0070d8;
+      }
+    }
+  }
+
+  // 7. Multi-Passenger Selection Summary Strip
+  .meals-summary-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f0fdf4;
+    border: 1.5px solid #86efac;
+    border-radius: 12px;
+    padding: 0.9rem 1.25rem;
+    margin-top: 1.5rem;
+    gap: 1rem;
+    flex-wrap: wrap;
+
+    .summary-left {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      flex: 1 1 auto;
+
+      .summary-icon {
+        font-size: 1.4rem;
+        flex-shrink: 0;
+      }
+
+      .summary-details {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+
+        strong {
+          font-size: 0.85rem;
+          color: #166534;
+        }
+
+        .pax-meal-tags {
+          display: flex;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+
+          .pax-tag {
+            background: #ffffff;
+            border: 1px solid #bbf7d0;
+            border-radius: 16px;
+            padding: 2px 10px;
+            font-size: 0.75rem;
+            color: #15803d;
+            font-weight: 600;
+
+            .tag-price {
+              font-weight: 800;
+              color: #166534;
+            }
+          }
+        }
+      }
+    }
+
+    .summary-right {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex-shrink: 0;
+
+      .total-price-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+
+        .label {
+          font-size: 0.72rem;
+          color: #15803d;
+          font-weight: 600;
+        }
+
+        .amount {
+          font-size: 1.15rem;
+          font-weight: 800;
+          color: #14532d;
+        }
+      }
+
+      .btn-clear-all {
+        background: #fee2e2;
+        border: 1px solid #fca5a5;
+        color: #b91c1c;
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 0.4rem 0.75rem;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        &:hover {
+          background: #fecaca;
+        }
+      }
+    }
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

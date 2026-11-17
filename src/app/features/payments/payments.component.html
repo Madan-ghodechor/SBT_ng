@@ -1,86 +1,454 @@
 <div class="payments-container">
-  <h2>Select Payment Method</h2>
-  <div class="payment-layout">
-    <div class="payment-tabs-column">
-      <button
-        type="button"
-        class="mode-btn"
-        [class.active]="selectedPaymentMode() === 'UPI'"
-        (click)="selectMode('UPI')">
-        📱 UPI (GPay, PhonePe, Paytm)
+  <!-- 5-Step Stepper -->
+  <div class="booking-stepper">
+    <div class="step-item completed">
+      <span class="step-number">✓</span>
+      <span class="step-label">1. Flight Selection</span>
+    </div>
+    <div class="step-divider completed"></div>
+    <div class="step-item completed">
+      <span class="step-number">✓</span>
+      <span class="step-label">2. Review Itinerary</span>
+    </div>
+    <div class="step-divider completed"></div>
+    <div class="step-item completed">
+      <span class="step-number">✓</span>
+      <span class="step-label">3. Add-on Services</span>
+    </div>
+    <div class="step-divider completed"></div>
+    <div class="step-item completed">
+      <span class="step-number">✓</span>
+      <span class="step-label">4. Seat Selection</span>
+    </div>
+    <div class="step-divider active"></div>
+    <div class="step-item active">
+      <span class="step-number">5</span>
+      <span class="step-label">5. Payment</span>
+    </div>
+  </div>
+
+  <!-- Top Action & Navigation Bar -->
+  <div class="payments-header">
+    <div class="header-left">
+      <button type="button" class="btn-back" (click)="goBackToSeatSelection()">
+        ← Back to Seat Selection
       </button>
-      <button
-        type="button"
-        class="mode-btn"
-        [class.active]="selectedPaymentMode() === 'CARD'"
-        (click)="selectMode('CARD')">
-        💳 Credit / Debit Cards
-      </button>
-      <button
-        type="button"
-        class="mode-btn"
-        [class.active]="selectedPaymentMode() === 'NET_BANKING'"
-        (click)="selectMode('NET_BANKING')">
-        🏦 Net Banking
-      </button>
+      <h2>Complete Payment & Finalize Booking</h2>
+    </div>
+    <div class="header-right">
+      <span class="status-badge ready">
+        <span class="pulse-dot"></span>
+        Payload Ready for Booking API
+      </span>
+    </div>
+  </div>
+
+  <!-- Collected Payload Inspection Card -->
+  <div class="payload-inspection-card">
+    <div class="payload-header">
+      <div class="payload-title-group">
+        <span class="payload-icon">✈️</span>
+        <div>
+          <h3>Collected Flight Booking Payload (API Submission Data)</h3>
+          <p class="payload-subtitle">
+            This payload has been generated from your itinerary, passenger details, baggage/meal add-on selections, and assigned seats.
+          </p>
+        </div>
+      </div>
+      <div class="payload-actions">
+        <button
+          type="button"
+          class="btn-copy"
+          (click)="copyPayloadToClipboard()"
+          [title]="'Copy payload JSON to clipboard'">
+          @if (copiedToClipboard()) {
+            <span class="copied-badge">✓ Copied to Clipboard!</span>
+          } @else {
+            <span>📋 Copy JSON</span>
+          }
+        </button>
+        <button
+          type="button"
+          class="btn-toggle-json"
+          (click)="togglePayloadJson()">
+          {{ showPayloadJson() ? 'Hide Raw JSON' : 'View Raw JSON' }}
+        </button>
+      </div>
     </div>
 
-    <div class="payment-form-column">
-      @if (selectedPaymentMode() === 'UPI') {
-        <div class="form-panel">
-          <h3>Pay via Virtual Payment Address (UPI ID)</h3>
-          <form [formGroup]="upiForm" (ngSubmit)="processPayment()">
-            <div class="form-group">
-              <label for="upiId">Enter UPI ID</label>
-              <input id="upiId" type="text" formControlName="upiId" placeholder="e.g. username@okhdfcbank" />
-            </div>
-            <button type="submit" class="btn-pay" [disabled]="upiForm.invalid">
-              PAY {{ totalPayable() | currencyFormat }}
-            </button>
-          </form>
+    @if (bookingPayload()) {
+      <!-- Summary Highlights Grid -->
+      <div class="summary-chips-grid">
+        <div class="summary-chip">
+          <span class="chip-label">Trace ID / Result Index</span>
+          <span class="chip-val mono">
+            {{ bookingPayload().onwardKeys?.TraceId || bookingPayload().onwardKeys?.ResultIndex?.substring(0, 32) || bookingPayload().bookingKey || 'TBO-ONWARD' }}
+          </span>
         </div>
-      } @else if (selectedPaymentMode() === 'CARD') {
-        <div class="form-panel">
-          <h3>Enter Card Details</h3>
-          <form [formGroup]="cardForm" (ngSubmit)="processPayment()">
-            <div class="form-group">
-              <label for="cardNumber">Card Number</label>
-              <input id="cardNumber" type="text" formControlName="cardNumber" placeholder="16 digit card number" />
-            </div>
-            <div class="form-group">
-              <label for="cardHolder">Name on Card</label>
-              <input id="cardHolder" type="text" formControlName="cardHolder" placeholder="Cardholder Name" />
-            </div>
-            <div class="row">
-              <div class="form-group">
-                <label for="expiry">Expiry (MM/YY)</label>
-                <input id="expiry" type="text" formControlName="expiry" placeholder="MM/YY" />
-              </div>
-              <div class="form-group">
-                <label for="cvv">CVV</label>
-                <input id="cvv" type="password" formControlName="cvv" placeholder="3 digits" />
-              </div>
-            </div>
-            <button type="submit" class="btn-pay" [disabled]="cardForm.invalid">
-              PAY {{ totalPayable() | currencyFormat }}
-            </button>
-          </form>
+
+        <div class="summary-chip">
+          <span class="chip-label">Source & Flight</span>
+          <span class="chip-val">
+            @let firstSeat = bookingPayload().onwardKeys?.Passengers?.[0]?.SeatDynamic?.[0];
+            @if (firstSeat) {
+              {{ firstSeat.AirlineCode }} {{ firstSeat.FlightNumber }} ({{ firstSeat.Origin }} → {{ firstSeat.Destination }})
+            } @else {
+              {{ bookingPayload().flightSummary?.airlineCode || 'TBO' }} {{ bookingPayload().flightSummary?.flightNumber || 'Flight' }}
+            }
+          </span>
         </div>
-      } @else {
-        <div class="form-panel">
-          <h3>Select Your Bank</h3>
-          <div class="banks-grid">
-            <button type="button" class="bank-pill">HDFC Bank</button>
-            <button type="button" class="bank-pill">ICICI Bank</button>
-            <button type="button" class="bank-pill">SBI</button>
-            <button type="button" class="bank-pill">Axis Bank</button>
+
+        <div class="summary-chip">
+          <span class="chip-label">Passengers ({{ bookingPayload().passengerDetails?.length || bookingPayload().passengers?.length || 0 }})</span>
+          <span class="chip-val">
+            @if (bookingPayload().passengerDetails) {
+              @for (p of bookingPayload().passengerDetails; track p.Key || $index) {
+                <span class="passenger-pill">
+                  {{ p.Prefix }} {{ p.First }} {{ p.Last }}
+                  @let seatCode = bookingPayload().onwardKeys?.Passengers?.[$index]?.SeatDynamic?.[0]?.Code;
+                  @if (seatCode) {
+                    <strong class="seat-tag">Seat: {{ seatCode }}</strong>
+                  }
+                </span>
+              }
+            } @else {
+              @for (p of bookingPayload().passengers; track p.passengerKey || $index) {
+                <span class="passenger-pill">
+                  {{ p.title }} {{ p.firstName }} {{ p.lastName }}
+                  @if (p.seatNumber) {
+                    <strong class="seat-tag">Seat: {{ p.seatNumber }}</strong>
+                  }
+                </span>
+              }
+            }
+          </span>
+        </div>
+
+        <div class="summary-chip">
+          <span class="chip-label">Selected Add-ons</span>
+          <span class="chip-val">
+            @let onwardPax = bookingPayload().onwardKeys?.Passengers;
+            @if (onwardPax) {
+              <span class="addon-badge">TBO Dynamic Add-ons</span>
+            } @else {
+              @let ssr = bookingPayload().ssrSelections;
+              @let bagStatus = (ssr?.baggages | json) !== '{}' ? 'Baggage Assigned' : 'No Baggage';
+              @let mealStatus = (ssr?.meals | json) !== '{}' ? 'Meal Selected' : 'No Meals';
+              <span class="addon-badge">{{ bagStatus }}</span>
+              <span class="addon-badge">{{ mealStatus }}</span>
+            }
+          </span>
+        </div>
+
+        <div class="summary-chip highlight">
+          <span class="chip-label">Total Amount Payable</span>
+          <span class="chip-val price">{{ totalPayable() | currencyFormat }}</span>
+        </div>
+      </div>
+
+      <!-- Raw JSON Viewer -->
+      @if (showPayloadJson()) {
+        <div class="json-code-wrapper">
+          <div class="json-bar">
+            <span class="json-lang">payload.json</span>
+            <span class="json-hint">Printed to Browser Console (F12)</span>
           </div>
-          <button type="button" (click)="processPayment()" class="btn-pay">
-            PAY {{ totalPayable() | currencyFormat }}
-          </button>
+          <pre class="json-code"><code>{{ bookingPayloadJson() }}</code></pre>
         </div>
       }
+    } @else {
+      <div class="no-payload-notice">
+        <p>⚠️ No booking payload detected in current session. Initializing with default booking draft.</p>
+      </div>
+    }
+  </div>
+
+  <!-- API Booking Action Section (makeFinalPriceRequest) -->
+  <div class="api-booking-section">
+    <div class="api-action-bar">
+      <div class="action-info">
+        <div class="action-title-row">
+          <span class="action-badge">API Dispatch</span>
+          <h4>Execute Booking API Call</h4>
+        </div>
+        <p class="action-desc">
+          Click the button below to open the confirmation modal showing the API Base URL, verify booking details, and dispatch <code>makeFinalPriceRequest</code>.
+        </p>
+        <div class="endpoint-pill">
+          <span class="method-tag">POST</span>
+          <span class="url-text">{{ fullTargetUrl() }}</span>
+        </div>
+      </div>
+
+      <div class="action-buttons">
+        <button
+          type="button"
+          class="btn-trigger-api"
+          (click)="openBookingModal()"
+          [disabled]="!bookingPayload() || isApiCalling()">
+          @if (isApiCalling()) {
+            <span class="spinner-small"></span>
+            <span>Calling makeFinalPriceRequest...</span>
+          } @else {
+            <span>⚡ Call Booking API (makeFinalPriceRequest)</span>
+          }
+        </button>
+      </div>
+    </div>
+
+    <!-- API Response Displayed Below Button -->
+    @if (apiCallStatus() === 'LOADING') {
+      <div class="api-response-loading">
+        <span class="spinner-large"></span>
+        <div class="loading-text">
+          <h5>Dispatching to makeFinalPriceRequest...</h5>
+          <p>Sending booking payload to {{ fullTargetUrl() }}. Waiting for server response...</p>
+        </div>
+      </div>
+    } @else if (apiCallStatus() === 'SUCCESS' || apiCallStatus() === 'ERROR') {
+      <div class="api-response-card" [class.success]="apiCallStatus() === 'SUCCESS'" [class.error]="apiCallStatus() === 'ERROR'">
+        <div class="response-header">
+          <div class="response-title-group">
+            <span class="response-icon">{{ apiCallStatus() === 'SUCCESS' ? '✅' : '❌' }}</span>
+            <div>
+              <h5>
+                API Response: makeFinalPriceRequest
+                <span class="status-code-badge" [class.status-200]="apiCallStatus() === 'SUCCESS'" [class.status-err]="apiCallStatus() === 'ERROR'">
+                  Status {{ apiResponseStatus() || (apiCallStatus() === 'SUCCESS' ? 200 : 500) }}
+                </span>
+              </h5>
+              @if (apiResponseTime()) {
+                <span class="response-timestamp">Executed at {{ apiResponseTime() }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="response-actions">
+            <button
+              type="button"
+              class="btn-copy-resp"
+              (click)="copyResponseToClipboard()">
+              @if (copiedResponse()) {
+                <span class="copied-pill">✓ Copied!</span>
+              } @else {
+                <span>📋 Copy Response</span>
+              }
+            </button>
+            <button
+              type="button"
+              class="btn-clear-resp"
+              (click)="clearApiResponse()">
+              ✕ Clear
+            </button>
+          </div>
+        </div>
+
+        @if (apiResponseMessage()) {
+          <div class="response-message-banner" [class.success]="apiCallStatus() === 'SUCCESS'" [class.error]="apiCallStatus() === 'ERROR'">
+            <strong>{{ apiCallStatus() === 'SUCCESS' ? 'Success:' : 'Notice / Error:' }}</strong>
+            <span>{{ apiResponseMessage() }}</span>
+          </div>
+        }
+
+        <div class="response-json-wrapper">
+          <div class="response-bar">
+            <span class="response-bar-title">Server Response JSON</span>
+            <span class="response-bar-url">{{ fullTargetUrl() }}</span>
+          </div>
+          <pre class="response-json-code"><code>{{ apiResponseJson() }}</code></pre>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Popup Confirmation Modal -->
+  @if (isModalOpen()) {
+    <div class="modal-backdrop" (click)="closeBookingModal()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="modal-icon">✈️</span>
+            <div>
+              <h3>Confirm Flight Booking API Dispatch</h3>
+              <p class="modal-sub">Review Base URL & Endpoint before calling API</p>
+            </div>
+          </div>
+          <button type="button" class="btn-close-modal" (click)="closeBookingModal()" title="Close dialog">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Base URL Input & Quick Switch -->
+          <div class="form-group-modal">
+            <label for="baseUrlInput">API Base URL</label>
+            <input
+              id="baseUrlInput"
+              type="text"
+              class="modal-input"
+              [ngModel]="baseUrl()"
+              (ngModelChange)="setBaseUrl($event)"
+              placeholder="e.g. http://localhost:3000/api/flights" />
+
+            <div class="quick-url-pills">
+              <span class="quick-label">Presets:</span>
+              <button
+                type="button"
+                class="url-pill"
+                [class.active]="baseUrl() === 'http://localhost:3000/api/flights'"
+                (click)="setBaseUrl('http://localhost:3000/api/flights')">
+                Localhost (3000)
+              </button>
+              <button
+                type="button"
+                class="url-pill"
+                [class.active]="baseUrl() === 'https://www.nirixak.com/uapi/api/flights'"
+                (click)="setBaseUrl('https://www.nirixak.com/uapi/api/flights')">
+                Live Nirixak API
+              </button>
+            </div>
+          </div>
+
+          <!-- Target URL Preview -->
+          <div class="target-endpoint-card">
+            <div class="endpoint-row">
+              <span class="ep-label">HTTP Method</span>
+              <span class="ep-badge post">POST</span>
+            </div>
+            <div class="endpoint-row">
+              <span class="ep-label">Endpoint</span>
+              <code class="ep-code">{{ targetEndpoint }}</code>
+            </div>
+            <div class="endpoint-row full-width">
+              <span class="ep-label">Full Target URL</span>
+              <code class="ep-url-highlight">{{ fullTargetUrl() }}</code>
+            </div>
+          </div>
+
+          <!-- Summary Highlights -->
+          <div class="modal-payload-summary">
+            <h4>Ready to Dispatch</h4>
+            <div class="summary-kv-grid">
+              <div class="kv-item">
+                <span class="kv-label">Trace ID</span>
+                <span class="kv-val mono">{{ bookingPayload()?.onwardKeys?.TraceId || 'af58204e-d189-4a1f-abe9-361274b90ffc' }}</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Passengers</span>
+                <span class="kv-val">{{ bookingPayload()?.passengerDetails?.length || 1 }} Pax</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Flight Type</span>
+                <span class="kv-val">{{ bookingPayload()?.onwardKeys?.isLCC ? 'LCC Flight (TBO)' : 'Non-LCC Flight' }}</span>
+              </div>
+              <div class="kv-item">
+                <span class="kv-label">Total Payable</span>
+                <span class="kv-val price">{{ totalPayable() | currencyFormat }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn-modal-reject"
+            (click)="rejectModal()">
+            ✕ Reject / Cancel
+          </button>
+          <button
+            type="button"
+            class="btn-modal-confirm"
+            (click)="confirmAndDispatchBooking()">
+            ✓ Confirm & Call API
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Payment Methods Layout -->
+  <div class="payment-box">
+    <h3 class="payment-heading">Select Payment Option</h3>
+    <div class="payment-layout">
+      <div class="payment-tabs-column">
+        <button
+          type="button"
+          class="mode-btn"
+          [class.active]="selectedPaymentMode() === 'UPI'"
+          (click)="selectMode('UPI')">
+          📱 UPI (GPay, PhonePe, Paytm)
+        </button>
+        <button
+          type="button"
+          class="mode-btn"
+          [class.active]="selectedPaymentMode() === 'CARD'"
+          (click)="selectMode('CARD')">
+          💳 Credit / Debit Cards
+        </button>
+        <button
+          type="button"
+          class="mode-btn"
+          [class.active]="selectedPaymentMode() === 'NET_BANKING'"
+          (click)="selectMode('NET_BANKING')">
+          🏦 Net Banking
+        </button>
+      </div>
+
+      <div class="payment-form-column">
+        @if (selectedPaymentMode() === 'UPI') {
+          <div class="form-panel">
+            <h4>Pay via Virtual Payment Address (UPI ID)</h4>
+            <form [formGroup]="upiForm" (ngSubmit)="processPayment()">
+              <div class="form-group">
+                <label for="upiId">Enter UPI ID</label>
+                <input id="upiId" type="text" formControlName="upiId" placeholder="e.g. username@okhdfcbank" />
+              </div>
+              <button type="submit" class="btn-pay" [disabled]="upiForm.invalid">
+                PAY {{ totalPayable() | currencyFormat }} & BOOK FLIGHT
+              </button>
+            </form>
+          </div>
+        } @else if (selectedPaymentMode() === 'CARD') {
+          <div class="form-panel">
+            <h4>Enter Card Details</h4>
+            <form [formGroup]="cardForm" (ngSubmit)="processPayment()">
+              <div class="form-group">
+                <label for="cardNumber">Card Number</label>
+                <input id="cardNumber" type="text" formControlName="cardNumber" placeholder="16 digit card number" />
+              </div>
+              <div class="form-group">
+                <label for="cardHolder">Name on Card</label>
+                <input id="cardHolder" type="text" formControlName="cardHolder" placeholder="Cardholder Name" />
+              </div>
+              <div class="row">
+                <div class="form-group">
+                  <label for="expiry">Expiry (MM/YY)</label>
+                  <input id="expiry" type="text" formControlName="expiry" placeholder="MM/YY" />
+                </div>
+                <div class="form-group">
+                  <label for="cvv">CVV</label>
+                  <input id="cvv" type="password" formControlName="cvv" placeholder="3 digits" />
+                </div>
+              </div>
+              <button type="submit" class="btn-pay" [disabled]="cardForm.invalid">
+                PAY {{ totalPayable() | currencyFormat }} & BOOK FLIGHT
+              </button>
+            </form>
+          </div>
+        } @else {
+          <div class="form-panel">
+            <h4>Select Your Bank</h4>
+            <div class="banks-grid">
+              <button type="button" class="bank-pill">HDFC Bank</button>
+              <button type="button" class="bank-pill">ICICI Bank</button>
+              <button type="button" class="bank-pill">SBI</button>
+              <button type="button" class="bank-pill">Axis Bank</button>
+            </div>
+            <button type="button" (click)="processPayment()" class="btn-pay">
+              PAY {{ totalPayable() | currencyFormat }} & BOOK FLIGHT
+            </button>
+          </div>
+        }
+      </div>
     </div>
   </div>
 </div>
-

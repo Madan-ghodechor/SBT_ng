@@ -344,10 +344,10 @@
 
     .form-grid-two {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 1.25rem;
 
-      @media (max-width: 640px) {
+      @media (max-width: 680px) {
         grid-template-columns: 1fr;
       }
     }
@@ -444,29 +444,52 @@
         }
       }
 
-      .pax-form-grid {
-        display: grid;
-        grid-template-columns: 100px 1fr 1fr 120px 150px;
-        gap: 1rem;
-        align-items: start;
+      .pax-fields-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 1.15rem;
 
-        .prefix-group {
-          grid-column: span 1;
-        }
+        .pax-fields-row {
+          &.name-row {
+            display: grid;
+            grid-template-columns: 130px 1fr 1fr;
+            gap: 1.25rem;
+            align-items: start;
 
-        .gender-group {
-          grid-column: span 1;
-        }
+            @media (max-width: 768px) {
+              grid-template-columns: 110px 1fr 1fr;
+              gap: 0.85rem;
+            }
 
-        .phone-group-col {
-          grid-column: span 2;
-        }
+            @media (max-width: 580px) {
+              grid-template-columns: 1fr;
+            }
+          }
 
-        @media (max-width: 800px) {
-          grid-template-columns: 1fr 1fr;
+          &.demo-row {
+            display: grid;
+            grid-template-columns: 160px 220px;
+            gap: 1.25rem;
+            align-items: start;
 
-          .phone-group-col {
-            grid-column: span 2;
+            @media (max-width: 580px) {
+              grid-template-columns: 1fr 1fr;
+            }
+
+            @media (max-width: 420px) {
+              grid-template-columns: 1fr;
+            }
+          }
+
+          &.contact-row {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 1.25rem;
+            align-items: start;
+
+            @media (max-width: 680px) {
+              grid-template-columns: 1fr;
+            }
           }
         }
       }
@@ -1193,48 +1216,168 @@
     }
   }
 
-  // Form Controls
+  // Form Controls - High Visibility & Clear Inputs
   .form-group {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 0.35rem;
 
     label {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: #475569;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
 
       .req {
         color: #ef4444;
+        margin-left: 3px;
+        font-weight: 800;
+      }
+
+      .opt-tag {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #64748b;
+        background: #f1f5f9;
+        padding: 1px 7px;
+        border-radius: 4px;
+        border: 1px solid #e2e8f0;
       }
     }
 
     input, select {
-      height: 42px;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 0 10px;
-      font-size: 0.88rem;
+      height: 48px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 10px;
+      padding: 0 1rem;
+      font-size: 0.94rem;
+      font-weight: 500;
       outline: none;
       background: #ffffff;
       color: #0f172a;
-      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      box-sizing: border-box;
+
+      &:hover {
+        border-color: #64748b;
+        box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08);
+      }
 
       &:focus {
-        border-color: #0084ff;
-        box-shadow: 0 0 0 3px rgba(0, 132, 255, 0.15);
+        border-color: #0284c7;
+        background: #ffffff;
+        box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08);
+      }
+
+      &::placeholder {
+        color: #94a3b8;
+        font-weight: 400;
+        font-size: 0.88rem;
+      }
+    }
+
+    &[type="date"],
+    input[type="date"] {
+      font-family: inherit;
+      cursor: pointer;
+      color: #0f172a;
+
+      &::-webkit-calendar-picker-indicator {
+        cursor: pointer;
+        opacity: 0.65;
+        padding: 4px;
+        filter: invert(0.2);
+        transition: opacity 0.2s;
+
+        &:hover {
+          opacity: 1;
+        }
+      }
+    }
+
+    .select-wrap {
+      position: relative;
+      width: 100%;
+
+      select {
+        appearance: none;
+        -webkit-appearance: none;
+        padding-right: 2.5rem;
+        cursor: pointer;
+        font-weight: 600;
+        color: #0f172a;
+        width: 100%;
+      }
+
+      .select-chevron {
+        position: absolute;
+        right: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #64748b;
+        pointer-events: none;
+        transition: color 0.2s ease;
+      }
+
+      &:hover .select-chevron {
+        color: #0f172a;
+      }
+    }
+
+    app-phone-input {
+      display: block;
+      width: 100%;
+
+      ::ng-deep .phone-input-wrapper {
+        height: 48px !important;
+        border-radius: 10px !important;
+        border: 1.5px solid #94a3b8 !important;
+        background: #ffffff !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+
+        &:hover {
+          border-color: #64748b !important;
+          box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08) !important;
+        }
+
+        &:focus-within {
+          border-color: #0284c7 !important;
+          box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+        }
+
+        .country-picker {
+          border-radius: 9px 0 0 9px !important;
+          background: #f8fafc !important;
+          border-right: 1.5px solid #cbd5e1 !important;
+          padding: 0 12px !important;
+          font-weight: 600 !important;
+          color: #0f172a !important;
+        }
+
+        .phone-field {
+          font-size: 0.94rem !important;
+          font-weight: 500 !important;
+          color: #0f172a !important;
+          padding-left: 12px !important;
+        }
       }
     }
 
     .error-msg {
-      font-size: 0.72rem;
+      font-size: 0.74rem;
       color: #ef4444;
       font-weight: 600;
+      margin-top: 3px;
     }
 
     .hint-text {
-      font-size: 0.72rem;
+      font-size: 0.74rem;
       color: #64748b;
+      margin-top: 3px;
     }
   }
 }

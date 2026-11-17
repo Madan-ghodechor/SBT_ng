@@ -5,48 +5,37 @@
       type="button"
       class="btn-stepper-nav prev"
       (click)="onPrevStep()"
-      [title]="currentStep() === 'seats' ? 'Back to Passenger Details' : 'Back to Review Itinerary'"
+      title="Back to Review Itinerary"
     >
       <span class="nav-arrow">&larr;</span>
       <span class="nav-text">Prev</span>
     </button>
 
     <div class="mmt-stepper-bar">
-      <div class="step completed" (click)="backToFlightDetails()" title="Step 1: Flight Selection" style="cursor: pointer;">
+      <div class="step completed" (click)="backToFlightDetails(false)" title="Step 1: Flight Selection" style="cursor: pointer;">
         <span class="step-num">✓</span>
         <span class="step-label">Flight Selection</span>
       </div>
       <div class="step-divider active"></div>
-      <div class="step completed" (click)="backToFlightDetails()" title="Step 2: Review Itinerary" style="cursor: pointer;">
+      <div class="step completed" (click)="backToFlightDetails(false)" title="Step 2: Review Itinerary" style="cursor: pointer;">
         <span class="step-num">✓</span>
         <span class="step-label">Review Itinerary</span>
       </div>
       <div class="step-divider active"></div>
-      <div
-        class="step"
-        [class.active]="currentStep() === 'passengers'"
-        [class.completed]="currentStep() === 'seats'"
-        (click)="currentStep() === 'seats' ? backToPassengers() : null"
-        [style.cursor]="currentStep() === 'seats' ? 'pointer' : 'default'"
-        title="Step 3: Passenger Details"
-      >
-        <span class="step-num">{{ currentStep() === 'seats' ? '✓' : '3' }}</span>
-        <span class="step-label">Passenger Details</span>
+      <div class="step completed" (click)="backToFlightDetails(true)" title="Step 3: Add-on Services" style="cursor: pointer;">
+        <span class="step-num">✓</span>
+        <span class="step-label">Add-on Services</span>
       </div>
-      <div class="step-divider" [class.active]="currentStep() === 'seats'"></div>
+      <div class="step-divider active"></div>
       <div
-        class="step"
-        [class.active]="currentStep() === 'seats'"
-        [class.pending]="currentStep() !== 'seats'"
-        (click)="currentStep() === 'passengers' ? proceedToSeatMap() : null"
-        [style.cursor]="currentStep() === 'passengers' ? 'pointer' : 'default'"
+        class="step active"
         title="Step 4: Seat Selection"
       >
         <span class="step-num">4</span>
         <span class="step-label">Seat Selection</span>
       </div>
       <div class="step-divider"></div>
-      <div class="step pending">
+      <div class="step pending" title="Step 5: Payment">
         <span class="step-num">5</span>
         <span class="step-label">Payment</span>
       </div>
@@ -57,7 +46,7 @@
       class="btn-stepper-nav next"
       (click)="onNextStep()"
       [disabled]="isSeatMapLoading()"
-      [title]="currentStep() === 'passengers' ? 'Proceed to Seat Selection' : 'Proceed to Payment & Booking'"
+      title="Proceed to Payment & Booking"
     >
       <span class="nav-text">Next</span>
       <span class="nav-arrow">&rarr;</span>
@@ -66,13 +55,8 @@
 
   <div class="page-header-row">
     <div class="header-titles">
-      @if (currentStep() === 'passengers') {
-        <h2>Step 3: Enter Traveller Details</h2>
-        <p class="subtitle">Please enter passenger information as shown on government ID. Once filled, we will call the live Seat Map API.</p>
-      } @else {
-        <h2>Step 4: Select Seats for Confirmed Travellers</h2>
-        <p class="subtitle">Choose seats from the live aircraft layout for each traveller or skip to continue.</p>
-      }
+      <h2>Step 3: Select Seats for Confirmed Travellers</h2>
+      <p class="subtitle">Choose seats from the live aircraft layout for each traveller or skip to continue to payment.</p>
     </div>
     @if (selectedFlight(); as f) {
       <div class="flight-route-pill">
@@ -89,232 +73,23 @@
       <form [formGroup]="passengerForm">
 
         <!-- ============================================================ -->
-        <!-- STEP 3 VIEW: PASSENGER DETAILS FORM                          -->
+        <!-- STEP 3 VIEW: SEAT SELECTION (LIVE SEAT MAP)                  -->
         <!-- ============================================================ -->
-        @if (currentStep() === 'passengers') {
-          <!-- 1. Primary Contact Information Card -->
-          <div class="card contact-card">
-            <div class="card-title-row">
-              <span class="card-icon">📞</span>
-              <div class="card-title-text">
-                <h3>Primary Contact Information</h3>
-                <p>Booking confirmation and flight status updates will be sent to this mobile &amp; email.</p>
+
+        <!-- Confirmed Travellers Summary Banner with Edit Button -->
+        <div class="card confirmed-travellers-card">
+          <div class="confirmed-header">
+            <div class="header-left">
+              <span class="card-icon">👥</span>
+              <div>
+                <h4>Confirmed Travellers ({{ passengersArray.length }})</h4>
+                <span class="sub">Traveller details verified &bull; Assigned seats shown below</span>
               </div>
             </div>
-
-            <div class="form-grid-two">
-              <div class="form-group">
-                <label for="contactEmail">Email Address <span class="req">*</span></label>
-                <input
-                  id="contactEmail"
-                  type="email"
-                  formControlName="contactEmail"
-                  placeholder="e.g. user@example.com"
-                />
-                @if (passengerForm.get('contactEmail')?.touched && passengerForm.get('contactEmail')?.invalid) {
-                  <span class="error-msg">Valid email address is required</span>
-                }
-              </div>
-
-              <div class="form-group">
-                <label>Mobile Number (with Country Code) <span class="req">*</span></label>
-                <app-phone-input
-                  placeholder="10-digit mobile number"
-                  [(countryCode)]="primaryCountryCode"
-                  [(phoneNumber)]="primaryContactPhone"
-                />
-                @if (!primaryContactPhone() && passengerForm.get('contactEmail')?.touched) {
-                  <span class="hint-text">Enter primary contact number for flight SMS updates</span>
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Passenger Details Form Card -->
-          <div class="card travellers-card" formArrayName="passengers">
-            <div class="card-header-bar">
-              <div class="card-title-text">
-                <span class="card-icon">👥</span>
-                <div>
-                  <h3>Passenger Details</h3>
-                  <p>Enter details required by airline GDS before requesting the Seat Map.</p>
-                </div>
-              </div>
-              <span class="strict-pax-badge">🔒 Strictly locked to confirmed booking keys</span>
-            </div>
-
-            @for (passenger of passengersArray.controls; track $index; let i = $index) {
-              <div [formGroupName]="i" class="passenger-card-item">
-                <div class="passenger-item-header">
-                  <div class="pax-id-group">
-                    <span class="pax-tag">Passenger {{ i + 1 }} (Adult)</span>
-                    @if (assignedSeats()[i]; as assignedSeat) {
-                      <span class="seat-badge-selected">
-                        💺 Seat {{ assignedSeat.Code }} ({{ assignedSeat.Price > 0 ? (assignedSeat.Price | currencyFormat) : 'FREE' }})
-                      </span>
-                    } @else {
-                      <span class="seat-badge-none">Seat will be chosen in Step 4</span>
-                    }
-                  </div>
-                </div>
-
-                <div class="pax-form-grid">
-                  <!-- Prefix / Title -->
-                  <div class="form-group prefix-group">
-                    <label>Title <span class="req">*</span></label>
-                    <select formControlName="title">
-                      <option value="Mr">Mr</option>
-                      <option value="Ms">Ms</option>
-                      <option value="Mrs">Mrs</option>
-                      <option value="Master">Master</option>
-                    </select>
-                  </div>
-
-                  <!-- First Name -->
-                  <div class="form-group">
-                    <label>First Name <span class="req">*</span></label>
-                    <input
-                      type="text"
-                      formControlName="firstName"
-                      placeholder="First name as on ID"
-                    />
-                    @if (passenger.get('firstName')?.touched && passenger.get('firstName')?.invalid) {
-                      <span class="error-msg">First name is required</span>
-                    }
-                  </div>
-
-                  <!-- Last Name -->
-                  <div class="form-group">
-                    <label>Last Name <span class="req">*</span></label>
-                    <input
-                      type="text"
-                      formControlName="lastName"
-                      placeholder="Last name as on ID"
-                    />
-                    @if (passenger.get('lastName')?.touched && passenger.get('lastName')?.invalid) {
-                      <span class="error-msg">Last name is required</span>
-                    }
-                  </div>
-
-                  <!-- Gender -->
-                  <div class="form-group gender-group">
-                    <label>Gender <span class="req">*</span></label>
-                    <select formControlName="gender">
-                      <option value="Male">Male</option>
-                      <option value="Female">Female</option>
-                      <option value="Other">Other</option>
-                    </select>
-                  </div>
-
-                  <!-- Date of Birth (DOB) -->
-                  <div class="form-group">
-                    <label>Date of Birth <span class="req">*</span></label>
-                    <input
-                      type="date"
-                      formControlName="dateOfBirth"
-                    />
-                    @if (passenger.get('dateOfBirth')?.touched && passenger.get('dateOfBirth')?.invalid) {
-                      <span class="error-msg">DOB is required</span>
-                    }
-                  </div>
-
-                  <!-- Email (Optional per pax) -->
-                  <div class="form-group">
-                    <label>Email Address</label>
-                    <input
-                      type="email"
-                      formControlName="email"
-                      placeholder="Passenger email (optional)"
-                    />
-                  </div>
-
-                  <!-- Contact Number with Phone Lib -->
-                  <div class="form-group phone-group-col">
-                    <label>Contact Number with Phone Lib</label>
-                    <app-phone-input
-                      placeholder="Contact number"
-                      [countryCode]="passenger.get('countryCode')?.value || '91'"
-                      (countryCodeChange)="passenger.get('countryCode')?.setValue($event)"
-                      [phoneNumber]="passenger.get('contactNo')?.value || ''"
-                      (phoneNumberChange)="passenger.get('contactNo')?.setValue($event)"
-                    />
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
-
-          <!-- Bottom Action: Validate Travellers & Call Seat Map API -->
-          <div class="card step-proceed-card">
-            <div class="proceed-banner-inner">
-              <div class="banner-info">
-                <h4>Next: Choose Aircraft Seats</h4>
-                <p>We will call the <code>POST /seatMapRequest</code> API with your traveller details to fetch real-time available seats.</p>
-              </div>
-              <button
-                type="button"
-                class="btn-proceed-to-seats"
-                (click)="proceedToSeatMap()"
-                [disabled]="isSeatMapLoading()"
-              >
-                @if (isSeatMapLoading()) {
-                  <span class="mini-spin"></span> Calling seatMapRequest API...
-                } @else {
-                  <span>PROCEED TO SEAT SELECTION &rarr;</span>
-                }
-              </button>
-            </div>
-            @if (passengerForm.invalid && passengerForm.touched) {
-              <div class="form-validation-warning">
-                ⚠️ Please fill all required fields marked with * (Title, First Name, Last Name, Gender, Date of Birth, and Primary Email) before proceeding to seats.
-              </div>
-            }
-          </div>
-
-          <!-- Step 3 Bottom Stepper Navigation Footer -->
-          <div class="card stepper-nav-footer">
-            <button type="button" class="btn-step-prev" (click)="backToFlightDetails()" title="Back to Review Itinerary">
-              <span class="nav-icon">&larr;</span>
-              <span class="nav-text">Back to Review Itinerary</span>
-            </button>
-            <div class="step-indicator-pill">
-              <span class="pill-dot"></span>
-              <span class="pill-text">Step 3 of 5 &bull; Passenger Details</span>
-            </div>
-            <button
-              type="button"
-              class="btn-step-next"
-              (click)="proceedToSeatMap()"
-              [disabled]="isSeatMapLoading()"
-              title="Proceed to Seat Selection"
-            >
-              @if (isSeatMapLoading()) {
-                <span class="mini-spin"></span> Loading Seat Map...
-              } @else {
-                <span class="nav-text">Proceed to Seat Selection</span>
-                <span class="nav-icon">&rarr;</span>
-              }
+            <button type="button" class="btn-edit-travellers" (click)="backToFlightDetails()" title="Edit Traveller Details in Review Itinerary">
+              ✏️ Edit Traveller Details
             </button>
           </div>
-        } @else {
-          <!-- ============================================================ -->
-          <!-- STEP 4 VIEW: SEAT SELECTION (LIVE SEAT MAP)                  -->
-          <!-- ============================================================ -->
-
-          <!-- Confirmed Travellers Summary Banner with Edit Button -->
-          <div class="card confirmed-travellers-card">
-            <div class="confirmed-header">
-              <div class="header-left">
-                <span class="card-icon">👥</span>
-                <div>
-                  <h4>Confirmed Travellers ({{ passengersArray.length }})</h4>
-                  <span class="sub">Traveller details verified &bull; Assigned seats shown below</span>
-                </div>
-              </div>
-              <button type="button" class="btn-edit-travellers" (click)="backToPassengers()">
-                ✏️ Edit Traveller Details
-              </button>
-            </div>
 
             <div class="travellers-pill-list">
               @for (ctrl of passengersArray.controls; track $index; let idx = $index) {
@@ -368,12 +143,12 @@
 
             <!-- Bottom Navigation Bar inside Seat Map Step -->
             <div class="seatmap-step-actions">
-              <button type="button" class="btn-back-to-pax" (click)="backToPassengers()" title="Back to Traveller Details">
-                &larr; Back to Traveller Details
+              <button type="button" class="btn-back-to-pax" (click)="backToFlightDetails()" title="Back to Review Itinerary">
+                &larr; Back to Review Itinerary
               </button>
               <div class="step-indicator-pill">
                 <span class="pill-dot"></span>
-                <span class="pill-text">Step 4 of 5 &bull; Seat Selection</span>
+                <span class="pill-text">Step 3 of 4 &bull; Seat Selection</span>
               </div>
               <div class="right-btn-group">
                 <button type="button" class="btn-skip-seats" (click)="proceedToBooking()" title="Skip seats and proceed">
@@ -420,7 +195,6 @@
               }
             </div>
           }
-        }
 
       </form>
     </div>
@@ -487,33 +261,19 @@
             <button
               type="button"
               class="btn-sidebar-prev"
-              (click)="onPrevStep()"
-              [title]="currentStep() === 'seats' ? 'Back to Passenger Details' : 'Back to Review Itinerary'"
+              (click)="backToFlightDetails()"
+              title="Back to Review Itinerary"
             >
               &larr; Prev
             </button>
-            @if (currentStep() === 'passengers') {
-              <button
-                type="button"
-                class="btn-sidebar-next"
-                (click)="proceedToSeatMap()"
-                [disabled]="isSeatMapLoading()"
-              >
-                @if (isSeatMapLoading()) {
-                  <span class="mini-spin"></span> Loading Seats...
-                } @else {
-                  CHOOSE SEATS &rarr;
-                }
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="btn-sidebar-next"
-                (click)="proceedToBooking()"
-              >
-                PAYMENT &rarr;
-              </button>
-            }
+            <button
+              type="button"
+              class="btn-sidebar-next"
+              (click)="proceedToBooking()"
+              title="Proceed to Payment"
+            >
+              PAYMENT &rarr;
+            </button>
           </div>
           <span class="ssl-guarantee">🔒 100% Safe &amp; Secure 256-Bit SSL Checkout</span>
         </div>

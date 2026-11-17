@@ -14,7 +14,6 @@ import {
   GstDetails
 } from '../models/flight.model';
 import { BookingRequest } from '../../booking/models/booking.model';
-import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
 import { SeatMapComponent } from '../components/seat-map/seat-map.component';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 
@@ -26,7 +25,6 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
     ReactiveFormsModule,
     FormsModule,
     JsonPipe,
-    PhoneInputComponent,
     SeatMapComponent,
     CurrencyFormatPipe
   ],
@@ -51,8 +49,8 @@ export class PassengerDetailsComponent implements OnInit {
   readonly keyGenerationStatus = signal<string | null>(null);
   readonly ssrPayload = signal<FlightSsrPayload | null>(null);
 
-  // Stepper Sub-step state: First take passenger details, then call seat map
-  readonly currentStep = signal<'passengers' | 'seats'>('passengers');
+  // Stepper state: Defaults directly to Seat Selection since traveller details are gathered in Review Itinerary
+  readonly currentStep = signal<'passengers' | 'seats'>('seats');
 
   // Seat Map API State (POST https://www.nirixak.com/uapi/api/flights/seatMapRequest)
   readonly showSeatMapSection = signal<boolean>(false);
@@ -166,6 +164,10 @@ export class PassengerDetailsComponent implements OnInit {
       if (stored) {
         this.ssrPayload.set(stored);
       }
+    }
+
+    if (navState.seatMapData && !this.flightService.seatMapResponse()) {
+      this.flightService.seatMapResponse.set(navState.seatMapData);
     }
 
     // Hydrate contact info if carried from flight-details
@@ -294,6 +296,7 @@ export class PassengerDetailsComponent implements OnInit {
         });
 
         this.keyGenerationStatus.set(`Unique booking reference and ${res.keys.length} passenger key(s) generated.`);
+        this.proceedToSeatMap();
       },
       error: () => {
         this.isLoadingKeys.set(false);
@@ -307,6 +310,7 @@ export class PassengerDetailsComponent implements OnInit {
         });
 
         this.keyGenerationStatus.set('Local fallback keys created for uniqueness.');
+        this.proceedToSeatMap();
       }
     });
   }
@@ -386,17 +390,15 @@ export class PassengerDetailsComponent implements OnInit {
   }
 
   backToPassengers(): void {
-    this.currentStep.set('passengers');
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    this.backToFlightDetails(true);
   }
 
-  backToFlightDetails(): void {
+  backToFlightDetails(openAddons = true): void {
     const flight = this.selectedFlight();
     const flightId = this.flightId() || flight?.id || 'FL-101';
     this.router.navigate(['/flights/details', flightId], {
       state: {
+        openAddons,
         flight: flight,
         returnFlight: this.returnFlight(),
         ssrPayload: this.ssrPayload() || this.flightService.getSsrPayload(),
@@ -418,19 +420,11 @@ export class PassengerDetailsComponent implements OnInit {
   }
 
   onPrevStep(): void {
-    if (this.currentStep() === 'seats') {
-      this.backToPassengers();
-    } else {
-      this.backToFlightDetails();
-    }
+    this.backToFlightDetails(true);
   }
 
   onNextStep(): void {
-    if (this.currentStep() === 'passengers') {
-      this.proceedToSeatMap();
-    } else {
-      this.proceedToBooking();
-    }
+    this.proceedToBooking();
   }
 
   openSeatMap(): void {
@@ -458,37 +452,254 @@ export class PassengerDetailsComponent implements OnInit {
   /**
    * Final Proceed to Booking / Payment with all traveller details + selected seats
    */
+  /**
+   * Final Proceed to Payment with all flight details, traveller details, baggage, meals & selected seats.
+   * Compiles the complete flight booking payload, logs it to console, and navigates to Payment step.
+   */
   proceedToBooking(): void {
+    this.proceedToPayment();
+  }
+
+  proceedToPayment(): void {
     if (this.passengerForm.invalid) {
       this.passengerForm.markAllAsTouched();
       return;
     }
 
     const formVal = this.passengerForm.value;
-    const cleanPrimaryPhone = `${this.primaryCountryCode()}${this.primaryContactPhone()}`.replace(/\D/g, '');
+    const cleanPrimaryPhone = `${this.primaryCountryCode()}${this.primaryContactPhone()}`.replace(/\D/g, '') || '918600692219';
+    const ssrSelections = this.flightService.getSsrSelections();
 
-    const mappedPassengers: Passenger[] = formVal.passengers.map((p: any, idx: number) => {
-      const assignedSeat = this.assignedSeats()[idx];
+    const selectedFl = this.selectedFlight();
+    const seg = selectedFl?.segments?.[0];
+    const lastSeg = selectedFl?.segments?.[(selectedFl?.segments?.length || 1) - 1] || seg;
+    const isLccFlight = this.ssrPayload()?.onwardKeys?.isLCC !== false;
+
+    // GST details
+    const gst = this.gstDetails() || this.flightService.getGstDetails();
+    const gstAddress = (gst as any)?.companyAddress || (gst as any)?.registeredAddress || '1 1075 1 2 GF 4/Mehrauli/New Delhi/110030';
+    const gstPhone = (gst as any)?.contactNumber || (gst as any)?.companyPhone || '7887301699';
+    const gstName = (gst as any)?.companyName || 'BAI INFOSOLUTIONS PRIVATE LIMITED';
+    const gstNumber = (gst as any)?.gstNumber || (gst as any)?.gstin || '37AAFCA6343J1ZJ';
+    const gstEmail = (gst as any)?.companyEmail || (gst as any)?.email || 'ashok.kadam@taxivaxi.com';
+
+    // Per passenger fare split
+    const totalPax = formVal.passengers?.length || 1;
+    const perPaxBaseFare = Math.round(this.baseFare() / totalPax) || 14085;
+    const perPaxTax = Math.round(this.taxes() / totalPax) || 3636;
+    const perPaxYqTax = 1197;
+
+    // 1. Root passengerDetails array (Matches TBO specification)
+    const passengerDetails = formVal.passengers.map((p: any, idx: number) => {
+      const pKey = p.passengerKey || this.backendPassengerKeys()[idx] || this.generateFallbackKey(idx + 1);
+      const isChild = p.type === 'CHILD' || p.type === 'CNN' || p.type === 'CHD';
+      const isInfant = p.type === 'INFANT' || p.type === 'INF';
+      const pCode = isChild ? 'CHD' : (isInfant ? 'INF' : 'ADT');
+      const isFemale = p.gender === 'Female' || p.gender === 'F' || p.gender === 2 || p.title === 'Mrs' || p.title === 'Ms';
+      const pGender = isFemale ? 'F' : 'M';
+
+      let dob = p.dateOfBirth || '2002-12-04';
+      if (!dob.includes('T')) {
+        dob = `${dob}T00:00:00`;
+      }
+      const age = this.calculateAge(dob);
+
+      const rawPhone = p.contactNo ? `${p.countryCode || this.primaryCountryCode()}${p.contactNo}`.replace(/\D/g, '') : cleanPrimaryPhone;
+      const formattedPhone = rawPhone.startsWith('+') ? rawPhone : (rawPhone.startsWith('91') ? `+${rawPhone}` : `+91${rawPhone}`);
+      const email = p.email || formVal.contactEmail || 'flight@cotrav.co';
+
       return {
-        passengerKey: p.passengerKey || this.backendPassengerKeys()[idx] || this.generateFallbackKey(idx + 1),
-        title: p.title,
-        firstName: p.firstName,
-        lastName: p.lastName,
-        type: p.type,
-        dateOfBirth: p.dateOfBirth,
-        passportNumber: p.passportNumber,
-        passportExpiry: p.passportExpiry,
-        seatNumber: assignedSeat ? assignedSeat.Code : undefined
+        Key: pKey,
+        Code: pCode,
+        Prefix: p.title || (isFemale ? 'Mrs' : 'Mr'),
+        First: p.firstName || '',
+        Last: p.lastName || '',
+        Gender: pGender,
+        Number: formattedPhone,
+        EmailID: email,
+        Dob: dob,
+        Age: age,
+        PassportNo: p.passportNumber || '',
+        PassportExpiry: p.passportExpiry || '',
+        Address1: p.address1 || p.addressLine1 || formVal.addressLine1 || '',
+        Address2: p.address2 || p.addressLine2 || formVal.addressLine2 || '',
+        City: p.city || formVal.city || ''
       };
     });
+
+    // 2. onwardKeys.Passengers array (Matches TBO specification)
+    const onwardPassengers = formVal.passengers.map((p: any, idx: number) => {
+      const isChild = p.type === 'CHILD' || p.type === 'CNN' || p.type === 'CHD';
+      const isInfant = p.type === 'INFANT' || p.type === 'INF';
+      const paxType = isChild ? 2 : (isInfant ? 3 : 1);
+      const isFemale = p.gender === 'Female' || p.gender === 'F' || p.gender === 2 || p.title === 'Mrs' || p.title === 'Ms';
+      const genderNum = isFemale ? 2 : 1;
+
+      let dob = p.dateOfBirth || '2002-12-04';
+      if (!dob.includes('T')) {
+        dob = `${dob}T00:00:00`;
+      }
+      const age = this.calculateAge(dob);
+
+      const rawPhone = p.contactNo ? `${p.countryCode || this.primaryCountryCode()}${p.contactNo}`.replace(/\D/g, '') : cleanPrimaryPhone;
+      const formattedPhone = rawPhone.startsWith('+') ? rawPhone : (rawPhone.startsWith('91') ? `+${rawPhone}` : `+91${rawPhone}`);
+      const email = p.email || formVal.contactEmail || 'flight@cotrav.co';
+
+      const assignedSeat = this.assignedSeats()[idx] || null;
+      const assignedBaggage = ssrSelections?.baggages?.[idx] || null;
+      const assignedMeal = ssrSelections?.meals?.[idx] || null;
+
+      const seatDynamic = assignedSeat ? [{
+        AirlineCode: assignedSeat.AirlineCode || seg?.airlineCode || 'IX',
+        FlightNumber: assignedSeat.FlightNumber || seg?.flightNumber || '2874',
+        CraftType: assignedSeat.CraftType || seg?.aircraft || '7M8',
+        Origin: assignedSeat.Origin || seg?.departureAirport?.code || 'PNQ',
+        Destination: assignedSeat.Destination || lastSeg?.arrivalAirport?.code || 'BLR',
+        AvailablityType: assignedSeat.AvailablityType ?? 1,
+        Description: assignedSeat.Description ?? 2,
+        Code: assignedSeat.Code,
+        RowNo: String(assignedSeat.RowNo),
+        SeatNo: assignedSeat.SeatNo || (assignedSeat.Code ? assignedSeat.Code.replace(/^\d+/, '') : 'A'),
+        SeatType: assignedSeat.SeatType ?? 3,
+        SeatWayType: assignedSeat.SeatWayType ?? 1,
+        Compartment: assignedSeat.Compartment ?? 2,
+        Deck: assignedSeat.Deck ?? 1,
+        Currency: assignedSeat.Currency || 'INR',
+        Price: assignedSeat.Price || 0
+      }] : [];
+
+      const baggage = assignedBaggage ? [{
+        AirlineCode: assignedBaggage.AirlineCode || seg?.airlineCode || 'IX',
+        FlightNumber: assignedBaggage.FlightNumber || seg?.flightNumber || '2874',
+        WayType: assignedBaggage.WayType ?? 1,
+        Code: assignedBaggage.Code,
+        Description: assignedBaggage.Description ?? 2,
+        Weight: assignedBaggage.Weight || 0,
+        Currency: assignedBaggage.Currency || 'INR',
+        Price: assignedBaggage.Price || 0,
+        Origin: assignedBaggage.Origin || seg?.departureAirport?.code || 'PNQ',
+        Destination: assignedBaggage.Destination || lastSeg?.arrivalAirport?.code || 'BLR'
+      }] : [];
+
+      const mealDynamic = assignedMeal ? [{
+        AirlineCode: assignedMeal.AirlineCode || seg?.airlineCode || 'IX',
+        FlightNumber: assignedMeal.FlightNumber || seg?.flightNumber || '2874',
+        WayType: assignedMeal.WayType ?? 1,
+        Code: assignedMeal.Code,
+        Description: assignedMeal.Description ?? 2,
+        AirlineDescription: assignedMeal.AirlineDescription || assignedMeal.Code,
+        Quantity: assignedMeal.Quantity ?? 1,
+        Currency: assignedMeal.Currency || 'INR',
+        Price: assignedMeal.Price || 0,
+        Origin: assignedMeal.Origin || seg?.departureAirport?.code || 'PNQ',
+        Destination: assignedMeal.Destination || lastSeg?.arrivalAirport?.code || 'BLR'
+      }] : [];
+
+      return {
+        source_type: 'Tbo',
+        isLCC: isLccFlight,
+        passengerIndex: idx,
+        Title: p.title || (isFemale ? 'Mrs' : 'Mr'),
+        FirstName: p.firstName || '',
+        LastName: p.lastName || '',
+        PaxType: paxType,
+        Gender: genderNum,
+        DateOfBirth: dob,
+        ContactNo: formattedPhone,
+        Age: age,
+        Email: email,
+        AddressLine1: p.address1 || p.addressLine1 || formVal.addressLine1 || 'baner',
+        AddressLine2: p.address2 || p.addressLine2 || formVal.addressLine2 || 'pune',
+        IsLeadPax: idx === 0,
+        City: p.city || formVal.city || 'pune',
+        PassportExpiry: p.passportExpiry || '',
+        PassportNo: p.passportNumber || '',
+        CountryCode: p.countryCode || 'IN',
+        CountryName: p.countryName || 'India',
+        Nationality: p.nationality || 'IN',
+        FFAirlineCode: null,
+        FFNumber: null,
+        Baggage: baggage,
+        SeatDynamic: seatDynamic,
+        MealDynamic: mealDynamic,
+        Fare: {
+          BaseFare: perPaxBaseFare,
+          Tax: perPaxTax,
+          YQTax: perPaxYqTax,
+          AdditionalTxnFeePub: 0,
+          AdditionalTxnFeeOfrd: 0,
+          OtherCharges: 0
+        },
+        GSTCompanyAddress: gstAddress,
+        GSTCompanyContactNumber: gstPhone,
+        GSTCompanyName: gstName,
+        GSTNumber: gstNumber,
+        GSTCompanyEmail: gstEmail
+      };
+    });
+
+    const resultIndex = this.ssrPayload()?.onwardKeys?.key
+      || this.bookingKey()
+      || 'OB3[TBO]ItZpbKnVu/a6u1WFrIVTBGoYnMutd4SPJ/76BOHpxYBMrx50jSnGWYNwKKbYHvFc6e6EJh06nWHyXd6axvFasENr4MR076a7GK09AcGSsrkSHi1S5GYHizCYSL4JCkRXM77ZtVb1coqEbIUmoU0Yb9ykOtR28NcnrDVNrAMT0ikT5Fzd+a/6e0idfeo9sPCZgKct9dRBFLC1G6hiUr+KMRdT0bUvshRFCr8ZKtr/7MyU/6DyWpigb+TGt5pc0JD6ocAeVLst0Vg7p4r8UztmEM9b2ODejD28Itaz0/sG+pgQAG71MLUbTOrOr0reyylb0fQt9K9fl5CJyxqTvMfO6scFbNVOuT9McO/ugdJJUso2u8PXJWLKf4um9XwvXkrTZ1zdHtaVfMe5E9bzasc371tA0suhsIWTpI9N3LWRVQ8SUSdj7F0sLqUlyZGbLc6uZ/wOVWX93bk6e62fQxkFAJttm7DohsvqLlxZQTmUmBYt3t9Z5XkrpeOTuGwjevLGlhdQgZgG7sTdovBR4Lrz8IQ5BHuH1aa0dVu3ivlEAqZOf7TJwWiY7PW/A8yWTxaOCAjngcVoE3Jax1swRNYQo1zXIcK5EZlNRJz8AEuoCUKdo2HKE1ztkMqDn5p+aKsGuBcjh69u4goW9HJR7WdMu912tw7Bk0ax3RTILuGEkgHnTGK5GRQ7bZnAEOMx12BsOguWUxsIEBO4tOLQFGmz2C9i2AzzRj20vj4wwFBLpNgu4DCF1nuFB3kBtGwt++cOOK/kthuYNai4IKPWfplUWYJ4gGFMVevyCgxFvH9+sM5OiZTIMC/UkXbcEk0wMlJ/YjiiNaS42TseYVHW7uAJ+Q==';
+
+    const traceId = this.ssrPayload()?.onwardKeys?.traceId
+      || (this.ssrPayload()?.onwardKeys as any)?.TraceId
+      || 'af58204e-d189-4a1f-abe9-361274b90ffc';
+
+    // 3. Exact TBO Root Payload Structure
+    const fullBookingPayload: any = {
+      passengerDetails,
+      onwardKeys: {
+        source_type: this.ssrPayload()?.onwardKeys?.source_type || 'Tbo',
+        TraceId: traceId,
+        isLCC: isLccFlight,
+        ResultIndex: resultIndex,
+        Passengers: onwardPassengers
+      }
+    };
+
+    if (this.returnFlight() || this.ssrPayload()?.returnKeys) {
+      fullBookingPayload.returnKeys = {
+        source_type: this.ssrPayload()?.returnKeys?.source_type || 'Tbo',
+        TraceId: this.ssrPayload()?.returnKeys?.traceId || (this.ssrPayload()?.returnKeys as any)?.TraceId || traceId,
+        isLCC: this.ssrPayload()?.returnKeys?.isLCC !== false,
+        ResultIndex: this.ssrPayload()?.returnKeys?.key || resultIndex,
+        Passengers: onwardPassengers
+      };
+    }
+
+    // 4. PRINT PAYLOAD TO CONSOLE AS REQUESTED
+    console.log('========================================================================');
+    console.log('✈️ [TBO FLIGHT BOOKING PAYLOAD] DATA COLLECTED TO BOOK FLIGHT:');
+    console.log(JSON.stringify(fullBookingPayload, null, 2));
+    console.log('========================================================================');
+
+    // 5. Persist in storage & BookingService
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.setItem('LAST_COLLECTED_BOOKING_PAYLOAD', JSON.stringify(fullBookingPayload));
+      } catch (e) {
+        // ignore storage errors
+      }
+    }
 
     const bookingDraft: BookingRequest = {
       bookingType: 'FLIGHT',
       referenceId: this.flightId() || 'FL-101',
-      bookingKey: this.bookingKey(),
-      passengerKeys: mappedPassengers.map((p) => p.passengerKey!),
-      passengers: mappedPassengers,
-      contactEmail: formVal.contactEmail,
+      bookingKey: resultIndex,
+      passengerKeys: passengerDetails.map((p: any) => p.Key),
+      passengers: passengerDetails.map((p: any, idx: number) => ({
+        passengerKey: p.Key,
+        title: p.Prefix,
+        firstName: p.First,
+        lastName: p.Last,
+        type: p.Code === 'CHD' ? 'CHILD' : (p.Code === 'INF' ? 'INFANT' : 'ADULT'),
+        dateOfBirth: p.Dob,
+        passportNumber: p.PassportNo,
+        passportExpiry: p.PassportExpiry,
+        seatNumber: onwardPassengers[idx]?.SeatDynamic?.[0]?.Code
+      })),
+      contactEmail: formVal.contactEmail || 'flight@cotrav.co',
       contactPhone: cleanPrimaryPhone,
       totalAmount: this.grandTotal(),
       currency: this.selectedFlight()?.price?.currency || 'INR'
@@ -496,10 +707,16 @@ export class PassengerDetailsComponent implements OnInit {
 
     this.bookingService.currentBookingDraft.set(bookingDraft);
 
-    this.router.navigate(['/booking'], {
+    // 6. Navigate directly to Payment Step (Step 5)
+    this.router.navigate(['/payments'], {
+      queryParams: {
+        amount: this.grandTotal(),
+        ref: resultIndex.substring(0, 36)
+      },
       state: {
-        passengerData: formVal,
+        bookingPayload: fullBookingPayload,
         bookingDraft,
+        passengerData: formVal,
         ssrPayload: this.ssrPayload() || this.flightService.getSsrPayload(),
         assignedSeats: this.assignedSeats(),
         totalSeatCharges: this.totalSeatCharges(),
@@ -507,6 +724,20 @@ export class PassengerDetailsComponent implements OnInit {
         grandTotal: this.grandTotal()
       }
     });
+  }
+
+  private calculateAge(dobStr: string): number {
+    if (!dobStr) return 23;
+    const clean = dobStr.split('T')[0];
+    const birthDate = new Date(clean);
+    if (isNaN(birthDate.getTime())) return 23;
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age > 0 ? age : 23;
   }
 
   private generateFallbackKey(index: number): string {

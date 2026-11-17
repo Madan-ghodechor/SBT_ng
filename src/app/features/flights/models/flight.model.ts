@@ -207,7 +207,7 @@ export interface SsrSeatItem {
   CraftType?: string;
   Origin: string;
   Destination: string;
-  AvailablityType: number; // 3 = available, 1 = occupied/booked, 0 = aisle/no seat
+  AvailablityType: number | string; // TBO AvailablityType: Notset = 0, Open = 1, Reserved = 3, Blocked = 4, NoSeatAtThisLocation = 5
   Description?: number;
   Code: string;            // e.g. "1A", "12C", "NoSeat"
   RowNo: string;           // "1", "2", ... "31"
@@ -282,7 +282,17 @@ export interface SsrBookingSelections {
   seat?: SsrSeatItem | null;
   baggage?: SsrBaggageOption | null;
   meal?: SsrMealOption | null;
+  seats?: Record<number, SsrSeatItem | null>;
+  baggages?: Record<number, SsrBaggageOption | null>;
+  meals?: Record<number, SsrMealOption | null>;
   specialServices?: SsrSpecialService[];
+}
+
+export interface MealSelectionPassenger {
+  index: number;
+  name: string;
+  title?: string;
+  type?: string;
 }
 
 export interface SeatMapPassengerItem {

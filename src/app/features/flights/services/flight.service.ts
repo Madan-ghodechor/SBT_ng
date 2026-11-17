@@ -1614,6 +1614,21 @@ export class FlightService {
     this.storageService.setSessionItem('CURRENT_SSR_SELECTIONS', selections);
   }
 
+  /**
+   * Calls the live makeFinalPriceRequest API to book the flight / confirm final price
+   * Endpoint: POST /makeFinalPriceRequest
+   */
+  makeFinalPriceRequest(payload: any, customBaseUrl?: string): Observable<any> {
+    const base = customBaseUrl || this.flightApiBaseUrl;
+    const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+    const cleanEndpoint = (API_ENDPOINTS.FLIGHTS.MAKE_FINAL_PRICE_REQUEST || '/makeFinalPriceRequest').startsWith('/')
+      ? (API_ENDPOINTS.FLIGHTS.MAKE_FINAL_PRICE_REQUEST || '/makeFinalPriceRequest')
+      : `/${API_ENDPOINTS.FLIGHTS.MAKE_FINAL_PRICE_REQUEST || '/makeFinalPriceRequest'}`;
+
+    const url = `${cleanBase}${cleanEndpoint}`;
+    return this.http.post<any>(url, payload);
+  }
+
   getSsrSelections(): SsrBookingSelections {
     return this.selectedSsrSelections() || this.storageService.getSessionItem<SsrBookingSelections>('CURRENT_SSR_SELECTIONS') || {};
   }

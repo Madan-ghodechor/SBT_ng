@@ -11,12 +11,14 @@ import {
   SsrMealOption,
   SsrSpecialService,
   MiniFareRuleItem,
-  GstDetails
+  GstDetails,
+  MealSelectionPassenger
 } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
+import { MealSelectionComponent } from '../components/meal-selection/meal-selection.component';
 
 export interface ProcessedSeatRow {
   rowNo: string;
@@ -38,7 +40,8 @@ export type AddonTab = 'baggage' | 'meals' | 'services' | 'rules';
     CurrencyFormatPipe,
     DurationPipe,
     LoadingSpinnerComponent,
-    PhoneInputComponent
+    PhoneInputComponent,
+    MealSelectionComponent
   ],
   templateUrl: './flight-details.component.html',
   styleUrl: './flight-details.component.scss'
@@ -117,6 +120,29 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       childCount: children.length,
       infantCount: infants.length
     };
+  });
+
+  // Normalized passenger list for multi-traveller add-on assignments (Baggage, Meals, Seats)
+  readonly passengersList = computed<MealSelectionPassenger[]>(() => {
+    const formPassengers = this.passengersArray?.value;
+    if (Array.isArray(formPassengers) && formPassengers.length > 0) {
+      return formPassengers.map((p: any, idx: number) => ({
+        index: idx,
+        name: `${p.title || 'Mr'} ${p.firstName || ('Passenger ' + (idx + 1))} ${p.lastName || ''}`.trim(),
+        title: p.title || 'Mr',
+        type: p.type || 'ADULT'
+      }));
+    }
+    const carried = this.groupedPassengerKeys().all;
+    if (Array.isArray(carried) && carried.length > 0) {
+      return carried.map((p: any, idx: number) => ({
+        index: idx,
+        name: `${p.Prefix || ''} ${p.First || ('Passenger ' + (idx + 1))} ${p.Last || ''}`.trim(),
+        title: p.Prefix,
+        type: p.Code
+      }));
+    }
+    return [{ index: 0, name: 'Passenger 1', title: 'Mr', type: 'ADULT' }];
   });
 
   createPassengerGroup(type = 'ADULT', key = '', code = 'ADT', index = 0): FormGroup {
@@ -207,6 +233,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   readonly redirectCountdown = signal<number>(8);
   private redirectTimer: any = null;
 
+  // Main Stepper Step: Step 2 ('review' - Review Itinerary & Travellers) vs Step 3 ('addons' - Add-on Services)
+  readonly activeMainStep = signal<'review' | 'addons'>('review');
+
   // MakeMyTrip Add-ons Navigation Tab (Mandatory to review before proceeding to passenger details)
   readonly ADDON_TABS: readonly AddonTab[] = ['baggage', 'meals', 'services', 'rules'];
   readonly activeTab = signal<AddonTab>('baggage');
@@ -258,10 +287,31 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
-  // SSR Booking Selections
+  // SSR Booking Selections (Multi-traveller support for Baggage, Meals, and Seats)
   readonly selectedSeat = signal<SsrSeatItem | null>(null);
-  readonly selectedBaggage = signal<SsrBaggageOption | null>(null);
-  readonly selectedMeal = signal<SsrMealOption | null>(null);
+  readonly activeBaggagePassengerIndex = signal<number>(0);
+  readonly selectedBaggageMap = signal<Record<number, SsrBaggageOption | null>>({});
+  readonly selectedMealMap = signal<Record<number, SsrMealOption | null>>({});
+
+  // Active baggage passenger details
+  readonly activeBaggagePassenger = computed<MealSelectionPassenger>(() => {
+    const list = this.passengersList();
+    const idx = this.activeBaggagePassengerIndex();
+    if (list && list.length > idx && list[idx]) {
+      return list[idx];
+    }
+    return list?.[0] || { index: 0, name: 'Passenger 1', title: 'Mr', type: 'ADULT' };
+  });
+
+  // Single-item accessors for backward compatibility
+  readonly selectedBaggage = computed<SsrBaggageOption | null>(() => {
+    return this.selectedBaggageMap()[this.activeBaggagePassengerIndex()]
+      || this.selectedBaggageMap()[0]
+      || null;
+  });
+  readonly selectedMeal = computed<SsrMealOption | null>(() => {
+    return this.selectedMealMap()[0] || null;
+  });
   readonly selectedSpecialServices = signal<SsrSpecialService[]>([]);
 
   // Promo Code State
@@ -441,8 +491,20 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     return 1048;
   });
 
-  readonly baggagePrice = computed(() => this.selectedBaggage()?.Price || 0);
-  readonly mealPrice = computed(() => this.selectedMeal()?.Price || 0);
+  readonly baggagePrice = computed(() => {
+    const map = this.selectedBaggageMap();
+    return Object.values(map).reduce((sum, b) => sum + (b?.Price || 0), 0);
+  });
+  readonly mealPrice = computed(() => {
+    const map = this.selectedMealMap();
+    return Object.values(map).reduce((sum, m) => sum + (m?.Price || 0), 0);
+  });
+  readonly selectedBaggageCount = computed(() => {
+    return Object.values(this.selectedBaggageMap()).filter(Boolean).length;
+  });
+  readonly selectedMealCount = computed(() => {
+    return Object.values(this.selectedMealMap()).filter(Boolean).length;
+  });
   readonly servicesPrice = computed(() => {
     return this.selectedSpecialServices().reduce((sum, s) => sum + (s.Price || 0), 0);
   });
@@ -459,6 +521,10 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') || 'FL-101';
     this.flightId.set(id);
+
+    if (history.state?.openAddons) {
+      this.activeMainStep.set('addons');
+    }
 
     // 1. Retrieve and persist Seat, Meal & Baggage (SSR) payload and carried keys from results page
     const qParams = this.route.snapshot.queryParamMap;
@@ -707,22 +773,73 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Excess Baggage Handlers
-  selectBaggage(baggage: SsrBaggageOption): void {
-    if (this.selectedBaggage()?.Code === baggage.Code) {
-      this.selectedBaggage.set(null);
-    } else {
-      this.selectedBaggage.set(baggage);
+  // Excess Baggage Handlers (Multi-passenger supported)
+  setActiveBaggagePassenger(index: number): void {
+    if (index >= 0 && index < this.passengersList().length) {
+      this.activeBaggagePassengerIndex.set(index);
     }
   }
 
-  // Meal Selection Handlers
-  selectMeal(meal: SsrMealOption): void {
-    if (this.selectedMeal()?.Code === meal.Code) {
-      this.selectedMeal.set(null);
+  selectBaggageForPax(passengerIndex: number, baggage: SsrBaggageOption): void {
+    const current = this.selectedBaggageMap()[passengerIndex];
+    const updated = { ...this.selectedBaggageMap() };
+
+    if (current?.Code === baggage.Code) {
+      updated[passengerIndex] = null;
     } else {
-      this.selectedMeal.set(meal);
+      updated[passengerIndex] = baggage;
     }
+    this.selectedBaggageMap.set(updated);
+  }
+
+  getBaggageForPax(passengerIndex: number): SsrBaggageOption | null {
+    return this.selectedBaggageMap()[passengerIndex] || null;
+  }
+
+  clearBaggageForPax(passengerIndex: number, event?: Event): void {
+    if (event) event.stopPropagation();
+    const updated = { ...this.selectedBaggageMap() };
+    updated[passengerIndex] = null;
+    this.selectedBaggageMap.set(updated);
+  }
+
+  applyBaggageToAllPassengers(baggage: SsrBaggageOption, event?: Event): void {
+    if (event) event.stopPropagation();
+    const paxList = this.passengersList();
+    const updated: Record<number, SsrBaggageOption | null> = {};
+    paxList.forEach(p => {
+      updated[p.index] = baggage;
+    });
+    this.selectedBaggageMap.set(updated);
+  }
+
+  clearAllBaggage(): void {
+    this.selectedBaggageMap.set({});
+  }
+
+  selectBaggage(baggage: SsrBaggageOption): void {
+    this.selectBaggageForPax(this.activeBaggagePassengerIndex(), baggage);
+  }
+
+  // Meal Selection Handlers (Integrated with reusable MealSelectionComponent)
+  onMealSelectionChanged(event: {
+    passengerIndex: number;
+    meal: SsrMealOption | null;
+    allMeals: Record<number, SsrMealOption | null>;
+    totalMealPrice: number;
+  }): void {
+    this.selectedMealMap.set(event.allMeals);
+  }
+
+  selectMeal(meal: SsrMealOption): void {
+    const current = this.selectedMealMap()[0];
+    const updated = { ...this.selectedMealMap() };
+    if (current?.Code === meal.Code) {
+      updated[0] = null;
+    } else {
+      updated[0] = meal;
+    }
+    this.selectedMealMap.set(updated);
   }
 
   // Special Service Handlers
@@ -775,12 +892,7 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     this.showPriceResponseJson.update((v) => !v);
   }
 
-  proceedToPassengerDetails(): void {
-    if (this.showFareFailedModal() || this.priceRequestResponse()?.isFailed) {
-      this.returnToSearch();
-      return;
-    }
-
+  validatePassengerAndGstForms(): boolean {
     // Auto-sync primary contact with passenger 1 if either is filled
     const firstPaxCtrl = this.passengersArray.at(0);
     if (firstPaxCtrl) {
@@ -806,13 +918,13 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     this.passengerFormSubmitted.set(true);
     if (this.passengerForm.invalid || !this.primaryContactPhone()) {
       this.tabValidationMessage.set(
-        'Please enter all required passenger names and contact details in the Traveller Details section above.'
+        'Please enter all required passenger names and contact details in the Traveller Details section.'
       );
       if (typeof document !== 'undefined') {
         const el = document.getElementById('passenger-details-section');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-      return;
+      return false;
     }
 
     // 2. Validate GST Details directly (GSTIN*, Name*, GST Address*, GST Contact*)
@@ -826,23 +938,48 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         const el = document.getElementById('gst-details-section');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
+      return false;
+    }
+
+    return true;
+  }
+
+  goToReviewStep(): void {
+    this.activeMainStep.set('review');
+    this.tabValidationMessage.set(null);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  goToAddonsStep(): void {
+    if (this.showFareFailedModal() || this.priceRequestResponse()?.isFailed) {
+      this.returnToSearch();
       return;
     }
 
-    // 3. Mandatory: User must review all 4 add-on tabs (Baggage, Meals, Services, Fare Rules) before proceeding
-    if (!this.allAddonTabsVisited()) {
-      const missingTab = this.firstUnvisitedTab() || 'meals';
-      const tabLabels: Record<AddonTab, string> = {
-        baggage: 'Excess Baggage',
-        meals: 'In-flight Meals',
-        services: 'Priority Add-ons',
-        rules: 'Fare Rules & Policy'
-      };
-      this.tabValidationMessage.set(
-        `Please review all add-on tabs (${tabLabels[missingTab]} is pending) before continuing to Seat Selection.`
-      );
-      this.switchAddonTab(missingTab);
-      this.scrollToAddons();
+    if (!this.validatePassengerAndGstForms()) {
+      this.activeMainStep.set('review');
+      return;
+    }
+
+    this.tabValidationMessage.set(null);
+    this.updateSsrPayloadWithCurrentPassengers();
+    this.activeMainStep.set('addons');
+
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  proceedToPassengerDetails(): void {
+    if (this.showFareFailedModal() || this.priceRequestResponse()?.isFailed) {
+      this.returnToSearch();
+      return;
+    }
+
+    if (!this.validatePassengerAndGstForms()) {
+      this.activeMainStep.set('review');
       return;
     }
 
@@ -854,6 +991,8 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       seat: null,
       baggage: this.selectedBaggage(),
       meal: this.selectedMeal(),
+      baggages: this.selectedBaggageMap(),
+      meals: this.selectedMealMap(),
       specialServices: this.selectedSpecialServices()
     };
     this.flightService.setSsrSelections(selections);
@@ -869,9 +1008,12 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
 
     this.flightService.setGstDetails(gstData);
 
+    const ssrData = this.flightSsr();
+
     this.router.navigate(['/flights/passenger-details', this.flightId()], {
       state: {
         ssrPayload: payload,
+        seatMapData: ssrData?.SeatDynamic ? ssrData : null,
         flight: this.flight(),
         returnFlight: this.returnFlight(),
         selections,
@@ -905,34 +1047,16 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   }
 
   onPrevStep(): void {
-    const currentTab = this.activeTab();
-    if (currentTab === 'rules') {
-      this.switchAddonTab('services');
-      this.scrollToAddons();
-    } else if (currentTab === 'services') {
-      this.switchAddonTab('meals');
-      this.scrollToAddons();
-    } else if (currentTab === 'meals') {
-      this.switchAddonTab('baggage');
-      this.scrollToAddons();
+    if (this.activeMainStep() === 'addons') {
+      this.goToReviewStep();
     } else {
       this.backToResults();
     }
   }
 
   onNextStep(): void {
-    if (this.showFareFailedModal() || this.priceRequestResponse()?.isFailed) {
-      this.returnToSearch();
-      return;
-    }
-
-    const currentTab = this.activeTab();
-    if (currentTab === 'baggage') {
-      this.goToNextAddonTab('meals');
-    } else if (currentTab === 'meals') {
-      this.goToNextAddonTab('services');
-    } else if (currentTab === 'services') {
-      this.goToNextAddonTab('rules');
+    if (this.activeMainStep() === 'review') {
+      this.goToAddonsStep();
     } else {
       this.proceedToPassengerDetails();
     }
