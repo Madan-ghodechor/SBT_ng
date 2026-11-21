@@ -1,5 +1,6 @@
 <div class="seat-map-component-container">
-  <!-- Passenger Tabs Strip for Multi-Traveller Seat Selection -->
+  @if (hasSeats()) {
+    <!-- Passenger Tabs Strip for Multi-Traveller Seat Selection -->
   @if (passengers().length > 0) {
     <div class="passenger-selector-strip">
       <div class="strip-header">
@@ -180,8 +181,7 @@
   </div>
 
   <!-- Aircraft Fuselage -->
-  @if (aircraftRows().length > 0) {
-    <div class="aircraft-container">
+  <div class="aircraft-container">
       <!-- Nose & Cockpit -->
       <div class="aircraft-nose">
         <div class="cockpit-window"></div>
@@ -317,9 +317,18 @@
     </div>
   } @else {
     <div class="no-seatmap-box">
-      <span class="box-icon">💺</span>
-      <h4>Seat Map Not Available for this Sector</h4>
-      <p>Seats will be allocated automatically at no extra charge during check-in by the airline.</p>
+      <div class="no-seatmap-icon-wrap">
+        <span class="box-icon">💺</span>
+      </div>
+      <h4>Seat Selection is Not Available for this Flight</h4>
+      <p class="no-seatmap-msg">
+        The airline does not offer advance seat selection for this sector. Seats will be allocated automatically by the airline during web check-in or at the airport check-in counter at no additional cost.
+      </p>
+      <div class="no-seatmap-badges">
+        <span class="info-pill">✓ Free Automatic Allocation</span>
+        <span class="info-pill">✓ No Extra Charges</span>
+        <span class="info-pill">✓ Assigned on Boarding Pass</span>
+      </div>
     </div>
   }
 </div>

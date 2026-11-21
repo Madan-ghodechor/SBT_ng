@@ -798,7 +798,9 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       flight,
       tier,
       passengerDetails,
-      this.selectedReturnFlight() || undefined
+      this.selectedReturnFlight() || undefined,
+      undefined,
+      priceData
     );
 
     const bookedTotal = Number(tier?.totalPrice) || flight.price.total;
@@ -809,6 +811,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       ...flight,
       fareClass: tier?.fareClass || flight.fareClass,
       source_type: tier?.source || flight.source_type,
+      isLCC: ssrPayload.onwardKeys.isLCC ?? flight.isLCC,
       traceOption: ssrPayload.onwardKeys.key,
       trace_option: ssrPayload.onwardKeys.key,
       tracePrice: ssrPayload.onwardKeys.traceId,
@@ -853,6 +856,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         source: bookedFlight.source_type,
         key: ssrPayload.onwardKeys.key,
         traceId: ssrPayload.onwardKeys.traceId,
+        isLCC: ssrPayload.onwardKeys.isLCC,
         returnKey: ssrPayload.returnKeys?.key || undefined,
         returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
         passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
@@ -1008,17 +1012,25 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
     const priceDataOn = this.flightPricesData()[on.id];
     const passengerDetails = priceDataOn?.passengerDetails || this.flightService.currentPassengerDetails();
+    const tierOn = priceDataOn?.fareTiers?.[0];
+
+    const priceDataRet = r ? this.flightPricesData()[r.id] : undefined;
+    const tierRet = priceDataRet?.fareTiers?.[0];
 
     const ssrPayload = this.flightService.createSsrPayload(
       on,
-      undefined,
+      tierOn,
       passengerDetails,
-      r || undefined
+      r || undefined,
+      tierRet,
+      priceDataOn
     );
 
     const bookedOnward: FlightOffer = {
       ...on,
-      fareClass: on.fareClass || 'Regular',
+      fareClass: tierOn?.fareClass || on.fareClass || 'Regular',
+      source_type: tierOn?.source || on.source_type,
+      isLCC: ssrPayload.onwardKeys.isLCC ?? on.isLCC,
       traceOption: ssrPayload.onwardKeys.key,
       trace_option: ssrPayload.onwardKeys.key,
       tracePrice: ssrPayload.onwardKeys.traceId,
@@ -1038,6 +1050,9 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
     this.flightService.setSsrPayload(ssrPayload);
     this.flightService.setSelectedFlight(bookedOnward);
+    if (tierOn) {
+      this.flightService.setSelectedFareTier(tierOn);
+    }
     if (passengerDetails && passengerDetails.length > 0) {
       this.flightService.setPassengerDetails(passengerDetails);
     }
@@ -1047,6 +1062,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       this.router.navigate(['/flights/details', on.id], {
         state: {
           ssrPayload,
+          selectedTier: tierOn,
           flight: bookedOnward,
           returnFlight: r,
           generatedKeys,
@@ -1059,6 +1075,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
           returnFlightId: r.id,
           key: ssrPayload.onwardKeys.key,
           traceId: ssrPayload.onwardKeys.traceId,
+          isLCC: ssrPayload.onwardKeys.isLCC,
           returnKey: ssrPayload.returnKeys?.key || undefined,
           returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
           passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
@@ -1074,6 +1091,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       this.router.navigate(['/flights/details', on.id], {
         state: {
           ssrPayload,
+          selectedTier: tierOn,
           flight: bookedOnward,
           generatedKeys,
           passengerDetails: ssrPayload.passengerDetails
@@ -1084,6 +1102,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
           source: bookedOnward.source_type,
           key: ssrPayload.onwardKeys.key,
           traceId: ssrPayload.onwardKeys.traceId,
+          isLCC: ssrPayload.onwardKeys.isLCC,
           passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
           origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
           dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',

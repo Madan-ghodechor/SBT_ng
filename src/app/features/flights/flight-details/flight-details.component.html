@@ -1033,7 +1033,7 @@
             </button>
           </div>
 
-          <!-- Tab 1: Excess Baggage (Multi-Passenger Supported) -->
+          <!-- Tab 1: Excess Baggage (Separate Reusable UI for TBO & UAPI) -->
           @if (activeTab() === 'baggage') {
             <div class="tab-content baggage-tab-content">
               <div class="tab-banner">
@@ -1041,176 +1041,104 @@
                   <h4>Pre-book Excess Baggage Allowance</h4>
                   <p>Excess baggage options fetched directly from airline live API</p>
                 </div>
-                <div class="included-tag">
-                  <span>Included with ticket: Check-in <strong>{{ includedBaggage().checkIn }}</strong> &bull; Cabin <strong>{{ includedBaggage().cabin }}</strong> (per passenger)</span>
-                </div>
               </div>
 
-              @if (isPriceRequestLoading()) {
-                <div class="addons-loading-box">
-                  <span class="mini-spinner"></span>
-                  <p>Checking live excess baggage options from airline API...</p>
+              <!-- Round Trip Sector Selector Tabs (when return flight exists) -->
+              @if (returnFlight(); as ret) {
+                <div class="sector-tabs-bar">
+                  <button
+                    type="button"
+                    class="btn-sector-tab"
+                    [class.active]="activeAddonSector() === 'onward'"
+                    (click)="activeAddonSector.set('onward')"
+                  >
+                    <span>🛫 Onward: {{ f.segments[0].departureAirport.code }} &rarr; {{ f.segments[0].arrivalAirport.code }}</span>
+                    <span class="sector-badge">{{ isOnwardUapi() ? 'UAPI' : 'TBO' }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sector-tab"
+                    [class.active]="activeAddonSector() === 'return'"
+                    (click)="activeAddonSector.set('return')"
+                  >
+                    <span>🛬 Return: {{ ret.segments[0].departureAirport.code }} &rarr; {{ ret.segments[0].arrivalAirport.code }}</span>
+                    <span class="sector-badge">{{ isReturnUapi() ? 'UAPI' : 'TBO' }}</span>
+                  </button>
                 </div>
-              } @else if (baggageOptions().length > 0) {
-                <!-- Multi-Passenger Header Strip: Click to switch passenger baggage view -->
-                @if (passengersList().length > 1) {
-                  <div class="passenger-selector-strip">
-                    <div class="strip-header">
-                      <div class="header-left">
-                        <span class="strip-icon">👥</span>
-                        <span class="strip-title">Select Baggage For Each Passenger:</span>
-                      </div>
-                      <span class="active-pax-indicator">
-                        Passenger {{ activeBaggagePassengerIndex() + 1 }} of {{ passengersList().length }}
-                      </span>
-                    </div>
+              }
 
-                    <div class="passenger-pills-row">
-                      @for (pax of passengersList(); track pax.index; let idx = $index) {
-                        <button
-                          type="button"
-                          class="pax-pill"
-                          [class.active]="activeBaggagePassengerIndex() === idx"
-                          [class.has-baggage]="selectedBaggageMap()[idx]"
-                          (click)="setActiveBaggagePassenger(idx)"
-                        >
-                          <div class="pax-pill-left">
-                            <span class="pax-avatar">{{ selectedBaggageMap()[idx] ? '🧳' : '👤' }}</span>
-                            <div class="pax-meta">
-                              <strong>{{ pax.name }}</strong>
-                              <small>
-                                @if (selectedBaggageMap()[idx]; as b) {
-                                  <span class="bag-assigned-tag">
-                                    +{{ b.Weight }} Kg ({{ b.Price > 0 ? (b.Price | currencyFormat) : 'FREE' }})
-                                  </span>
-                                } @else {
-                                  <span class="no-bag-tag">Standard {{ includedBaggage().checkIn }}</span>
-                                }
-                              </small>
-                            </div>
-                          </div>
-
-                          @if (selectedBaggageMap()[idx]) {
-                            <span
-                              class="btn-remove-pill-bag"
-                              (click)="clearBaggageForPax(idx, $event)"
-                              title="Remove extra baggage"
-                            >✕</span>
-                          }
-                        </button>
-                      }
-                    </div>
-                  </div>
-
-                  <!-- Active Passenger Context Banner -->
-                  @if (activeBaggagePassenger(); as currentPax) {
-                    <div class="active-selection-banner">
-                      <div class="banner-left">
-                        <span class="banner-icon">🎯</span>
-                        <div class="banner-text">
-                          <span>Assigning excess baggage for: <strong>{{ currentPax.name }}</strong> ({{ currentPax.type || 'Adult' }})</span>
-                          @if (getBaggageForPax(activeBaggagePassengerIndex()); as currentBag) {
-                            <div class="selected-bag-pill">
-                              <span class="bag-pill-icon">🧳</span>
-                              <strong>+{{ currentBag.Weight }} Kg</strong>
-                              <span class="bag-pill-price">({{ currentBag.Price > 0 ? (currentBag.Price | currencyFormat) : 'FREE' }})</span>
-                              <button
-                                type="button"
-                                class="btn-remove-active-bag"
-                                (click)="clearBaggageForPax(activeBaggagePassengerIndex(), $event)"
-                                title="Remove baggage for this passenger"
-                              >✕</button>
-                            </div>
-                          } @else {
-                            <span class="sub-hint">Included ticket allowance applies ({{ includedBaggage().checkIn }}). Select extra baggage below:</span>
-                          }
-                        </div>
-                      </div>
-
-                      @if (getBaggageForPax(activeBaggagePassengerIndex()); as b) {
-                        <button
-                          type="button"
-                          class="btn-apply-all"
-                          (click)="applyBaggageToAllPassengers(b, $event)"
-                          title="Apply this baggage allowance to all passengers"
-                        >
-                          ⚡ Apply to all passengers
-                        </button>
-                      }
-                    </div>
-                  }
+              <!-- Onward Flight Baggage (TBO vs UAPI separate reusable component) -->
+              @if (activeAddonSector() === 'onward') {
+                @if (isOnwardUapi()) {
+                  <app-uapi-baggage-selection
+                    [optionalServices]="onwardUapiOptionalServices()"
+                    [passengers]="passengersList()"
+                    [includedBaggageFallback]="includedBaggage()"
+                    [(assignedBaggage)]="selectedBaggageMap"
+                    [isLoading]="isPriceRequestLoading()"
+                    [flightMeta]="{
+                      flightNumber: f.segments[0].flightNumber,
+                      airlineCode: f.segments[0].airlineCode,
+                      airlineName: f.segments[0].airlineName,
+                      origin: f.segments[0].departureAirport.code,
+                      destination: f.segments[0].arrivalAirport.code
+                    }"
+                    (baggageSelectionChanged)="onUapiBaggageChanged($event)"
+                  />
+                } @else {
+                  <app-tbo-baggage-selection
+                    [baggageData]="flightSsr()?.Baggage"
+                    [passengers]="passengersList()"
+                    [includedBaggage]="includedBaggage()"
+                    [(assignedBaggage)]="selectedBaggageMap"
+                    [isLoading]="isPriceRequestLoading()"
+                    [flightMeta]="{
+                      flightNumber: f.segments[0].flightNumber,
+                      airlineCode: f.segments[0].airlineCode,
+                      airlineName: f.segments[0].airlineName,
+                      origin: f.segments[0].departureAirport.code,
+                      destination: f.segments[0].arrivalAirport.code
+                    }"
+                    (baggageSelectionChanged)="onTboBaggageChanged($event)"
+                  />
                 }
+              }
 
-                <!-- Baggage Selection Grid for Current Active Passenger Only -->
-                <div class="baggage-grid">
-                  @for (bag of baggageOptions(); track bag.Code) {
-                    <div
-                      class="baggage-card"
-                      [class.selected]="getBaggageForPax(activeBaggagePassengerIndex())?.Code === bag.Code"
-                      (click)="selectBaggageForPax(activeBaggagePassengerIndex(), bag)"
-                    >
-                      <div class="bag-card-top">
-                        <div class="bag-weight-info">
-                          <span class="weight-title">{{ bag.Weight === 0 ? 'No Extra Baggage' : '+' + bag.Weight + ' Kg' }}</span>
-                          <span class="weight-sub">{{ bag.Text || (bag.Weight === 0 ? 'Default allowance' : 'Excess check-in luggage') }}</span>
-                        </div>
-                        <div class="radio-indicator" [class.checked]="getBaggageForPax(activeBaggagePassengerIndex())?.Code === bag.Code">
-                          @if (getBaggageForPax(activeBaggagePassengerIndex())?.Code === bag.Code) {
-                            <span>✓</span>
-                          }
-                        </div>
-                      </div>
-
-                      <div class="bag-card-bottom">
-                        <span class="bag-price">
-                          {{ bag.Price === 0 ? 'FREE' : (bag.Price | currencyFormat: bag.Currency) }}
-                        </span>
-                        <button type="button" class="btn-select-bag">
-                          {{ getBaggageForPax(activeBaggagePassengerIndex())?.Code === bag.Code ? 'Added' : 'Add' }}
-                        </button>
-                      </div>
-                    </div>
-                  }
-                </div>
-
-                <!-- Baggage Multi-Passenger Summary Strip -->
-                @if (selectedBaggageCount() > 0) {
-                  <div class="baggage-summary-bar">
-                    <div class="summary-left">
-                      <span class="summary-icon">🧳</span>
-                      <div class="summary-details">
-                        <strong>Selected Baggage ({{ selectedBaggageCount() }} passenger{{ selectedBaggageCount() > 1 ? 's' : '' }}):</strong>
-                        <div class="pax-bag-tags">
-                          @for (pax of passengersList(); track pax.index; let idx = $index) {
-                            @if (getBaggageForPax(idx); as b) {
-                              <span class="pax-tag">
-                                {{ pax.name }}: +{{ b.Weight }} Kg
-                                <span class="tag-price">({{ b.Price > 0 ? (b.Price | currencyFormat) : 'FREE' }})</span>
-                              </span>
-                            }
-                          }
-                        </div>
-                      </div>
-                    </div>
-                    <div class="summary-right">
-                      <div class="total-price-wrap">
-                        <span class="label">Total Excess Baggage</span>
-                        <span class="amount">{{ baggagePrice() | currencyFormat }}</span>
-                      </div>
-                      <button type="button" class="btn-clear-all" (click)="clearAllBaggage()">Clear All</button>
-                    </div>
-                  </div>
+              <!-- Return Flight Baggage (TBO vs UAPI separate reusable component) -->
+              @if (activeAddonSector() === 'return' && returnFlight(); as ret) {
+                @if (isReturnUapi()) {
+                  <app-uapi-baggage-selection
+                    [optionalServices]="returnUapiOptionalServices()"
+                    [passengers]="passengersList()"
+                    [includedBaggageFallback]="returnIncludedBaggage()"
+                    [(assignedBaggage)]="selectedReturnBaggageMap"
+                    [isLoading]="isPriceRequestLoading()"
+                    [flightMeta]="{
+                      flightNumber: ret.segments[0].flightNumber,
+                      airlineCode: ret.segments[0].airlineCode,
+                      airlineName: ret.segments[0].airlineName,
+                      origin: ret.segments[0].departureAirport.code,
+                      destination: ret.segments[0].arrivalAirport.code
+                    }"
+                    (baggageSelectionChanged)="onReturnUapiBaggageChanged($event)"
+                  />
+                } @else {
+                  <app-tbo-baggage-selection
+                    [baggageData]="returnFlightSsr()?.Baggage"
+                    [passengers]="passengersList()"
+                    [includedBaggage]="returnIncludedBaggage()"
+                    [(assignedBaggage)]="selectedReturnBaggageMap"
+                    [isLoading]="isPriceRequestLoading()"
+                    [flightMeta]="{
+                      flightNumber: ret.segments[0].flightNumber,
+                      airlineCode: ret.segments[0].airlineCode,
+                      airlineName: ret.segments[0].airlineName,
+                      origin: ret.segments[0].departureAirport.code,
+                      destination: ret.segments[0].arrivalAirport.code
+                    }"
+                    (baggageSelectionChanged)="onReturnTboBaggageChanged($event)"
+                  />
                 }
-              } @else {
-                <div class="no-addons-placeholder">
-                  <span class="placeholder-icon">🧳</span>
-                  <h4>No Extra Baggage Add-ons from Airline</h4>
-                  @if (includedBaggage().checkIn !== 'Not available at the moment' || includedBaggage().cabin !== 'Not available at the moment') {
-                    <p>The airline does not return pre-bookable excess baggage options for this sector via API. Your standard ticket allowance (Check-in: {{ includedBaggage().checkIn }}, Cabin: {{ includedBaggage().cabin }}) applies.</p>
-                  } @else {
-                    <p>Excess baggage options are not available at the moment from the airline for this sector. Standard baggage policy applies at airport check-in.</p>
-                  }
-                </div>
               }
 
               <!-- Tab Bottom Navigation -->
@@ -1227,30 +1155,109 @@
             </div>
           }
 
-          <!-- Tab 2: In-flight Meals (Reusable Component) -->
+          <!-- Tab 2: In-flight Meals (Separate Reusable UI for TBO & UAPI) -->
           @if (activeTab() === 'meals') {
             <div class="tab-content meals-tab-content">
               <div class="tab-banner">
                 <div class="banner-text">
                   <h4>In-flight Dining &amp; Refreshments</h4>
-                  <p>Pre-book meals verified from the airline for flight {{ f.segments[0].flightNumber }}</p>
+                  <p>Pre-book meals verified from airline live API</p>
                 </div>
               </div>
 
-              <!-- Reusable Meal Selection Component (Normalized API Model) -->
-              <app-meal-selection
-                [meals]="mealOptions()"
-                [passengers]="passengersList()"
-                [(assignedMeals)]="selectedMealMap"
-                [flightMeta]="{
-                  flightNumber: f.segments[0].flightNumber,
-                  airlineName: f.segments[0].airlineName,
-                  origin: f.segments[0].departureAirport.code,
-                  destination: f.segments[0].arrivalAirport.code
-                }"
-                [isLoading]="isPriceRequestLoading()"
-                (mealSelectionChanged)="onMealSelectionChanged($event)"
-              />
+              <!-- Round Trip Sector Selector Tabs (when return flight exists) -->
+              @if (returnFlight(); as ret) {
+                <div class="sector-tabs-bar">
+                  <button
+                    type="button"
+                    class="btn-sector-tab"
+                    [class.active]="activeAddonSector() === 'onward'"
+                    (click)="activeAddonSector.set('onward')"
+                  >
+                    <span>🛫 Onward: {{ f.segments[0].departureAirport.code }} &rarr; {{ f.segments[0].arrivalAirport.code }}</span>
+                    <span class="sector-badge">{{ isOnwardUapi() ? 'UAPI' : 'TBO' }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sector-tab"
+                    [class.active]="activeAddonSector() === 'return'"
+                    (click)="activeAddonSector.set('return')"
+                  >
+                    <span>🛬 Return: {{ ret.segments[0].departureAirport.code }} &rarr; {{ ret.segments[0].arrivalAirport.code }}</span>
+                    <span class="sector-badge">{{ isReturnUapi() ? 'UAPI' : 'TBO' }}</span>
+                  </button>
+                </div>
+              }
+
+              <!-- Onward Flight Meals (TBO vs UAPI separate reusable component) -->
+              @if (activeAddonSector() === 'onward') {
+                @if (isOnwardUapi()) {
+                  <app-uapi-meal-selection
+                    [optionalServices]="onwardUapiOptionalServices()"
+                    [passengers]="passengersList()"
+                    [(assignedMeals)]="selectedMealMap"
+                    [isLoading]="isPriceRequestLoading()"
+                    [flightMeta]="{
+                      flightNumber: f.segments[0].flightNumber,
+                      airlineCode: f.segments[0].airlineCode,
+                      airlineName: f.segments[0].airlineName,
+                      origin: f.segments[0].departureAirport.code,
+                      destination: f.segments[0].arrivalAirport.code
+                    }"
+                    (mealSelectionChanged)="onUapiMealChanged($event)"
+                  />
+                } @else {
+                  <app-tbo-meal-selection
+                    [mealsData]="flightSsr()?.MealDynamic || flightSsr()?.Meal"
+                    [passengers]="passengersList()"
+                    [(assignedMeals)]="selectedMealMap"
+                    [isLoading]="isPriceRequestLoading()"
+                    [flightMeta]="{
+                      flightNumber: f.segments[0].flightNumber,
+                      airlineCode: f.segments[0].airlineCode,
+                      airlineName: f.segments[0].airlineName,
+                      origin: f.segments[0].departureAirport.code,
+                      destination: f.segments[0].arrivalAirport.code
+                    }"
+                    (mealSelectionChanged)="onTboMealChanged($event)"
+                  />
+                }
+              }
+
+              <!-- Return Flight Meals (TBO vs UAPI separate reusable component) -->
+              @if (activeAddonSector() === 'return' && returnFlight(); as ret) {
+                @if (isReturnUapi()) {
+                  <app-uapi-meal-selection
+                    [optionalServices]="returnUapiOptionalServices()"
+                    [passengers]="passengersList()"
+                    [(assignedMeals)]="selectedReturnMealMap"
+                    [isLoading]="isPriceRequestLoading()"
+                    [flightMeta]="{
+                      flightNumber: ret.segments[0].flightNumber,
+                      airlineCode: ret.segments[0].airlineCode,
+                      airlineName: ret.segments[0].airlineName,
+                      origin: ret.segments[0].departureAirport.code,
+                      destination: ret.segments[0].arrivalAirport.code
+                    }"
+                    (mealSelectionChanged)="onReturnUapiMealChanged($event)"
+                  />
+                } @else {
+                  <app-tbo-meal-selection
+                    [mealsData]="returnFlightSsr()?.MealDynamic || returnFlightSsr()?.Meal"
+                    [passengers]="passengersList()"
+                    [(assignedMeals)]="selectedReturnMealMap"
+                    [isLoading]="isPriceRequestLoading()"
+                    [flightMeta]="{
+                      flightNumber: ret.segments[0].flightNumber,
+                      airlineCode: ret.segments[0].airlineCode,
+                      airlineName: ret.segments[0].airlineName,
+                      origin: ret.segments[0].departureAirport.code,
+                      destination: ret.segments[0].arrivalAirport.code
+                    }"
+                    (mealSelectionChanged)="onReturnTboMealChanged($event)"
+                  />
+                }
+              }
 
               <!-- Tab Bottom Navigation -->
               <div class="tab-bottom-nav">

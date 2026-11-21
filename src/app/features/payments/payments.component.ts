@@ -107,8 +107,11 @@ export class PaymentsComponent implements OnInit {
 
     // 3. Print the collected flight booking payload to browser console
     if (this.bookingPayload()) {
+      const isUapi = String(this.bookingPayload()?.source_type || this.bookingPayload()?.onwardKeys?.source_type || '').toUpperCase().includes('UAPI');
       console.log('========================================================================');
-      console.log('💳 [TBO BOOKING PAYLOAD] DATA COLLECTED TO BOOK FLIGHT:');
+      console.log(isUapi
+        ? '💳 [UAPI BOOKING PAYLOAD] DATA COLLECTED TO BOOK FLIGHT:'
+        : '💳 [TBO BOOKING PAYLOAD] DATA COLLECTED TO BOOK FLIGHT:');
       console.log(this.bookingPayload());
       console.log('JSON STRING:');
       console.log(this.bookingPayloadJson());

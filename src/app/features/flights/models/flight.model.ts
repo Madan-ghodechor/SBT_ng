@@ -285,6 +285,8 @@ export interface SsrBookingSelections {
   seats?: Record<number, SsrSeatItem | null>;
   baggages?: Record<number, SsrBaggageOption | null>;
   meals?: Record<number, SsrMealOption | null>;
+  returnBaggages?: Record<number, any>;
+  returnMeals?: Record<number, any>;
   specialServices?: SsrSpecialService[];
 }
 
@@ -293,6 +295,8 @@ export interface MealSelectionPassenger {
   name: string;
   title?: string;
   type?: string;
+  key?: string;
+  code?: string;
 }
 
 export interface SeatMapPassengerItem {
@@ -317,6 +321,13 @@ export interface SeatMapRequestPayload {
     isLCC: boolean;
   };
   passengerDetails: SeatMapPassengerItem[];
+}
+
+export interface MakePriceKeys {
+  traceId: string;
+  key: string;
+  isLCC: boolean;
+  passengerKeys?: string[];
 }
 
 export interface GstDetails {

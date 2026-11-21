@@ -18,7 +18,10 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
-import { MealSelectionComponent } from '../components/meal-selection/meal-selection.component';
+import { TboBaggageSelectionComponent } from '../components/tbo-baggage-selection/tbo-baggage-selection.component';
+import { UapiBaggageSelectionComponent } from '../components/uapi-baggage-selection/uapi-baggage-selection.component';
+import { TboMealSelectionComponent } from '../components/tbo-meal-selection/tbo-meal-selection.component';
+import { UapiMealSelectionComponent } from '../components/uapi-meal-selection/uapi-meal-selection.component';
 
 export interface ProcessedSeatRow {
   rowNo: string;
@@ -41,7 +44,10 @@ export type AddonTab = 'baggage' | 'meals' | 'services' | 'rules';
     DurationPipe,
     LoadingSpinnerComponent,
     PhoneInputComponent,
-    MealSelectionComponent
+    TboBaggageSelectionComponent,
+    UapiBaggageSelectionComponent,
+    TboMealSelectionComponent,
+    UapiMealSelectionComponent
   ],
   templateUrl: './flight-details.component.html',
   styleUrl: './flight-details.component.scss'
@@ -104,7 +110,7 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     const details: any[] = this.generatedKeys()?.passengerDetails
       || this.ssrPayload()?.passengerDetails
       || this.flightService.getPassengerDetails()
-      || [{ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }];
+      || [{ Code: 'ADT', Key: '' }];
 
     const adults = details.filter((p: any) => p.Code === 'ADT' || p.Code === 'ADULT');
     const children = details.filter((p: any) => p.Code === 'CNN' || p.Code === 'CHD' || p.Code === 'CHILD');
@@ -125,24 +131,31 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   // Normalized passenger list for multi-traveller add-on assignments (Baggage, Meals, Seats)
   readonly passengersList = computed<MealSelectionPassenger[]>(() => {
     const formPassengers = this.passengersArray?.value;
-    if (Array.isArray(formPassengers) && formPassengers.length > 0) {
-      return formPassengers.map((p: any, idx: number) => ({
-        index: idx,
-        name: `${p.title || 'Mr'} ${p.firstName || ('Passenger ' + (idx + 1))} ${p.lastName || ''}`.trim(),
-        title: p.title || 'Mr',
-        type: p.type || 'ADULT'
-      }));
-    }
     const carried = this.groupedPassengerKeys().all;
+    if (Array.isArray(formPassengers) && formPassengers.length > 0) {
+      return formPassengers.map((p: any, idx: number) => {
+        const matchingCarried = Array.isArray(carried) ? carried[idx] : null;
+        return {
+          index: idx,
+          name: `${p.title || 'Mr'} ${p.firstName || ('Passenger ' + (idx + 1))} ${p.lastName || ''}`.trim(),
+          title: p.title || 'Mr',
+          type: p.type || 'ADULT',
+          key: p.passengerKey || matchingCarried?.Key || matchingCarried?.key || '',
+          code: p.passengerCode || matchingCarried?.Code || matchingCarried?.code || 'ADT'
+        };
+      });
+    }
     if (Array.isArray(carried) && carried.length > 0) {
       return carried.map((p: any, idx: number) => ({
         index: idx,
         name: `${p.Prefix || ''} ${p.First || ('Passenger ' + (idx + 1))} ${p.Last || ''}`.trim(),
         title: p.Prefix,
-        type: p.Code
+        type: p.Code,
+        key: p.Key || p.key || '',
+        code: p.Code || p.code || 'ADT'
       }));
     }
-    return [{ index: 0, name: 'Passenger 1', title: 'Mr', type: 'ADULT' }];
+    return [{ index: 0, name: 'Passenger 1', title: 'Mr', type: 'ADULT', key: '', code: 'ADT' }];
   });
 
   createPassengerGroup(type = 'ADULT', key = '', code = 'ADT', index = 0): FormGroup {
@@ -197,14 +210,14 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     });
 
     if (arr.length === 0) {
-      arr.push(this.createPassengerGroup('ADULT', 'qfqeeHSgkWEzeCKuaUEAAA==', 'ADT', 0));
+      arr.push(this.createPassengerGroup('ADULT', '', 'ADT', 0));
     }
   }
 
   private updateSsrPayloadWithCurrentPassengers(): void {
     const pDetails = this.passengersArray.controls.map((ctrl) => ({
       Code: ctrl.get('passengerCode')?.value || 'ADT',
-      Key: ctrl.get('passengerKey')?.value || 'qfqeeHSgkWEzeCKuaUEAAA=='
+      Key: ctrl.get('passengerKey')?.value || ''
     }));
     this.flightService.setPassengerDetails(pDetails);
 
@@ -290,8 +303,127 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   // SSR Booking Selections (Multi-traveller support for Baggage, Meals, and Seats)
   readonly selectedSeat = signal<SsrSeatItem | null>(null);
   readonly activeBaggagePassengerIndex = signal<number>(0);
-  readonly selectedBaggageMap = signal<Record<number, SsrBaggageOption | null>>({});
-  readonly selectedMealMap = signal<Record<number, SsrMealOption | null>>({});
+  readonly selectedBaggageMap = signal<Record<number, any>>({});
+  readonly selectedMealMap = signal<Record<number, any>>({});
+  readonly selectedReturnBaggageMap = signal<Record<number, any>>({});
+  readonly selectedReturnMealMap = signal<Record<number, any>>({});
+
+  // Active sector tab for Add-ons (Round-trip)
+  readonly activeAddonSector = signal<'onward' | 'return'>('onward');
+
+  // Supplier Detection for Onward & Return flights
+  readonly isOnwardUapi = computed<boolean>(() => {
+    // 1. Highest priority: Selected fare tier from searchPrices
+    const tier = this.selectedTier() || this.flightService.getSelectedFareTier() || history.state?.selectedTier;
+    const tierSource = String(tier?.source || tier?.source_type || tier?._source || '').toUpperCase();
+    if (tierSource.includes('TBO')) {
+      return false;
+    }
+    if (tierSource.includes('UAPI')) {
+      return true;
+    }
+
+    // 2. Flight & OnwardKeys source_type / supplier
+    const f = this.flight();
+    const onwardKeys = this.ssrPayload()?.onwardKeys;
+    const sourceType = String(
+      f?.source_type ||
+      (f as any)?.source ||
+      (f as any)?.supplier ||
+      (f as any)?.ProviderCode ||
+      (f as any)?.providerCode ||
+      onwardKeys?.source_type ||
+      (onwardKeys as any)?.source ||
+      ''
+    ).toUpperCase();
+    if (sourceType.includes('TBO')) {
+      return false;
+    }
+    if (sourceType.includes('UAPI') || sourceType.includes('ACH') || sourceType === '1G') {
+      return true;
+    }
+
+    // 3. Check trace_option / key format
+    const optionStr = String(onwardKeys?.key || (onwardKeys as any)?.ResultIndex || f?.trace_option || f?.traceOption || '').toUpperCase();
+    if (optionStr.includes('[TBO]')) {
+      return false;
+    }
+    if (optionStr.includes('[UAPI]')) {
+      return true;
+    }
+
+    // 4. Check price response structure (FlightSSR_Response or FareQuote_Response is strictly TBO)
+    const priceResp = this.priceRequestResponse() || this.flightService.getMakePriceRequestResponse();
+    const hasTboResponse = Boolean(
+      priceResp?.FlightSSR_Response ||
+      priceResp?.onward?.FlightSSR_Response ||
+      priceResp?.data?.FlightSSR_Response ||
+      priceResp?.FareQuote_Response ||
+      priceResp?.onward?.FareQuote_Response ||
+      priceResp?.data?.FareQuote_Response
+    );
+    if (hasTboResponse) {
+      return false;
+    }
+
+    const hasUapiResponse = Boolean(
+      priceResp?.priceRequestResponse?.AirPriceResult ||
+      priceResp?.AirPriceResult ||
+      priceResp?.onward?.priceRequestResponse?.AirPriceResult ||
+      priceResp?.data?.onward?.priceRequestResponse?.AirPriceResult
+    );
+    if (hasUapiResponse) {
+      return true;
+    }
+
+    return Boolean(this.onwardUapiOptionalServices());
+  });
+
+  readonly isReturnUapi = computed<boolean>(() => {
+    const rf = this.returnFlight();
+    const returnKeys = this.ssrPayload()?.returnKeys;
+    const sourceType = String(
+      rf?.source_type ||
+      (rf as any)?.source ||
+      (rf as any)?.supplier ||
+      (rf as any)?.ProviderCode ||
+      (rf as any)?.providerCode ||
+      returnKeys?.source_type ||
+      (returnKeys as any)?.source ||
+      ''
+    ).toUpperCase();
+    if (sourceType.includes('TBO')) {
+      return false;
+    }
+    if (sourceType.includes('UAPI') || sourceType.includes('ACH') || sourceType === '1G') {
+      return true;
+    }
+
+    const optionStr = String(returnKeys?.key || (returnKeys as any)?.ResultIndex || rf?.trace_option || rf?.traceOption || '').toUpperCase();
+    if (optionStr.includes('[TBO]')) {
+      return false;
+    }
+    if (optionStr.includes('[UAPI]')) {
+      return true;
+    }
+
+    const priceResp = this.priceRequestResponse() || this.flightService.getMakePriceRequestResponse();
+    const hasTboResponse = Boolean(
+      priceResp?.return?.FlightSSR_Response ||
+      priceResp?.data?.return?.FlightSSR_Response ||
+      priceResp?.return?.FareQuote_Response ||
+      priceResp?.data?.return?.FareQuote_Response
+    );
+    if (hasTboResponse) {
+      return false;
+    }
+
+    return Boolean(this.returnUapiOptionalServices());
+  });
+
+  readonly isUapiFlight = computed<boolean>(() => {
+    return this.isOnwardUapi();
+  });
 
   // Active baggage passenger details
   readonly activeBaggagePassenger = computed<MealSelectionPassenger>(() => {
@@ -304,12 +436,12 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   });
 
   // Single-item accessors for backward compatibility
-  readonly selectedBaggage = computed<SsrBaggageOption | null>(() => {
+  readonly selectedBaggage = computed<any>(() => {
     return this.selectedBaggageMap()[this.activeBaggagePassengerIndex()]
       || this.selectedBaggageMap()[0]
       || null;
   });
-  readonly selectedMeal = computed<SsrMealOption | null>(() => {
+  readonly selectedMeal = computed<any>(() => {
     return this.selectedMealMap()[0] || null;
   });
   readonly selectedSpecialServices = signal<SsrSpecialService[]>([]);
@@ -329,6 +461,57 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     return res?.onward || res?.data?.onward || null;
   });
 
+  readonly returnData = computed(() => {
+    const res = this.priceRequestResponse();
+    return res?.return || res?.data?.return || null;
+  });
+
+  readonly returnFlightSsr = computed(() => {
+    return this.returnData()?.FlightSSR_Response || null;
+  });
+
+  readonly returnIncludedBaggage = computed(() => {
+    const rf = this.returnFlight();
+    const checkIn = (rf?.baggageAllowance?.checkIn || '').trim();
+    const cabin = (rf?.baggageAllowance?.cabin || '').trim();
+    return {
+      checkIn: checkIn ? checkIn : 'Not available at the moment',
+      cabin: cabin ? cabin : 'Not available at the moment'
+    };
+  });
+
+  readonly onwardUapiOptionalServices = computed(() => {
+    const onward = this.onwardData();
+    const res = this.priceRequestResponse();
+    return (
+      onward?.priceRequestResponse?.AirPriceResult?.OptionalServices ||
+      onward?.AirPriceResult?.OptionalServices ||
+      onward?.OptionalServices ||
+      onward?.AirPriceResult?.AirPricingSolution?.['air:OptionalServices'] ||
+      res?.data?.onward?.priceRequestResponse?.AirPriceResult?.OptionalServices ||
+      res?.onward?.priceRequestResponse?.AirPriceResult?.OptionalServices ||
+      res?.priceRequestResponse?.AirPriceResult?.OptionalServices ||
+      res?.AirPriceResult?.OptionalServices ||
+      res?.data?.OptionalServices ||
+      res?.OptionalServices ||
+      null
+    );
+  });
+
+  readonly returnUapiOptionalServices = computed(() => {
+    const ret = this.returnData();
+    const res = this.priceRequestResponse();
+    return (
+      ret?.priceRequestResponse?.AirPriceResult?.OptionalServices ||
+      ret?.AirPriceResult?.OptionalServices ||
+      ret?.OptionalServices ||
+      ret?.AirPriceResult?.AirPricingSolution?.['air:OptionalServices'] ||
+      res?.data?.return?.priceRequestResponse?.AirPriceResult?.OptionalServices ||
+      res?.return?.priceRequestResponse?.AirPriceResult?.OptionalServices ||
+      null
+    );
+  });
+
   readonly fareQuote = computed(() => {
     return this.onwardData()?.FareQuote_Response || null;
   });
@@ -338,7 +521,8 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   });
 
   readonly flightSsr = computed(() => {
-    return this.onwardData()?.FlightSSR_Response || null;
+    const res = this.priceRequestResponse();
+    return this.onwardData()?.FlightSSR_Response || res?.FlightSSR_Response || res?.data?.FlightSSR_Response || null;
   });
 
   readonly confirmedSegment = computed(() => {
@@ -369,21 +553,45 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     // API can return [[{...}, {...}]] or [{...}, {...}]
     const list: any[] = Array.isArray(rawBaggage[0]) ? rawBaggage[0] : (Array.isArray(rawBaggage) ? rawBaggage : []);
 
-    return list
-      .filter((b: any) => b && typeof b === 'object' && (b.Code || b.Weight !== undefined))
-      .map((b: any) => ({
-        AirlineCode: b.AirlineCode || this.flight()?.segments[0]?.airlineCode || '',
-        FlightNumber: b.FlightNumber || this.flight()?.segments[0]?.flightNumber || '',
-        WayType: b.WayType,
-        Code: b.Code || `BAG-${b.Weight || 0}`,
-        Description: b.Description,
-        Weight: Number(b.Weight) || 0,
-        Currency: b.Currency || 'INR',
-        Price: Number(b.Price) || 0,
-        Origin: b.Origin || '',
-        Destination: b.Destination || '',
-        Text: b.Text || (b.Weight > 0 ? `+${b.Weight} Kg Baggage` : 'No Baggage')
-      }));
+    const seen = new Set<string>();
+    const options: SsrBaggageOption[] = [];
+
+    list
+      .filter((b: any) => {
+        if (!b || typeof b !== 'object') return false;
+        const code = String(b.Code || '').trim().toUpperCase();
+        const weight = Number(b.Weight) || 0;
+        if (code === 'NOBAGGAGE' || code === 'NO_BAGGAGE' || weight <= 0) return false;
+        return Boolean(b.Code || b.Weight !== undefined);
+      })
+      .forEach((b: any) => {
+        const weight = Number(b.Weight) || 0;
+        const price = Number(b.Price) || 0;
+        const code = (b.Code || `BAG-${weight}`).trim().toUpperCase();
+
+        const dedupKey = weight > 0 ? `WT-${weight}` : `CODE-${code}-P-${price}`;
+        if (seen.has(dedupKey)) return;
+        seen.add(dedupKey);
+
+        options.push({
+          AirlineCode: b.AirlineCode || this.flight()?.segments[0]?.airlineCode || '',
+          FlightNumber: b.FlightNumber || this.flight()?.segments[0]?.flightNumber || '',
+          WayType: b.WayType,
+          Code: code,
+          Description: b.Description,
+          Weight: weight,
+          Currency: b.Currency || 'INR',
+          Price: price,
+          Origin: b.Origin || '',
+          Destination: b.Destination || '',
+          Text: b.Text || `+${weight} Kg Baggage`
+        });
+      });
+
+    return options.sort((a, b) => {
+      if (a.Weight > 0 && b.Weight > 0) return a.Weight - b.Weight;
+      return a.Price - b.Price;
+    });
   });
 
   // In-flight Meal Options directly from FlightSSR_Response (MealDynamic or Meal)
@@ -396,7 +604,10 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     const parsed: SsrMealOption[] = [];
     rawMeals.forEach((item: any) => {
       const m = item?.Meal || item;
-      if (m && m.Code && m.Code !== 'NoMeal') {
+      if (m && m.Code) {
+        const isNoMeal = String(m.Code).trim().toUpperCase() === 'NOMEAL' || String(m.Code).trim().toUpperCase() === 'NO_MEAL';
+        if (isNoMeal) return;
+
         const desc = String(m.AirlineDescription || m.Code).toUpperCase();
         const isVeg = desc.includes('VEG') || desc.includes('JAIN') || desc.includes('VEGAN') ||
           ['AVML', 'VJML', 'VGML', 'VLML', 'VOML', 'HNML', 'DBML', 'GFML', 'KSML', 'LCML', 'LFML', 'LSML'].includes(m.Code);
@@ -408,7 +619,7 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
           Code: m.Code,
           Description: m.Description,
           AirlineDescription: m.AirlineDescription || m.Code,
-          Quantity: m.Quantity,
+          Quantity: m.Quantity || 1,
           Price: Number(m.Price) || 0,
           Currency: m.Currency || 'INR',
           Origin: m.Origin,
@@ -493,17 +704,25 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
 
   readonly baggagePrice = computed(() => {
     const map = this.selectedBaggageMap();
-    return Object.values(map).reduce((sum, b) => sum + (b?.Price || 0), 0);
+    const retMap = this.selectedReturnBaggageMap();
+    const onSum = Object.values(map).reduce((sum, b: any) => sum + (b?.Price || 0), 0);
+    const retSum = Object.values(retMap).reduce((sum, b: any) => sum + (b?.Price || 0), 0);
+    return onSum + retSum;
   });
   readonly mealPrice = computed(() => {
     const map = this.selectedMealMap();
-    return Object.values(map).reduce((sum, m) => sum + (m?.Price || 0), 0);
+    const retMap = this.selectedReturnMealMap();
+    const onSum = Object.values(map).reduce((sum, m: any) => sum + (m?.Price || 0), 0);
+    const retSum = Object.values(retMap).reduce((sum, m: any) => sum + (m?.Price || 0), 0);
+    return onSum + retSum;
   });
   readonly selectedBaggageCount = computed(() => {
-    return Object.values(this.selectedBaggageMap()).filter(Boolean).length;
+    return Object.values(this.selectedBaggageMap()).filter(Boolean).length +
+      Object.values(this.selectedReturnBaggageMap()).filter(Boolean).length;
   });
   readonly selectedMealCount = computed(() => {
-    return Object.values(this.selectedMealMap()).filter(Boolean).length;
+    return Object.values(this.selectedMealMap()).filter(Boolean).length +
+      Object.values(this.selectedReturnMealMap()).filter(Boolean).length;
   });
   readonly servicesPrice = computed(() => {
     return this.selectedSpecialServices().reduce((sum, s) => sum + (s.Price || 0), 0);
@@ -530,6 +749,7 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     const qParams = this.route.snapshot.queryParamMap;
     const qKey = qParams.get('key');
     const qTraceId = qParams.get('traceId');
+    const qIsLcc = qParams.get('isLCC');
     const qReturnKey = qParams.get('returnKey');
     const qReturnTraceId = qParams.get('returnTraceId');
     const qPassengerKey = qParams.get('passengerKey');
@@ -552,13 +772,17 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       if (!activePayload.onwardKeys.traceId && qTraceId) {
         activePayload.onwardKeys.traceId = qTraceId;
       }
+      if (qIsLcc !== null && activePayload.onwardKeys) {
+        activePayload.onwardKeys.isLCC = qIsLcc === 'true';
+      }
       if (qReturnKey && (!activePayload.returnKeys || !activePayload.returnKeys.key)) {
         activePayload.returnKeys = {
           key: qReturnKey,
           traceId: qReturnTraceId || activePayload.onwardKeys.traceId,
           source_type: activePayload.onwardKeys.source_type || 'Tbo',
           origin: activePayload.onwardKeys.destination,
-          destination: activePayload.onwardKeys.origin
+          destination: activePayload.onwardKeys.origin,
+          isLCC: activePayload.onwardKeys.isLCC
         };
       }
       if (!activePayload.passengerDetails || activePayload.passengerDetails.length === 0) {
@@ -574,7 +798,8 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
           traceId: qTraceId || '',
           source_type: qParams.get('source') || 'Tbo',
           origin: qParams.get('origin') || 'DEL',
-          destination: qParams.get('dest') || 'BOM'
+          destination: qParams.get('dest') || 'BOM',
+          isLCC: qIsLcc !== null ? qIsLcc === 'true' : undefined
         },
         passengerDetails: pDetails
       };
@@ -584,7 +809,8 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
           traceId: qReturnTraceId || qTraceId || '',
           source_type: qParams.get('source') || 'Tbo',
           origin: qParams.get('dest') || 'BOM',
-          destination: qParams.get('origin') || 'DEL'
+          destination: qParams.get('origin') || 'DEL',
+          isLCC: qIsLcc !== null ? qIsLcc === 'true' : undefined
         };
       }
       this.ssrPayload.set(activePayload);
@@ -648,6 +874,70 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   }
 
   executeMakePriceRequest(payload: FlightSsrPayload): void {
+    if (!payload?.onwardKeys) {
+      return;
+    }
+
+    const currentFlight = this.flight();
+    const isUapi = this.isOnwardUapi();
+
+    // Verify whether the key is carried from /searchPrices:
+    // 1. It came from an explicit selected tier from searchPrices: this.selectedTier()?.key === payload.onwardKeys.key
+    // 2. OR it differs from the initial search option key (currentFlight?.trace_option) and is non-empty
+    const hasTierFromSearchPrices = Boolean(this.selectedTier()?.key && this.selectedTier()?.key === payload.onwardKeys.key);
+    const keyMatchesSearchResult = Boolean(currentFlight?.trace_option && payload.onwardKeys.key === currentFlight.trace_option);
+    const needsFreshSearchPrices = !hasTierFromSearchPrices && (keyMatchesSearchResult || !payload.onwardKeys.key || isUapi);
+
+    if (needsFreshSearchPrices && currentFlight) {
+      // Need to fetch fresh key, traceId and isLCC from /searchPrices API first!
+      this.flightService.fetchFlightPriceDetails(currentFlight).subscribe({
+        next: (priceResp) => {
+          if (priceResp && priceResp.status !== false && !priceResp.isSessionExpired) {
+            const firstTier = priceResp.fareTiers?.[0];
+            const freshKey = firstTier?.key || firstTier?.resultIndex || priceResp.key || priceResp.traceOption;
+            const freshTraceId = firstTier?.traceId || firstTier?.trace_id || priceResp.traceId || priceResp.tracePrice;
+            const tierSource = String(firstTier?.source || firstTier?.source_type || firstTier?._source || '').toUpperCase();
+            const tierIsUapi = tierSource ? tierSource.includes('UAPI') : isUapi;
+
+            const freshIsLCC = typeof firstTier?.isLCC === 'boolean'
+              ? firstTier.isLCC
+              : (typeof priceResp.isLCC === 'boolean' ? priceResp.isLCC : (tierIsUapi ? false : true));
+
+            if (freshKey) {
+              payload.onwardKeys.key = freshKey;
+            }
+            if (freshTraceId) {
+              payload.onwardKeys.traceId = freshTraceId;
+            }
+            payload.onwardKeys.isLCC = freshIsLCC;
+            payload.onwardKeys.source_type = tierIsUapi ? 'Uapi' : 'Tbo';
+
+            if (firstTier) {
+              this.selectedTier.set(firstTier);
+              this.flightService.setSelectedFareTier(firstTier);
+            }
+
+            this.ssrPayload.set({ ...payload });
+            this.flightService.setSsrPayload(payload);
+
+            this.dispatchMakePriceRequestCall(payload);
+          } else {
+            const msg = priceResp?.message || 'Session expired. Search again.';
+            this.triggerFareFailedModal(msg);
+          }
+        },
+        error: (err) => {
+          console.warn('Error fetching price details from searchPrices:', err);
+          this.triggerFareFailedModal('Session expired. Search again.');
+        }
+      });
+      return;
+    }
+
+    this.dispatchMakePriceRequestCall(payload);
+  }
+
+  dispatchMakePriceRequestCall(payload: FlightSsrPayload): void {
     if (!payload?.onwardKeys?.key) {
       return;
     }
@@ -671,6 +961,47 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
           return;
         }
 
+        const officialKeys = this.flightService.extractMakePriceKeys(response);
+        if (officialKeys?.traceId) {
+          this.flightService.setMakePriceKeys(officialKeys);
+          const currentGen = this.generatedKeys() || {};
+          const uapiPaxKeys = officialKeys.passengerKeys || [];
+
+          const updatedKeys = {
+            ...currentGen,
+            traceId: officialKeys.traceId,
+            onwardKey: officialKeys.key !== undefined ? officialKeys.key : currentGen.onwardKey,
+            bookingKey: officialKeys.key || officialKeys.traceId || currentGen.bookingKey,
+            isLCC: officialKeys.isLCC,
+            passengerKeys: uapiPaxKeys.length > 0 ? uapiPaxKeys : currentGen.passengerKeys
+          };
+          this.generatedKeys.set(updatedKeys);
+
+          if (uapiPaxKeys.length > 0) {
+            this.passengersArray.controls.forEach((ctrl, idx) => {
+              if (uapiPaxKeys[idx]) {
+                ctrl.patchValue({ passengerKey: uapiPaxKeys[idx] });
+              }
+            });
+            this.updateSsrPayloadWithCurrentPassengers();
+          }
+
+          const currentPayload = this.ssrPayload();
+          if (currentPayload && currentPayload.onwardKeys) {
+            const updatedPayload: FlightSsrPayload = {
+              ...currentPayload,
+              onwardKeys: {
+                ...currentPayload.onwardKeys,
+                traceId: officialKeys.traceId,
+                key: officialKeys.key !== undefined ? officialKeys.key : currentPayload.onwardKeys.key,
+                isLCC: officialKeys.isLCC,
+                source_type: this.isOnwardUapi() ? 'Uapi' : 'Tbo'
+              }
+            };
+            this.ssrPayload.set(updatedPayload);
+            this.flightService.setSsrPayload(updatedPayload);
+          }
+        }
         const onward = response?.onward || response?.data?.onward || response;
         const fq = onward?.FareQuote_Response || response?.FareQuote_Response;
         const segList = fq?.Results?.Segments?.[0];
@@ -821,6 +1152,56 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     this.selectBaggageForPax(this.activeBaggagePassengerIndex(), baggage);
   }
 
+  // TBO and UAPI Baggage Selection Handlers
+  onTboBaggageChanged(event: any): void {
+    if (event?.allBaggage) {
+      this.selectedBaggageMap.set(event.allBaggage);
+    }
+  }
+
+  onUapiBaggageChanged(event: any): void {
+    if (event?.allBaggage) {
+      this.selectedBaggageMap.set(event.allBaggage);
+    }
+  }
+
+  onReturnTboBaggageChanged(event: any): void {
+    if (event?.allBaggage) {
+      this.selectedReturnBaggageMap.set(event.allBaggage);
+    }
+  }
+
+  onReturnUapiBaggageChanged(event: any): void {
+    if (event?.allBaggage) {
+      this.selectedReturnBaggageMap.set(event.allBaggage);
+    }
+  }
+
+  // TBO and UAPI Meal Selection Handlers
+  onTboMealChanged(event: any): void {
+    if (event?.allMeals) {
+      this.selectedMealMap.set(event.allMeals);
+    }
+  }
+
+  onUapiMealChanged(event: any): void {
+    if (event?.allMeals) {
+      this.selectedMealMap.set(event.allMeals);
+    }
+  }
+
+  onReturnTboMealChanged(event: any): void {
+    if (event?.allMeals) {
+      this.selectedReturnMealMap.set(event.allMeals);
+    }
+  }
+
+  onReturnUapiMealChanged(event: any): void {
+    if (event?.allMeals) {
+      this.selectedReturnMealMap.set(event.allMeals);
+    }
+  }
+
   // Meal Selection Handlers (Integrated with reusable MealSelectionComponent)
   onMealSelectionChanged(event: {
     passengerIndex: number;
@@ -958,11 +1339,6 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!this.validatePassengerAndGstForms()) {
-      this.activeMainStep.set('review');
-      return;
-    }
-
     this.tabValidationMessage.set(null);
     this.updateSsrPayloadWithCurrentPassengers();
     this.activeMainStep.set('addons');
@@ -987,12 +1363,85 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     this.updateSsrPayloadWithCurrentPassengers();
 
     const payload = this.ssrPayload() || this.flightService.getSsrPayload();
+    const priceResp = this.priceRequestResponse() || this.flightService.getMakePriceRequestResponse();
+    const onwardPrice = priceResp?.onward || priceResp?.data?.onward || priceResp?.data || priceResp;
+    const isUapi = this.isOnwardUapi();
+
+    const officialKeys = this.flightService.getMakePriceKeys()
+      || this.flightService.extractMakePriceKeys(priceResp);
+
+    const makePriceTraceId = officialKeys?.traceId
+      || (isUapi ? '' : (this.generatedKeys()?.traceId || payload?.onwardKeys?.traceId || ''));
+    const makePriceKey = officialKeys ? officialKeys.key : (this.generatedKeys()?.onwardKey !== undefined ? this.generatedKeys().onwardKey : (payload?.onwardKeys?.key || ''));
+    const isLcc = officialKeys ? officialKeys.isLCC : (this.generatedKeys()?.isLCC !== undefined ? this.generatedKeys().isLCC : (payload?.onwardKeys?.isLCC ?? true));
+
+    let makePricePaxKeys: string[] = officialKeys?.passengerKeys || [];
+    if (makePricePaxKeys.length === 0) {
+      const optServices = onwardPrice?.priceRequestResponse?.AirPriceResult?.OptionalServices
+        || onwardPrice?.AirPriceResult?.OptionalServices
+        || priceResp?.AirPriceResult?.OptionalServices;
+      if (Array.isArray(optServices) && optServices.length > 0) {
+        makePricePaxKeys = optServices.map((p: any) => p?.Key || p?.BookingTravelerRef || p?.traveller?.[0]?.BookingTravelerRef).filter(Boolean);
+      }
+      if (makePricePaxKeys.length === 0) {
+        const pricingInfo = onwardPrice?.priceRequestResponse?.AirPriceResult?.AirPricingInfo
+          || onwardPrice?.AirPriceResult?.AirPricingInfo;
+        const infoList = Array.isArray(pricingInfo) ? pricingInfo : (pricingInfo ? [pricingInfo] : []);
+        infoList.forEach((info: any) => {
+          const pTypes = info?.['air:PassengerType'] || info?.PassengerType;
+          const pList = Array.isArray(pTypes) ? pTypes : (pTypes ? [pTypes] : []);
+          pList.forEach((pt: any) => {
+            const k = pt?.BookingTravelerRef || pt?.['$']?.BookingTravelerRef || pt?.Key || pt?.['$']?.Key;
+            if (k && !makePricePaxKeys.includes(k)) makePricePaxKeys.push(k);
+          });
+        });
+      }
+    }
+
+    const effectivePayload: FlightSsrPayload = {
+      ...(payload || {
+        onwardKeys: {
+          key: makePriceKey,
+          traceId: makePriceTraceId,
+          source_type: isUapi ? 'Uapi' : 'Tbo',
+          origin: this.flight()?.segments[0]?.departureAirport?.code || 'DEL',
+          destination: this.flight()?.segments[this.flight()!.segments.length - 1]?.arrivalAirport?.code || 'BOM'
+        },
+        passengerDetails: []
+      }),
+      onwardKeys: {
+        ...(payload?.onwardKeys || {
+          key: makePriceKey,
+          traceId: makePriceTraceId,
+          source_type: isUapi ? 'Uapi' : 'Tbo',
+          origin: this.flight()?.segments[0]?.departureAirport?.code || 'DEL',
+          destination: this.flight()?.segments[this.flight()!.segments.length - 1]?.arrivalAirport?.code || 'BOM'
+        }),
+        source_type: isUapi ? 'Uapi' : 'Tbo',
+        ...(makePriceTraceId ? { traceId: makePriceTraceId, key: makePriceKey, isLCC: isLcc } : {})
+      }
+    };
+    this.ssrPayload.set(effectivePayload);
+    this.flightService.setSsrPayload(effectivePayload);
+
+    const effectiveGeneratedKeys = {
+      ...(this.generatedKeys() || {}),
+      onwardKey: makePriceKey,
+      traceId: makePriceTraceId,
+      bookingKey: makePriceKey || makePriceTraceId || '',
+      isLCC: isLcc,
+      passengerKeys: makePricePaxKeys.length > 0 ? makePricePaxKeys : (this.generatedKeys()?.passengerKeys || payload?.passengerDetails?.map((p: any) => p.Key))
+    };
+    this.generatedKeys.set(effectiveGeneratedKeys);
+
     const selections = {
       seat: null,
       baggage: this.selectedBaggage(),
       meal: this.selectedMeal(),
       baggages: this.selectedBaggageMap(),
       meals: this.selectedMealMap(),
+      returnBaggages: this.selectedReturnBaggageMap(),
+      returnMeals: this.selectedReturnMealMap(),
       specialServices: this.selectedSpecialServices()
     };
     this.flightService.setSsrSelections(selections);
@@ -1012,8 +1461,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
 
     this.router.navigate(['/flights/passenger-details', this.flightId()], {
       state: {
-        ssrPayload: payload,
-        seatMapData: ssrData?.SeatDynamic ? ssrData : null,
+        ssrPayload: effectivePayload,
+        selectedTier: this.selectedTier() || this.flightService.getSelectedFareTier(),
+        seatMapData: ssrData?.SeatDynamic ? ssrData : (this.flightService.seatMapResponse() || null),
         flight: this.flight(),
         returnFlight: this.returnFlight(),
         selections,
@@ -1022,15 +1472,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         contactPhone: this.primaryContactPhone(),
         contactCountryCode: this.primaryCountryCode(),
         gstDetails: gstData,
-        generatedKeys: this.generatedKeys() || {
-          onwardKey: payload?.onwardKeys?.key,
-          traceId: payload?.onwardKeys?.traceId,
-          returnKey: payload?.returnKeys?.key,
-          returnTraceId: payload?.returnKeys?.traceId,
-          passengerDetails: payload?.passengerDetails,
-          passengerKeys: payload?.passengerDetails?.map((p: any) => p.Key)
-        },
-        passengerDetails: payload?.passengerDetails,
+        priceRequestResponse: priceResp,
+        generatedKeys: effectiveGeneratedKeys,
+        passengerDetails: effectivePayload.passengerDetails,
         pricing: {
           baseFare: this.baseFare(),
           taxes: this.taxes(),
@@ -1126,6 +1570,10 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       if (qTraceId) {
         cloned.tracePrice = qTraceId;
         cloned.traceSearch = qTraceId;
+      }
+      const qIsLcc = qParams.get('isLCC');
+      if (qIsLcc !== null) {
+        cloned.isLCC = qIsLcc === 'true';
       }
       this.flight.set(cloned);
       this.flightService.setSelectedFlight(cloned);

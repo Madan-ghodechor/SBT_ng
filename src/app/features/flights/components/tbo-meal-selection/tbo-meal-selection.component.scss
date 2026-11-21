@@ -1,0 +1,727 @@
+.tbo-meal-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+/* 1. Passenger Selector Strip */
+.passenger-selector-strip {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+
+  .strip-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+
+      .strip-icon {
+        font-size: 1.1rem;
+      }
+
+      .strip-title {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #1e293b;
+      }
+    }
+
+    .active-pax-indicator {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #64748b;
+      background: #f1f5f9;
+      padding: 0.25rem 0.65rem;
+      border-radius: 12px;
+    }
+  }
+
+  .passenger-pills-row {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+
+    &::-webkit-scrollbar {
+      height: 4px;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+  }
+
+  .pax-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.95rem;
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    min-width: 220px;
+    text-align: left;
+
+    &:hover {
+      border-color: #cbd5e1;
+      background: #f1f5f9;
+    }
+
+    &.active {
+      border-color: #3b82f6;
+      background: #eff6ff;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+    }
+
+    &.has-meal {
+      border-color: #10b981;
+      background: #f0fdf4;
+    }
+
+    &.active.has-meal {
+      border-color: #059669;
+      background: #ecfdf5;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+    }
+
+    .pax-pill-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .pax-avatar {
+      font-size: 1.2rem;
+    }
+
+    .pax-meta {
+      display: flex;
+      flex-direction: column;
+
+      strong {
+        font-size: 0.86rem;
+        color: #1e293b;
+      }
+
+      small {
+        font-size: 0.75rem;
+        color: #64748b;
+        margin-top: 0.1rem;
+
+        .meal-assigned-tag {
+          color: #059669;
+          font-weight: 600;
+          display: flex;
+          align-items: center;
+          gap: 0.3rem;
+        }
+
+        .no-meal-tag {
+          color: #94a3b8;
+        }
+      }
+    }
+
+    .btn-remove-pill-meal {
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #fee2e2;
+      color: #ef4444;
+      font-size: 0.7rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+
+      &:hover {
+        background: #fca5a5;
+        color: #b91c1c;
+      }
+    }
+  }
+}
+
+/* 2. Active Context Banner */
+.active-selection-banner {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 0.75rem 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+
+  .banner-left {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    .banner-icon {
+      font-size: 1.25rem;
+    }
+
+    .banner-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      font-size: 0.88rem;
+      color: #334155;
+
+      .sub-hint {
+        font-size: 0.78rem;
+        color: #64748b;
+      }
+
+      .selected-meal-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #065f46;
+        padding: 0.2rem 0.6rem;
+        border-radius: 8px;
+        font-size: 0.82rem;
+        margin-top: 0.25rem;
+
+        .meal-pill-price {
+          font-weight: 600;
+          color: #047857;
+        }
+
+        .btn-remove-active-meal {
+          background: transparent;
+          border: none;
+          color: #ef4444;
+          cursor: pointer;
+          font-weight: bold;
+          font-size: 0.8rem;
+          margin-left: 0.25rem;
+
+          &:hover {
+            color: #b91c1c;
+          }
+        }
+      }
+    }
+  }
+
+  .btn-apply-all {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: #dbeafe;
+      border-color: #93c5fd;
+    }
+  }
+}
+
+/* 3. Filter and Search Toolbar */
+.filters-search-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+
+  .diet-filter-tabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+
+    .filter-tab-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      .diet-tab-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+
+        &.veg {
+          background: #10b981;
+        }
+        &.non-veg {
+          background: #ef4444;
+        }
+        &.special {
+          background: #f59e0b;
+        }
+      }
+
+      .count-badge {
+        font-size: 0.72rem;
+        background: #f1f5f9;
+        color: #64748b;
+        padding: 0.1rem 0.4rem;
+        border-radius: 10px;
+      }
+
+      &:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+      }
+
+      &.active {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+
+        .count-badge {
+          background: rgba(255, 255, 255, 0.2);
+          color: #ffffff;
+        }
+      }
+    }
+  }
+
+  .search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 240px;
+
+    .search-icon {
+      position: absolute;
+      left: 0.75rem;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 0.45rem 2rem 0.45rem 2.2rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.2s ease;
+
+      &:focus {
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+      }
+    }
+
+    .btn-clear-search {
+      position: absolute;
+      right: 0.6rem;
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 0.75rem;
+
+      &:hover {
+        color: #475569;
+      }
+    }
+  }
+}
+
+/* 4. Meals Grid */
+.meals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.meal-card {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  }
+
+  &.veg-border:hover {
+    border-color: #86efac;
+  }
+
+  &.non-veg-border:hover {
+    border-color: #fca5a5;
+  }
+
+  &.selected {
+    border-color: #2563eb;
+    background: #f8faff;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+  }
+
+  .meal-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    .diet-type-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+
+      .diet-indicator-box {
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        &.veg {
+          border: 1.5px solid #16a34a;
+          .circle-dot {
+            width: 8px;
+            height: 8px;
+            background: #16a34a;
+            border-radius: 50%;
+          }
+        }
+
+        &.non-veg {
+          border: 1.5px solid #dc2626;
+          .circle-dot {
+            width: 8px;
+            height: 8px;
+            background: #dc2626;
+            border-radius: 50%;
+          }
+        }
+      }
+
+      .diet-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #475569;
+      }
+
+      .meal-code-pill {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #64748b;
+        background: #f1f5f9;
+        padding: 0.1rem 0.35rem;
+        border-radius: 4px;
+      }
+    }
+
+    .selection-checkbox {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: bold;
+      color: #ffffff;
+      transition: all 0.2s ease;
+
+      &.checked {
+        border-color: #2563eb;
+        background: #2563eb;
+      }
+    }
+  }
+
+  .meal-card-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+
+    .meal-icon-avatar {
+      font-size: 1.8rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .meal-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+
+      .meal-title {
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #1e293b;
+        line-height: 1.35;
+      }
+
+      .meal-sector {
+        margin: 0;
+        font-size: 0.75rem;
+        color: #64748b;
+      }
+    }
+  }
+
+  .meal-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 0.75rem;
+
+    .price-section {
+      display: flex;
+      flex-direction: column;
+
+      .meal-price {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #0f172a;
+      }
+
+      .price-hint {
+        font-size: 0.7rem;
+        color: #94a3b8;
+      }
+    }
+
+    .btn-select-meal {
+      padding: 0.4rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid #2563eb;
+      background: #ffffff;
+      color: #2563eb;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &.added {
+        background: #2563eb;
+        color: #ffffff;
+      }
+
+      &:hover:not(.added) {
+        background: #eff6ff;
+      }
+    }
+  }
+}
+
+/* Dietary Dots */
+.diet-dot,
+.diet-mini-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+
+  &.veg {
+    background: #16a34a;
+  }
+  &.non-veg {
+    background: #dc2626;
+  }
+}
+
+/* 5. Placeholder / Loading State */
+.no-meals-placeholder,
+.loading-state {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background: #f8fafc;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+
+  .placeholder-icon {
+    font-size: 2.5rem;
+    display: inline-block;
+    margin-bottom: 0.75rem;
+  }
+
+  h4 {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+    color: #334155;
+  }
+
+  p {
+    margin: 0 auto;
+    max-width: 480px;
+    font-size: 0.86rem;
+    color: #64748b;
+    line-height: 1.5;
+  }
+
+  .btn-reset-filters {
+    margin-top: 1rem;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    padding: 0.45rem 1rem;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: #dbeafe;
+    }
+  }
+
+  .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #e2e8f0;
+    border-top-color: #3b82f6;
+    border-radius: 50%;
+    margin: 0 auto 0.75rem;
+    animation: spin 0.8s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 6. Multi-Passenger Summary Strip */
+.meals-summary-bar {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.08);
+
+  .summary-left {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+
+    .summary-icon {
+      font-size: 1.5rem;
+    }
+
+    .summary-details {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+
+      strong {
+        font-size: 0.9rem;
+        color: #065f46;
+      }
+
+      .pax-meal-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+
+        .pax-tag {
+          background: #ffffff;
+          border: 1px solid #bbf7d0;
+          color: #047857;
+          font-size: 0.78rem;
+          font-weight: 600;
+          padding: 0.2rem 0.55rem;
+          border-radius: 6px;
+          display: flex;
+          align-items: center;
+          gap: 0.35rem;
+
+          .tag-price {
+            color: #059669;
+            margin-left: 0.15rem;
+          }
+        }
+      }
+    }
+  }
+
+  .summary-right {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+
+    .total-price-wrap {
+      display: flex;
+      flex-direction: column;
+      text-align: right;
+
+      .label {
+        font-size: 0.72rem;
+        color: #047857;
+        text-transform: uppercase;
+        font-weight: 600;
+      }
+
+      .amount {
+        font-size: 1.2rem;
+        font-weight: 800;
+        color: #065f46;
+      }
+    }
+
+    .btn-clear-all {
+      background: #ffffff;
+      border: 1px solid #f87171;
+      color: #dc2626;
+      padding: 0.4rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover {
+        background: #fef2f2;
+      }
+    }
+  }
+}

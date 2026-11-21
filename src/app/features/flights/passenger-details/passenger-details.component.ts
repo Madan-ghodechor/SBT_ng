@@ -11,10 +11,13 @@ import {
   SeatMapRequestPayload,
   SeatMapPassengerItem,
   SsrSeatItem,
-  GstDetails
+  GstDetails,
+  MakePriceKeys
 } from '../models/flight.model';
 import { BookingRequest } from '../../booking/models/booking.model';
 import { SeatMapComponent } from '../components/seat-map/seat-map.component';
+import { UapiSeatMapComponent } from '../components/uapi-seat-map/uapi-seat-map.component';
+import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 
 @Component({
@@ -26,6 +29,8 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
     FormsModule,
     JsonPipe,
     SeatMapComponent,
+    UapiSeatMapComponent,
+    PhoneInputComponent,
     CurrencyFormatPipe
   ],
   templateUrl: './passenger-details.component.html',
@@ -48,9 +53,10 @@ export class PassengerDetailsComponent implements OnInit {
   readonly backendPassengerKeys = signal<string[]>([]);
   readonly keyGenerationStatus = signal<string | null>(null);
   readonly ssrPayload = signal<FlightSsrPayload | null>(null);
+  readonly makePriceResponse = signal<any | null>(null);
 
-  // Stepper state: Defaults directly to Seat Selection since traveller details are gathered in Review Itinerary
-  readonly currentStep = signal<'passengers' | 'seats'>('seats');
+  // Stepper state: 'passengers' for entering details, 'seats' for interactive seat map
+  readonly currentStep = signal<'passengers' | 'seats'>('passengers');
 
   // Seat Map API State (POST https://www.nirixak.com/uapi/api/flights/seatMapRequest)
   readonly showSeatMapSection = signal<boolean>(false);
@@ -60,8 +66,166 @@ export class PassengerDetailsComponent implements OnInit {
   readonly showPayloadJson = signal<boolean>(false);
   readonly showResponseJson = signal<boolean>(false);
 
-  // Seat Assignments map (passengerIndex -> SsrSeatItem)
-  readonly assignedSeats = signal<Record<number, SsrSeatItem | null>>({});
+  readonly selectedTier = signal<any | null>(null);
+
+  readonly isUapi = computed<boolean>(() => {
+    // 1. Highest priority: Selected tier from searchPrices!
+    const tier = this.selectedTier() || this.flightService.getSelectedFareTier() || history.state?.selectedTier;
+    const tierSource = String(tier?.source || tier?.source_type || tier?._source || '').toUpperCase();
+    if (tierSource.includes('TBO')) {
+      return false;
+    }
+    if (tierSource.includes('UAPI')) {
+      return true;
+    }
+
+    // 2. Direct check: If source explicitly contains TBO in payload or flight, it is strictly TBO, NEVER UAPI
+    const rawSource = this.ssrPayload()?.onwardKeys?.source_type
+      || this.selectedFlight()?.source_type
+      || (this.selectedFlight() as any)?.source
+      || (this.selectedFlight() as any)?.supplier
+      || '';
+    const upperSource = String(rawSource).toUpperCase();
+    if (upperSource.includes('TBO')) {
+      return false;
+    }
+
+    // 3. Check for definitive TBO markers in responses (FlightSSR_Response, FareQuote_Response, SeatDynamic)
+    const sm = this.seatMapResponse();
+    const mp = this.makePriceResponse() || this.flightService.getMakePriceRequestResponse();
+    const historyPriceResp = history.state?.priceRequestResponse;
+
+    const hasTboMarkers = Boolean(
+      sm?.FlightSSR_Response ||
+      sm?.FareQuote_Response ||
+      sm?.SeatDynamic ||
+      sm?.onward?.FlightSSR_Response ||
+      sm?.onward?.FareQuote_Response ||
+      sm?.data?.FlightSSR_Response ||
+      sm?.data?.FareQuote_Response ||
+      mp?.FlightSSR_Response ||
+      mp?.FareQuote_Response ||
+      mp?.Response?.ResponseStatus ||
+      mp?.onward?.FlightSSR_Response ||
+      mp?.onward?.FareQuote_Response ||
+      mp?.data?.FlightSSR_Response ||
+      mp?.data?.FareQuote_Response ||
+      historyPriceResp?.FlightSSR_Response ||
+      historyPriceResp?.FareQuote_Response ||
+      historyPriceResp?.Response?.ResponseStatus ||
+      historyPriceResp?.onward?.FlightSSR_Response ||
+      historyPriceResp?.onward?.FareQuote_Response
+    );
+    if (hasTboMarkers) {
+      return false;
+    }
+
+    // 4. Check for definitive UAPI markers
+    const hasUapiMarkers = Boolean(
+      mp?.AirPriceResult ||
+      mp?.OptionalServices ||
+      mp?.priceRequestResponse?.AirPriceResult ||
+      mp?.priceRequestResponse?.OptionalServices ||
+      historyPriceResp?.AirPriceResult ||
+      historyPriceResp?.OptionalServices ||
+      historyPriceResp?.priceRequestResponse?.AirPriceResult ||
+      sm?.data?.onwards?.seatsData ||
+      sm?.onwards?.seatsData ||
+      sm?.data?.onward?.seatsData ||
+      sm?.onward?.seatsData ||
+      sm?.seatsData ||
+      sm?.UAPISeatMap ||
+      sm?.data?.UAPISeatMap
+    );
+    if (hasUapiMarkers) {
+      return true;
+    }
+
+    // 5. Check trace_option / key format
+    const keyStr = String(this.ssrPayload()?.onwardKeys?.key || (this.selectedFlight() as any)?.trace_option || '').toUpperCase();
+    if (keyStr.includes('[TBO]')) {
+      return false;
+    }
+    if (keyStr.includes('[UAPI]')) {
+      return true;
+    }
+
+    return upperSource.includes('UAPI') ||
+      upperSource.includes('ACH') ||
+      upperSource.includes('1G');
+  });
+
+  /**
+   * Evaluates whether real, bookable aircraft seats are actually available.
+   * If false, UI immediately renders "Seat Selection is Not Available" without loading or mock seats.
+   */
+  readonly hasSeatsAvailable = computed<boolean>(() => {
+    // If seatMap is actively loading via API (UAPI), don't declare unavailable yet
+    if (this.isSeatMapLoading()) return true;
+
+    const isUapi = this.isUapi();
+    const sm = this.seatMapResponse();
+    const mp = this.makePriceResponse() || this.flightService.getMakePriceRequestResponse();
+
+    if (isUapi) {
+      const seatsData = sm?.data?.onwards?.seatsData
+        || sm?.onwards?.seatsData
+        || sm?.data?.onward?.seatsData
+        || sm?.onward?.seatsData
+        || sm?.seatsData
+        || sm?.UAPISeatMap?.seatsData
+        || (sm?.Rows ? sm : null);
+
+      if (!seatsData) return false;
+
+      const rawRows = Array.isArray(seatsData.Rows) ? seatsData.Rows : (seatsData.Rows ? [seatsData.Rows] : []);
+      if (rawRows.length === 0) return false;
+
+      const firstTravellerWithSegs = rawRows.find((r: any) => Array.isArray(r?.Segments) && r.Segments.length > 0);
+      const segs: any[] = firstTravellerWithSegs?.Segments || (Array.isArray(seatsData.Segments) ? seatsData.Segments : []);
+      if (segs.length > 0) {
+        return segs.some((seg: any) => {
+          const rows = Array.isArray(seg?.Rows) ? seg.Rows : (Array.isArray(seg?.rows) ? seg.rows : []);
+          return rows.some((r: any) => {
+            const seats = r?.Seats || r?.seats || r?.Columns || r?.columns;
+            return Array.isArray(seats) && seats.length > 0;
+          });
+        });
+      }
+
+      return rawRows.some((r: any) => {
+        const seats = r?.Seats || r?.seats || r?.Columns || r?.columns;
+        return Array.isArray(seats) && seats.length > 0;
+      });
+    } else {
+      // TBO seat data check
+      const dynamicList = sm?.SeatDynamic
+        || sm?.FlightSSR_Response?.SeatDynamic
+        || sm?.onward?.FlightSSR_Response?.SeatDynamic
+        || sm?.data?.FlightSSR_Response?.SeatDynamic
+        || mp?.FlightSSR_Response?.SeatDynamic
+        || mp?.onward?.FlightSSR_Response?.SeatDynamic
+        || mp?.data?.FlightSSR_Response?.SeatDynamic;
+
+      if (!Array.isArray(dynamicList) || dynamicList.length === 0) return false;
+
+      return dynamicList.some((item: any) => {
+        const segSeats = Array.isArray(item?.SegmentSeat)
+          ? item.SegmentSeat
+          : (item?.SegmentSeat ? [item.SegmentSeat] : (item?.RowSeats ? [item] : []));
+        return segSeats.some((seg: any) => {
+          const rows = Array.isArray(seg?.RowSeats) ? seg.RowSeats : [];
+          return rows.some((r: any) => {
+            const seats = r?.Seats;
+            return Array.isArray(seats) && seats.some((s: any) => s?.Code && s?.Code !== 'NoSeat');
+          });
+        });
+      });
+    }
+  });
+
+  // Seat Assignments map (passengerIndex or `${segIdx}_${paxIdx}` -> Full raw seat object)
+  readonly assignedSeats = signal<Record<string | number, any | null>>({});
   readonly totalSeatCharges = signal<number>(0);
 
   // Primary Contact Info & GST Details
@@ -109,7 +273,7 @@ export class PassengerDetailsComponent implements OnInit {
         Email: val.email || this.passengerForm.get('contactEmail')?.value || '',
         PassportExpiry: val.passportExpiry || '',
         PassportNo: val.passportNumber || '',
-        selectedSeat: this.assignedSeats()[idx] || null
+        selectedSeat: this.assignedSeats()[idx] || this.assignedSeats()[`0_${idx}`] || null
       };
     });
   });
@@ -117,10 +281,14 @@ export class PassengerDetailsComponent implements OnInit {
   readonly flightMeta = computed(() => {
     const f = this.selectedFlight();
     const seg = f?.segments?.[0];
+    const lastSeg = f?.segments?.[f.segments.length - 1];
     return {
       airlineName: seg?.airlineName || 'IndiGo',
       flightNumber: seg?.flightNumber || '6E 955',
-      aircraft: seg?.aircraft || 'Airbus A320'
+      aircraft: seg?.aircraft || 'Airbus A320',
+      origin: seg?.departureAirport?.code || 'PNQ',
+      destination: lastSeg?.arrivalAirport?.code || 'DEL',
+      segments: f?.segments || []
     };
   });
 
@@ -143,6 +311,13 @@ export class PassengerDetailsComponent implements OnInit {
 
     if (navState.returnFlight) {
       this.returnFlight.set(navState.returnFlight);
+    }
+
+    // Hydrate selected price tier from searchPrices
+    const navTier = (navState.selectedTier as any) || this.flightService.getSelectedFareTier() || null;
+    if (navTier) {
+      this.selectedTier.set(navTier);
+      this.flightService.setSelectedFareTier(navTier);
     }
 
     if (navState.pricing) {
@@ -170,6 +345,10 @@ export class PassengerDetailsComponent implements OnInit {
       this.flightService.seatMapResponse.set(navState.seatMapData);
     }
 
+    if (navState.selections) {
+      this.flightService.setSsrSelections(navState.selections);
+    }
+
     // Hydrate contact info if carried from flight-details
     if (navState.contactEmail) {
       this.passengerForm.patchValue({ contactEmail: navState.contactEmail });
@@ -186,8 +365,69 @@ export class PassengerDetailsComponent implements OnInit {
       this.gstDetails.set(carriedGst);
     }
 
-    if (navState.generatedKeys?.bookingKey) {
-      this.bookingKey.set(navState.generatedKeys.bookingKey);
+    // Retrieve makePriceRequest response and official keys
+    const priceResp = navState.priceRequestResponse || this.flightService.getMakePriceRequestResponse() || this.flightService.makePriceRequestResponse();
+    if (priceResp) {
+      this.makePriceResponse.set(priceResp);
+    }
+
+    const isUapi = this.isUapi();
+    const tboSsr = priceResp?.onward?.FlightSSR_Response || priceResp?.FlightSSR_Response || priceResp?.data?.FlightSSR_Response;
+    if (!isUapi) {
+      if (tboSsr?.SeatDynamic && Array.isArray(tboSsr.SeatDynamic) && tboSsr.SeatDynamic.length > 0) {
+        this.flightService.seatMapResponse.set(tboSsr);
+      } else {
+        this.flightService.seatMapResponse.set(null);
+      }
+      this.flightService.isSeatMapLoading.set(false);
+    } else {
+      if (navState.seatMapData) {
+        this.flightService.seatMapResponse.set(navState.seatMapData);
+      } else {
+        this.flightService.seatMapResponse.set(null);
+      }
+    }
+
+    const officialKeys = this.flightService.getMakePriceKeys()
+      || this.flightService.extractMakePriceKeys(priceResp)
+      || this.flightService.extractMakePriceKeys(navState.priceRequestResponse);
+
+    if (officialKeys?.traceId) {
+      this.flightService.setMakePriceKeys(officialKeys);
+    }
+
+    const makePriceTraceId = officialKeys?.traceId
+      || (isUapi ? '' : (navState.generatedKeys?.traceId || this.ssrPayload()?.onwardKeys?.traceId || ''));
+
+    const makePriceKey = officialKeys ? officialKeys.key : (navState.generatedKeys?.onwardKey !== undefined
+      ? navState.generatedKeys.onwardKey
+      : (this.ssrPayload()?.onwardKeys?.key || ''));
+
+    const isLcc = officialKeys ? officialKeys.isLCC : (navState.generatedKeys?.isLCC !== undefined
+      ? navState.generatedKeys.isLCC
+      : (this.ssrPayload()?.onwardKeys?.isLCC ?? true));
+
+    // Extract makePriceRequest passenger keys directly from makePriceRequest response
+    const makePricePaxKeys = officialKeys?.passengerKeys || this.getMakePricePassengerKeys();
+
+    if (makePriceTraceId) {
+      const currentSsr = this.ssrPayload();
+      if (currentSsr && currentSsr.onwardKeys) {
+        this.ssrPayload.set({
+          ...currentSsr,
+          onwardKeys: {
+            ...currentSsr.onwardKeys,
+            traceId: makePriceTraceId,
+            key: makePriceKey,
+            isLCC: isLcc,
+            source_type: isUapi ? 'Uapi' : 'Tbo'
+          }
+        });
+      }
+    }
+
+    if (makePriceKey || navState.generatedKeys?.bookingKey) {
+      this.bookingKey.set(makePriceKey || navState.generatedKeys?.bookingKey);
     }
 
     const carriedPassengers = navState.passengers;
@@ -198,7 +438,10 @@ export class PassengerDetailsComponent implements OnInit {
       const carriedKeys: string[] = [];
 
       carriedPassengers.forEach((p: any, idx: number) => {
-        const key = p.passengerKey || carriedPassengerDetails?.[idx]?.Key || '';
+        const key = makePricePaxKeys[idx]
+          || p.passengerKey
+          || carriedPassengerDetails?.[idx]?.Key
+          || '';
         if (key) {
           carriedKeys.push(key);
         }
@@ -224,20 +467,53 @@ export class PassengerDetailsComponent implements OnInit {
         this.keysLoaded.set(true);
       }
 
-      // If all passengers have valid names and contact info is complete, proceed directly to seat map
-      if (this.passengerForm.valid) {
+      // Check if all passengers have valid names and primary contact info is complete
+      const allFilled = this.passengersArray.controls.every(c =>
+        c.get('firstName')?.value?.trim() &&
+        c.get('lastName')?.value?.trim() &&
+        c.get('firstName')?.valid &&
+        c.get('lastName')?.valid
+      );
+      const emailValid = !this.passengerForm.get('contactEmail')?.invalid && !!this.passengerForm.get('contactEmail')?.value;
+      const phoneValid = !!this.primaryContactPhone();
+
+      if (allFilled && emailValid && phoneValid && this.passengerForm.valid) {
+        this.currentStep.set('seats');
         this.proceedToSeatMap();
         return;
+      } else {
+        this.currentStep.set('passengers');
       }
+    } else if (makePricePaxKeys.length > 0) {
+      this.currentStep.set('passengers');
+      this.backendPassengerKeys.set(makePricePaxKeys);
+      this.keysLoaded.set(true);
+      makePricePaxKeys.forEach((key, idx) => {
+        if (this.passengersArray.at(idx)) {
+          this.passengersArray.at(idx).patchValue({ passengerKey: key });
+        } else {
+          this.passengersArray.push(this.createPassengerGroup('ADULT', key));
+        }
+      });
     } else if (Array.isArray(carriedPassengerDetails) && carriedPassengerDetails.length > 0) {
+      this.currentStep.set('passengers');
       const keys = carriedPassengerDetails.map((p: any) => p.Key).filter(Boolean);
       if (keys.length > 0) {
         this.backendPassengerKeys.set(keys);
         this.keysLoaded.set(true);
       }
+    } else {
+      this.currentStep.set('passengers');
     }
 
-    // Call backend API oninit for unique passenger keys if not already carried
+    if (isUapi) {
+      // For UAPI, keys are strictly from makePriceRequest. Never call /generateKeys!
+      this.keysLoaded.set(true);
+      this.keyGenerationStatus.set(`Using official keys from makePriceRequest (TraceId: ${makePriceTraceId})`);
+      return;
+    }
+
+    // Call backend API oninit for unique passenger keys only for non-UAPI flights if not already carried
     this.loadPassengerKeysFromApi();
   }
 
@@ -316,26 +592,165 @@ export class PassengerDetailsComponent implements OnInit {
   }
 
   /**
+   * Retrieves official passenger keys strictly originating from the makePriceRequest session.
+   * Eliminates random generated keys and fallback dummies.
+   */
+  getMakePricePassengerKeys(): string[] {
+    const priceResp = this.makePriceResponse()
+      || this.flightService.getMakePriceRequestResponse()
+      || this.flightService.makePriceRequestResponse();
+    const onwardPrice = priceResp?.onward || priceResp?.data?.onward || priceResp?.data || priceResp;
+
+    const keys: string[] = [];
+
+    // 1. From onwardPrice.passengerDetails or priceResp.passengerDetails
+    const pDetails = onwardPrice?.passengerDetails || priceResp?.passengerDetails || priceResp?.data?.passengerDetails;
+    if (Array.isArray(pDetails) && pDetails.length > 0) {
+      pDetails.forEach((p: any) => {
+        const k = p?.Key || p?.key;
+        if (k && !keys.includes(k)) keys.push(k);
+      });
+      if (keys.length > 0) return keys;
+    }
+
+    // 2. From OptionalServices BookingTravelerRef
+    const optServices = onwardPrice?.priceRequestResponse?.AirPriceResult?.OptionalServices
+      || onwardPrice?.AirPriceResult?.OptionalServices
+      || priceResp?.AirPriceResult?.OptionalServices
+      || onwardPrice?.OptionalServices
+      || onwardPrice?.Optional_services;
+    if (Array.isArray(optServices) && optServices.length > 0) {
+      optServices.forEach((p: any) => {
+        const k = p?.Key || p?.BookingTravelerRef || p?.traveller?.[0]?.BookingTravelerRef || p?.ServiceData?.['$']?.BookingTravelerRef;
+        if (k && !keys.includes(k)) keys.push(k);
+      });
+      if (keys.length > 0) return keys;
+    }
+
+    // 3. From AirPricingInfo PassengerType BookingTravelerRef
+    const pricingInfo = onwardPrice?.priceRequestResponse?.AirPriceResult?.AirPricingInfo
+      || onwardPrice?.AirPriceResult?.AirPricingInfo
+      || priceResp?.AirPriceResult?.AirPricingInfo
+      || onwardPrice?.AirPricingInfo;
+    const infoList = Array.isArray(pricingInfo) ? pricingInfo : (pricingInfo ? [pricingInfo] : []);
+    infoList.forEach((info: any) => {
+      const pTypes = info?.['air:PassengerType'] || info?.PassengerType;
+      const pList = Array.isArray(pTypes) ? pTypes : (pTypes ? [pTypes] : []);
+      pList.forEach((pt: any) => {
+        const k = pt?.BookingTravelerRef || pt?.['$']?.BookingTravelerRef || pt?.Key || pt?.['$']?.Key;
+        if (k && !keys.includes(k)) keys.push(k);
+      });
+    });
+    if (keys.length > 0) return keys;
+
+    // 4. From history.state generatedKeys.passengerKeys
+    if (Array.isArray(history.state?.generatedKeys?.passengerKeys) && history.state.generatedKeys.passengerKeys.length > 0) {
+      return history.state.generatedKeys.passengerKeys.filter(Boolean);
+    }
+
+    // 5. From history.state passengerDetails
+    if (Array.isArray(history.state?.passengerDetails) && history.state.passengerDetails.length > 0) {
+      const stateKeys = history.state.passengerDetails.map((p: any) => p?.Key).filter(Boolean);
+      if (stateKeys.length > 0) return stateKeys;
+    }
+
+    // 6. From current ssrPayload passengerDetails (sent to makePriceRequest)
+    const ssrPax = this.ssrPayload()?.passengerDetails;
+    if (Array.isArray(ssrPax) && ssrPax.length > 0) {
+      const ssrKeys = ssrPax.map((p: any) => p?.Key).filter(Boolean);
+      if (ssrKeys.length > 0) return ssrKeys;
+    }
+
+    // 7. From backendPassengerKeys signal
+    if (this.backendPassengerKeys().length > 0) {
+      return this.backendPassengerKeys();
+    }
+
+    return [];
+  }
+
+  /**
    * Called to request the seat map from the API:
    * POST https://www.nirixak.com/uapi/api/flights/seatMapRequest
-   * Pre-requisite: First take passenger details (Prefix, First, Last, Email, ContactNo with Phone Lib, Gender, DOB)
-   * Then advance stepper to Seat Selection and call the live seat map API.
+   * STRICTLY passes the key, traceId, isLCC, and passenger keys from makePriceRequest!
+   * NEVER sends keys or traceId from searchPrices!
    */
   proceedToSeatMap(): void {
-    if (this.passengerForm.invalid) {
+    if (this.passengerForm.invalid || !this.primaryContactPhone()) {
       this.passengerForm.markAllAsTouched();
       return;
     }
 
     const formVal = this.passengerForm.value;
     const cleanPrimaryPhone = `${this.primaryCountryCode()}${this.primaryContactPhone()}`.replace(/\D/g, '') || '919191919399';
+    const isUapi = this.isUapi();
 
-    // Construct the exact payload requested for seatMapRequest
+    if (!isUapi) {
+      // Strictly TBO: All SSR data (SeatDynamic, Meal, Baggage) is already returned in makePriceRequest!
+      // NEVER set isSeatMapLoading to true and NEVER call seatMapRequest API!
+      this.flightService.isSeatMapLoading.set(false);
+      this.showSeatMapSection.set(true);
+      this.currentStep.set('seats');
+
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    // 1. Retrieve the official makePriceRequest keys (strictly from makePriceRequest for UAPI!)
+    let officialKeys = this.flightService.getMakePriceKeys()
+      || this.flightService.extractMakePriceKeys(this.makePriceResponse())
+      || this.flightService.extractMakePriceKeys(this.flightService.getMakePriceRequestResponse())
+      || this.flightService.extractMakePriceKeys(history.state?.priceRequestResponse);
+
+    // If UAPI and officialKeys are missing, invoke makePriceRequest first to get the official traceId!
+    if (isUapi && (!officialKeys || !officialKeys.traceId)) {
+      console.warn('⚠️ [seatMapRequest] Official makePriceRequest keys not present in state. Calling makePriceRequest first to get official traceId...');
+      const ssrPayload = this.ssrPayload() || this.flightService.getSsrPayload();
+      if (ssrPayload) {
+        this.flightService.makePriceRequest(ssrPayload).subscribe({
+          next: (freshPriceResp) => {
+            const freshKeys = this.flightService.extractMakePriceKeys(freshPriceResp);
+            if (freshKeys?.traceId) {
+              this.flightService.setMakePriceKeys(freshKeys);
+              this.makePriceResponse.set(freshPriceResp);
+              this.dispatchSeatMapCallWithKeys(freshKeys, cleanPrimaryPhone, formVal);
+            } else {
+              console.error('❌ [seatMapRequest] makePriceRequest failed to return official traceId:', freshPriceResp);
+            }
+          },
+          error: (err) => {
+            console.error('❌ [seatMapRequest] Error calling makePriceRequest before seatMapRequest:', err);
+          }
+        });
+        return;
+      }
+    }
+
+    const keysToUse: MakePriceKeys = officialKeys || {
+      traceId: !isUapi ? String(history.state?.generatedKeys?.traceId || this.ssrPayload()?.onwardKeys?.traceId || '') : '',
+      key: !isUapi ? String(history.state?.generatedKeys?.onwardKey || this.ssrPayload()?.onwardKeys?.key || '') : '',
+      isLCC: typeof this.ssrPayload()?.onwardKeys?.isLCC === 'boolean' ? Boolean(this.ssrPayload()!.onwardKeys.isLCC) : true,
+      passengerKeys: this.getMakePricePassengerKeys()
+    };
+
+    this.dispatchSeatMapCallWithKeys(keysToUse, cleanPrimaryPhone, formVal);
+  }
+
+  private dispatchSeatMapCallWithKeys(
+    keys: MakePriceKeys,
+    cleanPrimaryPhone: string,
+    formVal: any
+  ): void {
+    const isUapi = this.isUapi();
+    const effectivePaxKeys = keys.passengerKeys || this.getMakePricePassengerKeys();
+
     const payload: SeatMapRequestPayload = {
       onwardKeys: {
-        key: this.ssrPayload()?.onwardKeys?.key || 'aXoTtGsCuDKA0oYcCOAAAA==',
-        traceId: this.ssrPayload()?.onwardKeys?.traceId || '6ee1a862-20ae-4531-9a0f-ec99aa0225f9',
-        isLCC: this.ssrPayload()?.onwardKeys?.isLCC !== false
+        key: keys.key,
+        traceId: keys.traceId,
+        isLCC: keys.isLCC
       },
       passengerDetails: this.passengersArray.controls.map((ctrl, idx) => {
         const p = ctrl.value;
@@ -346,9 +761,14 @@ export class PassengerDetailsComponent implements OnInit {
           ? `${p.countryCode || this.primaryCountryCode()}${p.contactNo}`.replace(/\D/g, '')
           : cleanPrimaryPhone;
 
+        const passengerKey = effectivePaxKeys[idx]
+          || p.passengerKey
+          || this.backendPassengerKeys()[idx]
+          || '';
+
         return {
-          Code: 'ADT',
-          Key: p.passengerKey || this.backendPassengerKeys()[idx] || 'qfqMC1PXSBsqh0ln2TYAAA==',
+          Code: p.type === 'CHILD' || p.type === 'CNN' ? 'CNN' : (p.type === 'INFANT' || p.type === 'INF' ? 'INF' : 'ADT'),
+          Key: passengerKey,
           Prefix: p.title || 'Mr',
           First: p.firstName,
           Last: p.lastName,
@@ -362,24 +782,35 @@ export class PassengerDetailsComponent implements OnInit {
       })
     };
 
+    console.log('✈️ [seatMapRequest] DISPATCHING with official makePriceRequest keys:', {
+      traceId: payload.onwardKeys.traceId,
+      key: payload.onwardKeys.key,
+      isLCC: payload.onwardKeys.isLCC,
+      passengerCount: payload.passengerDetails?.length
+    });
+
     this.seatMapPayload.set(payload);
     this.showSeatMapSection.set(true);
     this.currentStep.set('seats');
 
-    // Check if seats are already available from TBO makePriceRequest
+    // Check if seats are already available from TBO makePriceRequest or previous call
     const existingSeats = this.flightService.seatMapResponse();
     const hasExistingSeatDynamic = existingSeats?.SeatDynamic ||
       existingSeats?.onward?.FlightSSR_Response?.SeatDynamic ||
-      existingSeats?.FlightSSR_Response?.SeatDynamic;
+      existingSeats?.FlightSSR_Response?.SeatDynamic ||
+      existingSeats?.seatsData ||
+      existingSeats?.onwards?.seatsData ||
+      existingSeats?.data?.onwards?.seatsData ||
+      existingSeats?.UAPISeatMap;
 
-    const rawSource = this.ssrPayload()?.onwardKeys?.source_type || this.selectedFlight()?.source_type || '';
-    const isUapi = String(rawSource).toUpperCase().includes('UAPI');
-
-    // Only make the live POST /seatMapRequest call if it's UAPI or if TBO did not return SeatDynamic
-    if (isUapi || !hasExistingSeatDynamic) {
+    // seatMapRequest API is strictly for UAPI flights. Never call it for TBO flights!
+    if (isUapi) {
       this.flightService.seatMapRequest(payload).subscribe({
         next: (response) => {
-          // SeatMapComponent will automatically pick up seatMapResponse from flightService
+          console.log('✈️ [seatMapRequest] Received response:', response);
+        },
+        error: (err) => {
+          console.error('❌ [seatMapRequest] Error received:', err);
         }
       });
     }
@@ -390,7 +821,10 @@ export class PassengerDetailsComponent implements OnInit {
   }
 
   backToPassengers(): void {
-    this.backToFlightDetails(true);
+    this.currentStep.set('passengers');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   backToFlightDetails(openAddons = true): void {
@@ -420,11 +854,19 @@ export class PassengerDetailsComponent implements OnInit {
   }
 
   onPrevStep(): void {
-    this.backToFlightDetails(true);
+    if (this.currentStep() === 'seats') {
+      this.backToPassengers();
+    } else {
+      this.backToFlightDetails(true);
+    }
   }
 
   onNextStep(): void {
-    this.proceedToBooking();
+    if (this.currentStep() === 'passengers') {
+      this.proceedToSeatMap();
+    } else {
+      this.proceedToBooking();
+    }
   }
 
   openSeatMap(): void {
@@ -433,8 +875,9 @@ export class PassengerDetailsComponent implements OnInit {
 
   onSeatSelectionChanged(event: {
     passengerIndex: number;
-    seat: SsrSeatItem | null;
-    allSeats: Record<number, SsrSeatItem | null>;
+    segmentIndex?: number;
+    seat: any | null;
+    allSeats: Record<string | number, any | null>;
     totalSeatPrice: number;
   }): void {
     this.assignedSeats.set(event.allSeats);
@@ -468,7 +911,7 @@ export class PassengerDetailsComponent implements OnInit {
 
     const formVal = this.passengerForm.value;
     const cleanPrimaryPhone = `${this.primaryCountryCode()}${this.primaryContactPhone()}`.replace(/\D/g, '') || '918600692219';
-    const ssrSelections = this.flightService.getSsrSelections();
+    const ssrSelections = this.flightService.getSsrSelections() || history.state?.selections;
 
     const selectedFl = this.selectedFlight();
     const seg = selectedFl?.segments?.[0];
@@ -545,11 +988,16 @@ export class PassengerDetailsComponent implements OnInit {
       const formattedPhone = rawPhone.startsWith('+') ? rawPhone : (rawPhone.startsWith('91') ? `+${rawPhone}` : `+91${rawPhone}`);
       const email = p.email || formVal.contactEmail || 'flight@cotrav.co';
 
-      const assignedSeat = this.assignedSeats()[idx] || null;
-      const assignedBaggage = ssrSelections?.baggages?.[idx] || null;
-      const assignedMeal = ssrSelections?.meals?.[idx] || null;
+      const assignedSeat = this.assignedSeats()[idx] || this.assignedSeats()[`0_${idx}`] || null;
+      const assignedBaggage = ssrSelections?.baggages?.[idx] || (idx === 0 ? ssrSelections?.baggage : null) || null;
+      const assignedMeal = ssrSelections?.meals?.[idx] || (idx === 0 ? ssrSelections?.meal : null) || null;
 
-      const seatDynamic = assignedSeat ? [{
+      const hasRealSeat = assignedSeat
+        && assignedSeat.Code
+        && String(assignedSeat.Code).trim().toUpperCase() !== 'NOSEAT'
+        && String(assignedSeat.Code).trim().toUpperCase() !== 'NO_SEAT';
+
+      const seatDynamic = hasRealSeat ? [{
         AirlineCode: assignedSeat.AirlineCode || seg?.airlineCode || 'IX',
         FlightNumber: assignedSeat.FlightNumber || seg?.flightNumber || '2874',
         CraftType: assignedSeat.CraftType || seg?.aircraft || '7M8',
@@ -568,7 +1016,12 @@ export class PassengerDetailsComponent implements OnInit {
         Price: assignedSeat.Price || 0
       }] : [];
 
-      const baggage = assignedBaggage ? [{
+      const hasRealBaggage = assignedBaggage
+        && String(assignedBaggage.Code || '').trim().toUpperCase() !== 'NOBAGGAGE'
+        && String(assignedBaggage.Code || '').trim().toUpperCase() !== 'NO_BAGGAGE'
+        && Number(assignedBaggage.Weight || 0) > 0;
+
+      const baggage = hasRealBaggage ? [{
         AirlineCode: assignedBaggage.AirlineCode || seg?.airlineCode || 'IX',
         FlightNumber: assignedBaggage.FlightNumber || seg?.flightNumber || '2874',
         WayType: assignedBaggage.WayType ?? 1,
@@ -581,19 +1034,41 @@ export class PassengerDetailsComponent implements OnInit {
         Destination: assignedBaggage.Destination || lastSeg?.arrivalAirport?.code || 'BLR'
       }] : [];
 
-      const mealDynamic = assignedMeal ? [{
-        AirlineCode: assignedMeal.AirlineCode || seg?.airlineCode || 'IX',
-        FlightNumber: assignedMeal.FlightNumber || seg?.flightNumber || '2874',
-        WayType: assignedMeal.WayType ?? 1,
+      const hasRealMeal = assignedMeal
+        && assignedMeal.Code
+        && String(assignedMeal.Code).trim().toUpperCase() !== 'NOMEAL'
+        && String(assignedMeal.Code).trim().toUpperCase() !== 'NO_MEAL';
+
+      const priceResp = this.makePriceResponse() || this.flightService.getMakePriceRequestResponse() || this.flightService.makePriceRequestResponse();
+      const ssr = priceResp?.onward?.FlightSSR_Response || priceResp?.FlightSSR_Response || priceResp?.data?.FlightSSR_Response;
+      const rawMealList = ssr?.MealDynamic?.[0] || ssr?.MealDynamic || [];
+      const ssrNoMeal = Array.isArray(rawMealList) ? rawMealList.find((m: any) => String(m?.Code).trim().toLowerCase() === 'nomeal') : null;
+
+      const mealDynamic = hasRealMeal ? [{
+        AirlineCode: assignedMeal.AirlineCode || seg?.airlineCode || 'SG',
+        FlightNumber: assignedMeal.FlightNumber || seg?.flightNumber || '612',
+        WayType: assignedMeal.WayType ?? 2,
         Code: assignedMeal.Code,
         Description: assignedMeal.Description ?? 2,
         AirlineDescription: assignedMeal.AirlineDescription || assignedMeal.Code,
-        Quantity: assignedMeal.Quantity ?? 1,
+        Quantity: Number(assignedMeal.Quantity) || 1,
         Currency: assignedMeal.Currency || 'INR',
         Price: assignedMeal.Price || 0,
-        Origin: assignedMeal.Origin || seg?.departureAirport?.code || 'PNQ',
-        Destination: assignedMeal.Destination || lastSeg?.arrivalAirport?.code || 'BLR'
-      }] : [];
+        Origin: assignedMeal.Origin || seg?.departureAirport?.code || 'DEL',
+        Destination: assignedMeal.Destination || lastSeg?.arrivalAirport?.code || 'BOM'
+      }] : [{
+        AirlineCode: ssrNoMeal?.AirlineCode || seg?.airlineCode || 'SG',
+        FlightNumber: ssrNoMeal?.FlightNumber || seg?.flightNumber || '612',
+        WayType: ssrNoMeal?.WayType ?? 2,
+        Code: ssrNoMeal?.Code || 'NoMeal',
+        Description: ssrNoMeal?.Description ?? 2,
+        AirlineDescription: ssrNoMeal?.AirlineDescription || '',
+        Quantity: 0,
+        Currency: ssrNoMeal?.Currency || 'INR',
+        Price: 0,
+        Origin: ssrNoMeal?.Origin || seg?.departureAirport?.code || 'DEL',
+        Destination: ssrNoMeal?.Destination || lastSeg?.arrivalAirport?.code || 'BOM'
+      }];
 
       return {
         source_type: 'Tbo',
@@ -646,31 +1121,244 @@ export class PassengerDetailsComponent implements OnInit {
       || (this.ssrPayload()?.onwardKeys as any)?.TraceId
       || 'af58204e-d189-4a1f-abe9-361274b90ffc';
 
-    // 3. Exact TBO Root Payload Structure
-    const fullBookingPayload: any = {
-      passengerDetails,
-      onwardKeys: {
-        source_type: this.ssrPayload()?.onwardKeys?.source_type || 'Tbo',
-        TraceId: traceId,
-        isLCC: isLccFlight,
-        ResultIndex: resultIndex,
-        Passengers: onwardPassengers
-      }
-    };
+    // Check if supplier is UAPI
+    const isUapi = this.isUapi();
 
-    if (this.returnFlight() || this.ssrPayload()?.returnKeys) {
-      fullBookingPayload.returnKeys = {
-        source_type: this.ssrPayload()?.returnKeys?.source_type || 'Tbo',
-        TraceId: this.ssrPayload()?.returnKeys?.traceId || (this.ssrPayload()?.returnKeys as any)?.TraceId || traceId,
-        isLCC: this.ssrPayload()?.returnKeys?.isLCC !== false,
-        ResultIndex: this.ssrPayload()?.returnKeys?.key || resultIndex,
-        Passengers: onwardPassengers
+    let fullBookingPayload: any;
+
+    if (isUapi) {
+      const priceResp = this.makePriceResponse() || this.flightService.getMakePriceRequestResponse() || this.flightService.makePriceRequestResponse();
+      const onwardPrice = priceResp?.onward || priceResp?.data?.onward || priceResp?.data || priceResp;
+
+      // Extract official makePriceRequest traceId, key & isLCC for UAPI
+      const officialBookingKeys = this.flightService.getMakePriceKeys()
+        || this.flightService.extractMakePriceKeys(this.makePriceResponse());
+
+      const uapiTraceId = officialBookingKeys?.traceId
+        || onwardPrice?.traceId
+        || this.ssrPayload()?.onwardKeys?.traceId
+        || (this.ssrPayload()?.onwardKeys as any)?.TraceId
+        || traceId;
+
+      const uapiKey = officialBookingKeys ? officialBookingKeys.key
+        : (onwardPrice?.key !== undefined
+            ? onwardPrice.key
+            : (this.ssrPayload()?.onwardKeys?.key || ''));
+
+      const isLccFlight = officialBookingKeys ? officialBookingKeys.isLCC
+        : (onwardPrice?.isLCC !== undefined
+            ? onwardPrice.isLCC
+            : (this.ssrPayload()?.onwardKeys?.isLCC ?? true));
+
+      // Extract official passenger keys from makePriceRequest response
+      const makePricePaxKeys = officialBookingKeys?.passengerKeys || this.getMakePricePassengerKeys();
+
+      // 1. UAPI Passenger Details format (exact schema: Key, Code, Prefix, First, Last, Gender, Number, EmailID, Dob, Age, PassportNo, PassportExpiry, Address1, Address2, City)
+      const uapiPassengerDetails = formVal.passengers.map((p: any, idx: number) => {
+        const pKey = makePricePaxKeys[idx]
+          || p.passengerKey
+          || this.backendPassengerKeys()[idx]
+          || '';
+        const isChild = p.type === 'CHILD' || p.type === 'CNN' || p.type === 'CHD';
+        const isInfant = p.type === 'INFANT' || p.type === 'INF';
+        const pCode = isChild ? 'CHD' : (isInfant ? 'INF' : 'ADT');
+        const isFemale = p.gender === 'Female' || p.gender === 'F' || p.gender === 2 || p.title === 'Mrs' || p.title === 'Ms';
+        const pGender = isFemale ? 'F' : 'M';
+
+        let dob = p.dateOfBirth || '2002-12-04';
+        if (!dob.includes('T')) {
+          dob = `${dob}T00:00:00`;
+        }
+        const age = Number(this.calculateAge(dob)) || 25;
+
+        const rawPhone = p.contactNo ? `${p.countryCode || this.primaryCountryCode()}${p.contactNo}`.replace(/\D/g, '') : cleanPrimaryPhone;
+        const phoneDigits = rawPhone.replace(/\D/g, '');
+        const number = phoneDigits.length > 10 && phoneDigits.startsWith('91') ? phoneDigits.substring(2) : phoneDigits;
+        const email = p.email || formVal.contactEmail || 'flight@cotrav.co';
+
+        return {
+          Key: pKey,
+          Code: pCode,
+          Prefix: p.title || (isFemale ? 'Mrs' : 'Mr'),
+          First: p.firstName || '',
+          Last: p.lastName || '',
+          Gender: pGender,
+          Number: number,
+          EmailID: email,
+          Dob: dob,
+          Age: age,
+          PassportNo: p.passportNumber || '',
+          PassportExpiry: p.passportExpiry || '',
+          Address1: p.address1 || 'NA',
+          Address2: p.address2 || 'NA',
+          City: p.city || 'NA'
+        };
+      });
+
+      // 2. UAPI Optional_services array: [{ service_traceId, service_index }]
+      const uapiOptionalServices: Array<{ service_traceId: string; service_index: string }> = [];
+
+      // Baggages (Onward & Return)
+      const bagMap = ssrSelections?.baggages || {};
+      Object.values(bagMap).forEach((bag: any) => {
+        if (bag) {
+          const sIndex = bag.Key || bag.raw?.Key || bag.service_index || bag.Code;
+          const sTrace = bag.traceId || bag.raw?.traceId || uapiTraceId;
+          if (sIndex && !uapiOptionalServices.some(item => item.service_index === sIndex)) {
+            uapiOptionalServices.push({
+              service_traceId: sTrace,
+              service_index: sIndex
+            });
+          }
+        }
+      });
+      if (uapiOptionalServices.length === 0 && ssrSelections?.baggage) {
+        const bag: any = ssrSelections.baggage;
+        const sIndex = bag.Key || bag.raw?.Key || bag.service_index || bag.Code;
+        const sTrace = bag.traceId || bag.raw?.traceId || uapiTraceId;
+        if (sIndex) {
+          uapiOptionalServices.push({
+            service_traceId: sTrace,
+            service_index: sIndex
+          });
+        }
+      }
+      const retBagMap = (ssrSelections as any)?.returnBaggages || {};
+      Object.values(retBagMap).forEach((bag: any) => {
+        if (bag) {
+          const sIndex = bag.Key || bag.raw?.Key || bag.service_index || bag.Code;
+          const sTrace = bag.traceId || bag.raw?.traceId || uapiTraceId;
+          if (sIndex && !uapiOptionalServices.some(item => item.service_index === sIndex)) {
+            uapiOptionalServices.push({
+              service_traceId: sTrace,
+              service_index: sIndex
+            });
+          }
+        }
+      });
+
+      // Meals (Onward & Return)
+      const mealMap = ssrSelections?.meals || {};
+      Object.values(mealMap).forEach((meal: any) => {
+        if (meal) {
+          const sIndex = meal.Key || meal.raw?.Key || meal.service_index || meal.Code;
+          const sTrace = meal.traceId || meal.raw?.traceId || uapiTraceId;
+          if (sIndex && !uapiOptionalServices.some(item => item.service_index === sIndex)) {
+            uapiOptionalServices.push({
+              service_traceId: sTrace,
+              service_index: sIndex
+            });
+          }
+        }
+      });
+      if (ssrSelections?.meal) {
+        const meal: any = ssrSelections.meal;
+        const sIndex = meal.Key || meal.raw?.Key || meal.service_index || meal.Code;
+        const sTrace = meal.traceId || meal.raw?.traceId || uapiTraceId;
+        if (sIndex && !uapiOptionalServices.some(item => item.service_index === sIndex)) {
+          uapiOptionalServices.push({
+            service_traceId: sTrace,
+            service_index: sIndex
+          });
+        }
+      }
+      const retMealMap = (ssrSelections as any)?.returnMeals || {};
+      Object.values(retMealMap).forEach((meal: any) => {
+        if (meal) {
+          const sIndex = meal.Key || meal.raw?.Key || meal.service_index || meal.Code;
+          const sTrace = meal.traceId || meal.raw?.traceId || uapiTraceId;
+          if (sIndex && !uapiOptionalServices.some(item => item.service_index === sIndex)) {
+            uapiOptionalServices.push({
+              service_traceId: sTrace,
+              service_index: sIndex
+            });
+          }
+        }
+      });
+
+      // 3. UAPI Seats_services array: send simple seat object as it is from seatMapRequest without extra keys
+      const seenServiceKeys = new Set<string>();
+      const uapiSeatsServices: any[] = Object.values(this.assignedSeats())
+        .filter((s: any) => !!s && (s as any).Code !== 'NoSeat')
+        .map((s: any) => {
+          const raw = (s as any).fullSeat || (s as any).rawSeat || (s as any).raw || s;
+          const seatObj: any = { ...raw };
+
+          // Clean up internal UI-only wrapper properties and any injected trace keys
+          delete seatObj.fullSeat;
+          delete seatObj.rawSeat;
+          delete seatObj.service_traceId;
+          delete seatObj.Service_traceId;
+
+          return seatObj;
+        })
+        .filter((seat: any) => {
+          const dedupeKey = `${seat.SeatCode || seat.seatCode || seat.Key}_${seat.Key || ''}`;
+          if (seenServiceKeys.has(dedupeKey)) return false;
+          seenServiceKeys.add(dedupeKey);
+          return true;
+        });
+
+      const origin = this.selectedFlight()?.segments[0]?.departureAirport?.code
+        || this.ssrPayload()?.onwardKeys?.origin
+        || 'PNQ';
+      const destination = this.selectedFlight()?.segments[this.selectedFlight()!.segments.length - 1]?.arrivalAirport?.code
+        || this.ssrPayload()?.onwardKeys?.destination
+        || 'DEL';
+
+      fullBookingPayload = {
+        passengerDetails: uapiPassengerDetails,
+        onwardKeys: {
+          source_type: 'Uapi',
+          traceId: uapiTraceId,
+          key: uapiKey,
+          origin,
+          destination,
+          isLCC: isLccFlight,
+          Optional_services: uapiOptionalServices,
+          Seats_services: uapiSeatsServices
+        }
       };
+    } else {
+      // 3. Exact TBO Root Payload Structure
+      fullBookingPayload = {
+        passengerDetails,
+        onwardKeys: {
+          source_type: this.ssrPayload()?.onwardKeys?.source_type || 'Tbo',
+          TraceId: traceId,
+          isLCC: isLccFlight,
+          ResultIndex: resultIndex,
+          origin: seg?.departureAirport?.code || 'DEL',
+          destination: lastSeg?.arrivalAirport?.code || 'BOM',
+          airlineCode: seg?.airlineCode || 'SG',
+          flightNumber: seg?.flightNumber || '612',
+          Passengers: onwardPassengers
+        }
+      };
+
+      if (this.returnFlight() || this.ssrPayload()?.returnKeys) {
+        const retFl = this.returnFlight();
+        const retSeg = retFl?.segments?.[0];
+        const retLastSeg = retFl?.segments?.[(retFl?.segments?.length || 1) - 1] || retSeg;
+        fullBookingPayload.returnKeys = {
+          source_type: this.ssrPayload()?.returnKeys?.source_type || 'Tbo',
+          TraceId: this.ssrPayload()?.returnKeys?.traceId || (this.ssrPayload()?.returnKeys as any)?.TraceId || traceId,
+          isLCC: this.ssrPayload()?.returnKeys?.isLCC !== false,
+          ResultIndex: this.ssrPayload()?.returnKeys?.key || resultIndex,
+          origin: retSeg?.departureAirport?.code || lastSeg?.arrivalAirport?.code || 'BOM',
+          destination: retLastSeg?.arrivalAirport?.code || seg?.departureAirport?.code || 'DEL',
+          airlineCode: retSeg?.airlineCode || seg?.airlineCode || 'SG',
+          flightNumber: retSeg?.flightNumber || '613',
+          Passengers: onwardPassengers
+        };
+      }
     }
 
     // 4. PRINT PAYLOAD TO CONSOLE AS REQUESTED
     console.log('========================================================================');
-    console.log('✈️ [TBO FLIGHT BOOKING PAYLOAD] DATA COLLECTED TO BOOK FLIGHT:');
+    console.log(isUapi
+      ? '✈️ [UAPI FLIGHT BOOKING PAYLOAD] DATA COLLECTED TO BOOK FLIGHT:'
+      : '✈️ [TBO FLIGHT BOOKING PAYLOAD] DATA COLLECTED TO BOOK FLIGHT:');
     console.log(JSON.stringify(fullBookingPayload, null, 2));
     console.log('========================================================================');
 
@@ -683,20 +1371,24 @@ export class PassengerDetailsComponent implements OnInit {
       }
     }
 
+    const effectivePaxKeys = isUapi
+      ? (fullBookingPayload.passengerDetails || []).map((p: any) => p.Key)
+      : passengerDetails.map((p: any) => p.Key);
+
     const bookingDraft: BookingRequest = {
       bookingType: 'FLIGHT',
       referenceId: this.flightId() || 'FL-101',
-      bookingKey: resultIndex,
-      passengerKeys: passengerDetails.map((p: any) => p.Key),
-      passengers: passengerDetails.map((p: any, idx: number) => ({
+      bookingKey: isUapi ? (fullBookingPayload.onwardKeys?.key || fullBookingPayload.onwardKeys?.traceId || resultIndex) : resultIndex,
+      passengerKeys: effectivePaxKeys,
+      passengers: (isUapi ? fullBookingPayload.passengerDetails : passengerDetails).map((p: any, idx: number) => ({
         passengerKey: p.Key,
-        title: p.Prefix,
-        firstName: p.First,
-        lastName: p.Last,
+        title: p.Prefix || 'Mr',
+        firstName: p.First || '',
+        lastName: p.Last || '',
         type: p.Code === 'CHD' ? 'CHILD' : (p.Code === 'INF' ? 'INFANT' : 'ADULT'),
-        dateOfBirth: p.Dob,
-        passportNumber: p.PassportNo,
-        passportExpiry: p.PassportExpiry,
+        dateOfBirth: p.Dob || formVal.passengers?.[idx]?.dateOfBirth || '1990-01-01',
+        passportNumber: p.PassportNo || formVal.passengers?.[idx]?.passportNumber || '',
+        passportExpiry: p.PassportExpiry || formVal.passengers?.[idx]?.passportExpiry || '',
         seatNumber: onwardPassengers[idx]?.SeatDynamic?.[0]?.Code
       })),
       contactEmail: formVal.contactEmail || 'flight@cotrav.co',
@@ -711,7 +1403,7 @@ export class PassengerDetailsComponent implements OnInit {
     this.router.navigate(['/payments'], {
       queryParams: {
         amount: this.grandTotal(),
-        ref: resultIndex.substring(0, 36)
+        ref: (isUapi ? (fullBookingPayload.onwardKeys?.traceId || resultIndex) : resultIndex).substring(0, 36)
       },
       state: {
         bookingPayload: fullBookingPayload,

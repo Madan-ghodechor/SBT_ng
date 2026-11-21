@@ -1,0 +1,215 @@
+<div class="uapi-baggage-container">
+  <!-- Included Base Fare Allowance Bar -->
+  <div class="included-baggage-strip">
+    <div class="included-left">
+      <div class="included-icon-box">
+        <svg class="icon-shield" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </div>
+      <div class="included-text">
+        <div class="included-title">
+          <strong>Verified Ticket Allowance (UAPI GDS Branded Fare)</strong>
+          <span class="badge-included">Included in Fare</span>
+        </div>
+        <div class="included-details">
+          <span class="item">
+            <span class="dot">●</span> <strong>Check-in Baggage:</strong> {{ includedBaggageFallback().checkIn }}
+          </span>
+          <span class="divider">|</span>
+          <span class="item">
+            <span class="dot">●</span> <strong>Cabin Hand Baggage:</strong> {{ includedBaggageFallback().cabin }}
+          </span>
+          @if (flightMeta().flightNumber) {
+            <span class="divider">|</span>
+            <span class="item text-muted">{{ flightMeta().airlineName || 'Flight' }} {{ flightMeta().flightNumber }}</span>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Traveller Passenger Selector Strip -->
+  @if (effectivePassengers().length > 1) {
+    <div class="passenger-selector-strip">
+      <div class="strip-header">
+        <div class="header-left">
+          <span class="strip-icon">👥</span>
+          <span class="strip-title">Select Excess Baggage For:</span>
+        </div>
+        <span class="active-pax-indicator">
+          Passenger {{ activePassengerIndex() + 1 }} of {{ effectivePassengers().length }}
+        </span>
+      </div>
+
+      <div class="passenger-pills-row">
+        @for (pax of effectivePassengers(); track pax.index; let idx = $index) {
+          <button
+            type="button"
+            class="pax-pill"
+            [class.active]="activePassengerIndex() === idx"
+            [class.has-baggage]="assignedBaggage()[idx]"
+            (click)="setActivePassenger(idx)"
+          >
+            <div class="pax-pill-left">
+              <span class="pax-avatar">{{ assignedBaggage()[idx] ? '🧳' : '👤' }}</span>
+              <div class="pax-meta">
+                <strong>{{ pax.name }}</strong>
+                <small>
+                  @if (assignedBaggage()[idx]; as b) {
+                    <span class="bag-assigned-tag">
+                      +{{ b.WeightKg > 0 ? b.WeightKg + ' Kg' : b.DisplayText }} ({{ b.Price > 0 ? (b.Price | currencyFormat: b.Currency) : 'FREE' }})
+                    </span>
+                  } @else {
+                    <span class="no-bag-tag">Included allowance only</span>
+                  }
+                </small>
+              </div>
+            </div>
+
+            @if (assignedBaggage()[idx]) {
+              <span
+                class="btn-remove-pill-bag"
+                (click)="clearBaggageForPassenger(idx, $event)"
+                title="Remove baggage for this passenger"
+              >✕</span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Active Passenger Assignment Context Banner -->
+  @if (activePassenger(); as currentPax) {
+    <div class="active-selection-banner">
+      <div class="banner-left">
+        <span class="banner-icon">🎯</span>
+        <div class="banner-text">
+          <span>Assigning baggage for: <strong>{{ currentPax.name }}</strong></span>
+          @if (currentActivePaxBaggage(); as activeBag) {
+            <div class="selected-bag-pill">
+              <span class="bag-icon">🧳</span>
+              <strong>{{ activeBag.DisplayText }} ({{ activeBag.WeightKg > 0 ? '+' + activeBag.WeightKg + ' Kg' : 'Extra Piece' }})</strong>
+              <span class="bag-pill-price">({{ activeBag.Price > 0 ? (activeBag.Price | currencyFormat: activeBag.Currency) : 'FREE' }})</span>
+              <button
+                type="button"
+                class="btn-remove-active-bag"
+                (click)="clearBaggageForPassenger(activePassengerIndex())"
+                title="Remove baggage"
+              >✕</button>
+            </div>
+          } @else {
+            <span class="sub-hint">Standard airline ticket allowance applies. Select prepaid excess check-in luggage below:</span>
+          }
+        </div>
+      </div>
+
+      @if (effectivePassengers().length > 1 && currentActivePaxBaggage(); as b) {
+        <button
+          type="button"
+          class="btn-apply-all"
+          (click)="applyToAllPassengers(b, $event)"
+          title="Apply this baggage allowance to all passengers"
+        >
+          ⚡ Apply to all passengers
+        </button>
+      }
+    </div>
+  }
+
+  <!-- Excess Baggage Cards Grid -->
+  @if (isLoading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Fetching airline baggage ancillaries from Travelport UAPI...</p>
+    </div>
+  } @else if (excessBaggageOptions().length > 0) {
+    <div class="baggage-grid">
+      @for (bag of excessBaggageOptions(); track bag.Key) {
+        <div
+          class="baggage-card"
+          [class.selected]="isBaggageSelectedForActivePax(bag)"
+          (click)="selectBaggage(bag)"
+        >
+          <div class="bag-card-top">
+            <div class="bag-weight-info">
+              <div class="badge-row">
+                <span class="weight-badge">{{ bag.WeightKg > 0 ? '+' + bag.WeightKg + ' Kg' : 'Excess Baggage' }}</span>
+                @if (bag.ProviderDefinedType || bag.SupplierCode) {
+                  <span class="sec-type-pill">{{ bag.SupplierCode }} • {{ bag.ProviderDefinedType }}</span>
+                }
+              </div>
+              <div class="weight-text">
+                <span class="weight-title">{{ bag.DisplayText }}</span>
+                <span class="weight-sub">{{ bag.Description || 'Pre-paid extra baggage allowance' }}</span>
+              </div>
+            </div>
+            <div class="radio-indicator" [class.checked]="isBaggageSelectedForActivePax(bag)">
+              @if (isBaggageSelectedForActivePax(bag)) {
+                <span>✓</span>
+              }
+            </div>
+          </div>
+
+          <div class="bag-card-bottom">
+            <div class="price-wrap">
+              <span class="bag-price">
+                {{ bag.Price === 0 ? 'FREE' : (bag.Price | currencyFormat: bag.Currency) }}
+              </span>
+              @if (bag.Price > 0) {
+                <span class="price-hint">per passenger</span>
+              }
+            </div>
+            <button
+              type="button"
+              class="btn-select-bag"
+              [class.added]="isBaggageSelectedForActivePax(bag)"
+            >
+              {{ isBaggageSelectedForActivePax(bag) ? '✓ Added' : '+ Add' }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="no-baggage-placeholder">
+      <span class="placeholder-icon">🧳</span>
+      <h4>No Extra Baggage Add-ons from Airline</h4>
+      <p>
+        The airline has not published separate pre-paid excess baggage rates for this sector via API.
+        Standard ticket allowance applies (Check-in: {{ includedBaggageFallback().checkIn }}, Cabin: {{ includedBaggageFallback().cabin }}).
+      </p>
+    </div>
+  }
+
+  <!-- Multi-Passenger Summary Strip -->
+  @if (selectedBaggageCount() > 0) {
+    <div class="baggage-summary-bar">
+      <div class="summary-left">
+        <span class="summary-icon">🧳</span>
+        <div class="summary-details">
+          <strong>Selected Baggage ({{ selectedBaggageCount() }} traveller{{ selectedBaggageCount() > 1 ? 's' : '' }}):</strong>
+          <div class="pax-bag-tags">
+            @for (pax of effectivePassengers(); track pax.index; let idx = $index) {
+              @if (assignedBaggage()[idx]; as b) {
+                <span class="pax-tag">
+                  {{ pax.name }}: {{ b.DisplayText }}
+                  <span class="tag-price">({{ b.Price > 0 ? (b.Price | currencyFormat: b.Currency) : 'FREE' }})</span>
+                </span>
+              }
+            }
+          </div>
+        </div>
+      </div>
+      <div class="summary-right">
+        <div class="total-price-wrap">
+          <span class="label">Total Excess Baggage</span>
+          <span class="amount">{{ totalBaggagePrice() | currencyFormat }}</span>
+        </div>
+        <button type="button" class="btn-clear-all" (click)="clearAllBaggage()">Clear All</button>
+      </div>
+    </div>
+  }
+</div>

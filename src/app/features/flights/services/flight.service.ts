@@ -25,7 +25,8 @@ import {
   SsrBookingSelections,
   SeatMapRequestPayload,
   SeatMapPassengerItem,
-  GstDetails
+  GstDetails,
+  MakePriceKeys
 } from '../models/flight.model';
 import { Airport } from '../../../shared/models/common.model';
 
@@ -78,13 +79,14 @@ export class FlightService {
 
   // PASSENGER KEYS STATE FROM /generateKeys API FOR /searchPrices & BOOKING
   readonly currentPassengerDetails = signal<PassengerDetailItem[]>([
-    { Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }
+    { Code: 'ADT', Key: '' }
   ]);
 
   // SEAT, MEAL & BAGGAGE (SSR) & MAKE_PRICE_REQUEST STATE MANAGEMENT
   readonly currentSsrPayload = signal<FlightSsrPayload | null>(null);
   readonly selectedFareTier = signal<any | null>(null);
   readonly makePriceRequestResponse = signal<any | null>(null);
+  readonly makePriceKeys = signal<MakePriceKeys | null>(null);
   readonly isMakePriceRequestLoading = signal<boolean>(false);
   readonly selectedSsrSelections = signal<SsrBookingSelections>({});
   readonly currentGstDetails = signal<GstDetails | null>(null);
@@ -105,6 +107,14 @@ export class FlightService {
     this.hydrateSsrPayloadFromState();
     this.hydrateSelectedFlightFromState();
     this.hydrateGstDetailsFromState();
+    this.hydrateMakePriceKeysFromState();
+  }
+
+  private hydrateMakePriceKeysFromState(): void {
+    const cached = this.storageService.getSessionItem<MakePriceKeys>('LAST_MAKE_PRICE_KEYS');
+    if (cached?.traceId) {
+      this.makePriceKeys.set(cached);
+    }
   }
 
   /**
@@ -719,7 +729,7 @@ export class FlightService {
       ? customPassengerDetails
       : (this.currentPassengerDetails().length > 0
           ? this.currentPassengerDetails()
-          : [{ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }]);
+          : [{ Code: 'ADT', Key: '' }]);
 
     const cleanUniqueId = flight.unique_id
       ? flight.unique_id.replace(/^(ON|RET)-/, '')
@@ -774,7 +784,7 @@ export class FlightService {
 
     const rawData = response?.data || response || {};
 
-    // 1. Extract real supplier fares list from API (e.g. tbo_fares, uapi_fares, fares)
+    // 1. Extract real supplier fares list from API (e.g. tbo_fares, uapi_fares, fares, prices)
     const tboList = Array.isArray(rawData.tbo_fares)
       ? rawData.tbo_fares.map((f: any) => ({ ...f, _source: 'TBO' }))
       : [];
@@ -787,8 +797,17 @@ export class FlightService {
           _source: String(f.source || f.source_type || flight.source_type || 'TBO').toUpperCase().includes('UAPI') ? 'UAPI' : 'TBO'
         }))
       : [];
+    const pricesList = Array.isArray(rawData.prices)
+      ? rawData.prices.map((f: any) => ({
+          ...f,
+          _source: String(f.source || f.source_type || flight.source_type || 'UAPI').toUpperCase().includes('UAPI') ? 'UAPI' : 'TBO'
+        }))
+      : [];
+    const resultList = Array.isArray(rawData.result)
+      ? rawData.result.map((f: any) => ({ ...f, _source: 'UAPI' }))
+      : [];
 
-    const rawFares: any[] = [...uapiList, ...tboList, ...generalList];
+    const rawFares: any[] = [...uapiList, ...tboList, ...generalList, ...pricesList, ...resultList];
 
     // 2. Extract base prices from the first real fare or root data
     const firstFare = rawFares[0] || {};
@@ -824,7 +843,14 @@ export class FlightService {
     const supplierFareClass = firstFare.SupplierFareClass || rawData.prices?.SupplierFareClass || flight.fareClass || 'Corporate Value';
 
     // 3. Map real API fares into fareTiers (pure API data, tagged with source: UAPI | TBO)
-    const defaultSource = String(flight.source_type || rawData.source_type || 'TBO').toUpperCase().includes('UAPI') ? 'UAPI' : 'TBO';
+    const defaultSource = String(flight.source_type || rawData.source_type || (uapiList.length > 0 ? 'UAPI' : 'TBO')).toUpperCase().includes('UAPI') ? 'UAPI' : 'TBO';
+
+    // Extract the primary fresh key and traceId returned by searchPrices
+    const finalKey = firstFare.ResultIndex || firstFare.key || firstFare.option_key || rawData.ResultIndex || rawData.key || rawData.trace_option || '';
+    const finalTraceId = firstFare.trace_id || firstFare.traceId || rawData.trace_id || rawData.traceId || rawData.trace_price || '';
+    const finalIsLCC = typeof firstFare.isLCC === 'boolean'
+      ? firstFare.isLCC
+      : (typeof rawData.isLCC === 'boolean' ? rawData.isLCC : (defaultSource === 'UAPI' ? false : true));
 
     let fareTiers: any[] = [];
     if (rawFares.length > 0) {
@@ -835,7 +861,7 @@ export class FlightService {
         const totPrice = Number(fItem.TotalPrice ?? itemFare.PublishedFare ?? itemFare.OfferedFare ?? (bFare + tTax));
         const tierName = fItem.SupplierFareClass || itemFare.SupplierFareClass || (idx === 0 ? 'Standard' : (idx === 1 ? 'Value' : (idx === 2 ? 'Classic' : 'Flex')));
         const curr = itemFare.Currency || currency;
-        const resultIndex = fItem.ResultIndex || '';
+        const resultIndex = fItem.ResultIndex || fItem.key || fItem.option_key || finalKey;
 
         const rawSource = fItem._source || fItem.source || fItem.source_type || flight.source_type || rawData.source_type || '';
         const optionStr = String(fItem.ResultIndex || fItem.trace_option || rawData.trace_option || flight.trace_option || '');
@@ -850,6 +876,11 @@ export class FlightService {
           source = defaultSource as ('UAPI' | 'TBO');
         }
 
+        const traceId = fItem.trace_id || fItem.traceId || finalTraceId || flight.trace_price || '';
+        const isLCC = typeof fItem.isLCC === 'boolean'
+          ? fItem.isLCC
+          : (source === 'UAPI' ? false : true);
+
         return {
           id: `tier-${idx}-${tierName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
           tierName,
@@ -859,7 +890,12 @@ export class FlightService {
           taxes: tTax,
           currency: curr,
           resultIndex,
+          key: resultIndex,
+          traceId,
+          trace_id: traceId,
+          isLCC,
           source,
+          source_type: source === 'UAPI' ? 'Uapi' : 'Tbo',
           features: []
         };
       });
@@ -873,27 +909,38 @@ export class FlightService {
           baseFare,
           taxes,
           currency,
+          resultIndex: finalKey,
+          key: finalKey,
+          traceId: finalTraceId,
+          trace_id: finalTraceId,
+          isLCC: finalIsLCC,
           source: defaultSource,
+          source_type: defaultSource === 'UAPI' ? 'Uapi' : 'Tbo',
           features: []
         }
       ];
     }
 
     const uniqueId = rawData.unique_id || requestPayload?.unique_id || flight.unique_id || flight.id;
-    const tracePrice = firstFare.trace_id || rawData.trace_price || rawData.tracePrice || requestPayload?.trace_price || flight.trace_price || 'b31b364b-c71a-4d6c-b888-ef7b2b77efa7';
-    const traceSearch = firstFare.trace_id || rawData.trace_search || rawData.traceSearch || requestPayload?.trace_search || flight.trace_search || '2e0f8627-a67b-42bf-a316-68a2db07ac00';
-    const traceOption = firstFare.ResultIndex || rawData.trace_option || rawData.traceOption || requestPayload?.trace_option || flight.trace_option || 'OB1[TBO]c2B1tIWCsxyE4jCzai5kzn0ktwiDz+Hns6KiJuDNJpA47eK46RJYaZJoLQjSLxrwxP74Ckk/oJrouRZb32CAoyhulup4/TJShVLZBzCrFT07RxTg6ACDkZxT+qKW6q413RyWvwZCdUkg1SK6tSZmAHifouN8/FEjyzibOhmQ5iGFSZ/dSGZPX3k6OziEiv/ir5tsQKapVjB9vQfCoQ8sCzgdbMIV+T5wUilowhK3Os9kDmXapIBxJKijnqzOpdZ8et3WRbTDqB0uX7sy5y5hYwnfZ3O9/Yf182ClhgqkkJUtaNaOoYLpvW5jJKC5RVz/Ca8F/eM+7uPyHtLUlSkTzUu6FHGebvk01vPJdUowjD9FQBKIDEtyHqv4cb/abtMc57G/Wh8QIkclgaKw4yvugx8pyFzLKAMj2v3yyzc5TfigHzt88UKEa5Abb2K5d6R5UiOj0QrPqISricQM3NTOnWKDF2/14bg+RT06WndTpLUV/kWTzN3X2Otuz0JSGmeqW0gs59aXotWEIXpmSQU4dFJRzXQ08oqzi+dWyv/KAvPGoLHFGkiBlR1hTBlmbc8MTwUj+VsJLoDch485ihdlNol502R1MbrC6yj5XIsjyQXc7h7lRAGpG18cqqDVqux6iCs+9S94VPVy9QCW7MwAbGKPLvMOOTzK6bk7kZxJ/FPbqFHzk1uDD2TfY5oiyoFU';
+    const resolvedKey = finalKey || flight.trace_option || flight.traceOption || '';
+    const resolvedTraceId = finalTraceId || flight.trace_price || flight.tracePrice || '';
+    const traceSearch = firstFare.trace_id || rawData.trace_search || rawData.traceSearch || requestPayload?.trace_search || flight.trace_search || resolvedTraceId;
     const passengerDetails = rawData.passengerDetails || requestPayload?.passengerDetails || this.currentPassengerDetails();
 
     return {
       status: 'SUCCESS',
       statusCode: 200,
       unique_id: uniqueId,
-      traceOption,
-      tracePrice,
+      key: resolvedKey,
+      traceId: resolvedTraceId,
+      isLCC: finalIsLCC,
+      source: defaultSource,
+      source_type: defaultSource === 'UAPI' ? 'Uapi' : 'Tbo',
+      traceOption: resolvedKey,
+      tracePrice: resolvedTraceId,
       traceSearch,
-      trace_option: traceOption,
-      trace_price: tracePrice,
+      trace_option: resolvedKey,
+      trace_price: resolvedTraceId,
       trace_search: traceSearch,
       passengerDetails,
       prices: {
@@ -1215,7 +1262,7 @@ export class FlightService {
       if (raw.length > 0 && typeof raw[0] === 'object' && ('Code' in raw[0] || 'Key' in raw[0])) {
         passengerDetails = raw.map((item: any) => ({
           Code: item.Code || item.code || 'ADT',
-          Key: item.Key || item.key || 'qfqeeHSgkWEzeCKuaUEAAA=='
+          Key: item.Key || item.key || ''
         }));
         keys = passengerDetails.map(p => p.Key);
       } else {
@@ -1252,8 +1299,8 @@ export class FlightService {
 
     // Ensure we have at least 1 passenger detail with default key if none returned
     if (passengerDetails.length === 0) {
-      passengerDetails = [{ Code: 'ADT', Key: 'qfqeeHSgkWEzeCKuaUEAAA==' }];
-      keys = ['qfqeeHSgkWEzeCKuaUEAAA=='];
+      passengerDetails = [{ Code: 'ADT', Key: '' }];
+      keys = [''];
     }
 
     // Ensure we have at least totalPassengerCount keys
@@ -1261,7 +1308,7 @@ export class FlightService {
       const idx = passengerDetails.length;
       const code = idx < adt ? 'ADT' : (idx < adt + cnn ? 'CNN' : 'INF');
       const uid = Math.random().toString(36).substring(2, 9).toUpperCase();
-      const generatedKey = `qfqeeHSgkWEzeCKuaUEAAA==_${code}_${idx + 1}_${uid}`;
+      const generatedKey = `PAX_${code}_${idx + 1}_${uid}`;
       passengerDetails.push({ Code: code, Key: generatedKey });
       keys.push(generatedKey);
     }
@@ -1292,21 +1339,20 @@ export class FlightService {
     const cnnCount = Math.max(payload.CNN ?? 0, 0);
     const infCount = Math.max(payload.INF ?? 0, 0);
 
-    // Primary ADT key: [{Code: "ADT", Key: "qfqeeHSgkWEzeCKuaUEAAA=="}]
     for (let i = 0; i < adtCount; i++) {
-      const key = i === 0 ? 'qfqeeHSgkWEzeCKuaUEAAA==' : `qfqeeHSgkWEzeCKuaUEAAA==_ADT_${i + 1}`;
+      const key = i === 0 ? '' : `PAX_ADT_${i + 1}`;
       passengerDetails.push({ Code: 'ADT', Key: key });
       keys.push(key);
     }
 
     for (let i = 0; i < cnnCount; i++) {
-      const key = `qfqeeHSgkWEzeCKuaUEAAA==_CNN_${i + 1}`;
+      const key = `PAX_CNN_${i + 1}`;
       passengerDetails.push({ Code: 'CNN', Key: key });
       keys.push(key);
     }
 
     for (let i = 0; i < infCount; i++) {
-      const key = `qfqeeHSgkWEzeCKuaUEAAA==_INF_${i + 1}`;
+      const key = `PAX_INF_${i + 1}`;
       passengerDetails.push({ Code: 'INF', Key: key });
       keys.push(key);
     }
@@ -1336,7 +1382,7 @@ export class FlightService {
    * Retrieves the passenger details / keys from state or persistent storage
    */
   getPassengerDetails(): PassengerDetailItem[] {
-    if (this.currentPassengerDetails().length > 0 && this.currentPassengerDetails()[0].Key !== 'qfqeeHSgkWEzeCKuaUEAAA==') {
+    if (this.currentPassengerDetails().length > 0 && this.currentPassengerDetails()[0].Key) {
       return this.currentPassengerDetails();
     }
     const cached = this.storageService.getSessionItem<PassengerDetailItem[]>('CURRENT_PASSENGER_DETAILS')
@@ -1431,12 +1477,57 @@ export class FlightService {
     tier?: any,
     passengerDetails?: PassengerDetailItem[],
     returnFlight?: FlightOffer,
-    returnTier?: any
+    returnTier?: any,
+    priceData?: any
   ): FlightSsrPayload {
-    const rawKey = tier?.resultIndex || tier?.ResultIndex || tier?.key || flight.trace_option || flight.traceOption || '';
-    const rawTraceId = tier?.traceId || tier?.trace_id || flight.trace_price || flight.tracePrice || flight.trace_search || flight.traceSearch || '';
-    const rawSource = tier?.source || tier?.source_type || flight.source_type || 'Tbo';
-    const sourceType = String(rawSource).toUpperCase().includes('UAPI') ? 'Uapi' : 'Tbo';
+    // Key priority: 1. tier (selected tier from searchPrices), 2. priceData (root searchPrices response), 3. flight
+    const rawKey =
+      tier?.key ||
+      tier?.resultIndex ||
+      tier?.ResultIndex ||
+      priceData?.key ||
+      priceData?.traceOption ||
+      priceData?.trace_option ||
+      priceData?.fareTiers?.[0]?.key ||
+      priceData?.fareTiers?.[0]?.resultIndex ||
+      flight.trace_option ||
+      flight.traceOption ||
+      '';
+
+    // TraceId priority: 1. tier (trace_id from searchPrices), 2. priceData (trace_id from searchPrices), 3. flight
+    const rawTraceId =
+      tier?.traceId ||
+      tier?.trace_id ||
+      priceData?.traceId ||
+      priceData?.trace_id ||
+      priceData?.tracePrice ||
+      priceData?.trace_price ||
+      priceData?.fareTiers?.[0]?.traceId ||
+      priceData?.fareTiers?.[0]?.trace_id ||
+      flight.trace_price ||
+      flight.tracePrice ||
+      flight.trace_search ||
+      flight.traceSearch ||
+      '';
+
+    const rawSource =
+      tier?.source ||
+      tier?.source_type ||
+      tier?._source ||
+      priceData?.source ||
+      priceData?.source_type ||
+      flight.source_type ||
+      'Tbo';
+    const upperRawSource = String(rawSource).toUpperCase();
+    const sourceType = upperRawSource.includes('TBO') ? 'Tbo' : (upperRawSource.includes('UAPI') ? 'Uapi' : 'Tbo');
+
+    const isLCC = typeof tier?.isLCC === 'boolean'
+      ? tier.isLCC
+      : (typeof priceData?.isLCC === 'boolean'
+          ? priceData.isLCC
+          : (typeof flight.isLCC === 'boolean'
+              ? flight.isLCC
+              : (sourceType === 'Uapi' ? false : true)));
 
     const origin = flight.segments?.[0]?.departureAirport?.code || 'DEL';
     const destination = flight.segments?.[flight.segments.length - 1]?.arrivalAirport?.code || 'BOM';
@@ -1457,16 +1548,41 @@ export class FlightService {
         traceId: rawTraceId,
         source_type: sourceType,
         origin,
-        destination
+        destination,
+        isLCC
       },
       passengerDetails: pDetails
     };
 
     if (returnFlight) {
-      const retKey = returnTier?.resultIndex || returnTier?.ResultIndex || returnTier?.key || returnFlight.trace_option || returnFlight.traceOption || '';
-      const retTraceId = returnTier?.traceId || returnTier?.trace_id || returnFlight.trace_price || returnFlight.tracePrice || returnFlight.trace_search || returnFlight.traceSearch || '';
-      const retSource = returnTier?.source || returnTier?.source_type || returnFlight.source_type || 'Tbo';
-      const retSourceType = String(retSource).toUpperCase().includes('UAPI') ? 'Uapi' : 'Tbo';
+      const retKey =
+        returnTier?.key ||
+        returnTier?.resultIndex ||
+        returnTier?.ResultIndex ||
+        returnFlight.trace_option ||
+        returnFlight.traceOption ||
+        '';
+      const retTraceId =
+        returnTier?.traceId ||
+        returnTier?.trace_id ||
+        returnFlight.trace_price ||
+        returnFlight.tracePrice ||
+        returnFlight.trace_search ||
+        returnFlight.traceSearch ||
+        '';
+      const retSource =
+        returnTier?.source ||
+        returnTier?.source_type ||
+        returnTier?._source ||
+        returnFlight.source_type ||
+        'Tbo';
+      const upperRetSource = String(retSource).toUpperCase();
+      const retSourceType = upperRetSource.includes('TBO') ? 'Tbo' : (upperRetSource.includes('UAPI') ? 'Uapi' : 'Tbo');
+      const retIsLCC = typeof returnTier?.isLCC === 'boolean'
+        ? returnTier.isLCC
+        : (typeof returnFlight.isLCC === 'boolean'
+            ? returnFlight.isLCC
+            : (retSourceType === 'Uapi' ? false : true));
       const retOrigin = returnFlight.segments?.[0]?.departureAirport?.code || destination;
       const retDestination = returnFlight.segments?.[returnFlight.segments.length - 1]?.arrivalAirport?.code || origin;
 
@@ -1475,7 +1591,8 @@ export class FlightService {
         traceId: retTraceId,
         source_type: retSourceType,
         origin: retOrigin,
-        destination: retDestination
+        destination: retDestination,
+        isLCC: retIsLCC
       };
     }
 
@@ -1536,6 +1653,20 @@ export class FlightService {
         if (data && (data.onward || data.data?.onward)) {
           const onwardData = data.onward ? data : data.data;
           this.makePriceRequestResponse.set(onwardData);
+          if (typeof sessionStorage !== 'undefined') {
+            try {
+              sessionStorage.setItem('LAST_MAKE_PRICE_REQUEST_RESPONSE', JSON.stringify(onwardData));
+            } catch (e) {
+              // ignore storage errors
+            }
+          }
+
+          // Strictly extract and save official makePriceRequest keys
+          const officialKeys = this.extractMakePriceKeys(onwardData);
+          if (officialKeys?.traceId) {
+            this.setMakePriceKeys(officialKeys);
+            console.log('[FlightService] Official makePriceRequest keys saved:', officialKeys);
+          }
 
           // For TBO flights: FlightSSR_Response includes SeatDynamic, Baggage and MealDynamic directly
           const ssr = onwardData?.onward?.FlightSSR_Response || onwardData?.FlightSSR_Response;
@@ -1546,6 +1677,21 @@ export class FlightService {
         }
         if (data) {
           this.makePriceRequestResponse.set(data);
+          if (typeof sessionStorage !== 'undefined') {
+            try {
+              sessionStorage.setItem('LAST_MAKE_PRICE_REQUEST_RESPONSE', JSON.stringify(data));
+            } catch (e) {
+              // ignore storage errors
+            }
+          }
+
+          // Strictly extract and save official makePriceRequest keys
+          const officialKeys = this.extractMakePriceKeys(data);
+          if (officialKeys?.traceId) {
+            this.setMakePriceKeys(officialKeys);
+            console.log('[FlightService] Official makePriceRequest keys saved:', officialKeys);
+          }
+
           const ssr = data?.FlightSSR_Response || data?.data?.FlightSSR_Response;
           if (ssr?.SeatDynamic && Array.isArray(ssr.SeatDynamic) && ssr.SeatDynamic.length > 0) {
             this.seatMapResponse.set(ssr);
@@ -1627,6 +1773,130 @@ export class FlightService {
 
     const url = `${cleanBase}${cleanEndpoint}`;
     return this.http.post<any>(url, payload);
+  }
+
+  getMakePriceRequestResponse(): any | null {
+    const current = this.makePriceRequestResponse();
+    if (current) return current;
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        const stored = sessionStorage.getItem('LAST_MAKE_PRICE_REQUEST_RESPONSE');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          this.makePriceRequestResponse.set(parsed);
+          return parsed;
+        }
+      } catch (e) {
+        // ignore storage errors
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Robust extractor for traceId, onward key, and isLCC strictly returned from makePriceRequest response.
+   * Handles UAPI UUID traceId, TBO FareQuote TraceId, FlightSSR TraceId, and all casing variations.
+   */
+  extractMakePriceKeys(resp: any): MakePriceKeys | null {
+    if (!resp) return null;
+    const rawData = resp?.data || resp;
+    const onward = rawData?.onward || rawData?.data?.onward || rawData;
+
+    // Look for traceId strictly originating from makePriceRequest
+    const traceId = onward?.traceId
+      || onward?.TraceId
+      || onward?.FareQuote_Response?.TraceId
+      || rawData?.FareQuote_Response?.TraceId
+      || onward?.FlightSSR_Response?.TraceId
+      || rawData?.FlightSSR_Response?.TraceId
+      || onward?.priceRequestResponse?.TraceId
+      || onward?.priceRequestResponse?.$?.TraceId
+      || rawData?.traceId
+      || rawData?.TraceId
+      || resp?.traceId
+      || resp?.TraceId
+      || '';
+
+    // Look for key originating from makePriceRequest
+    const key = (onward?.key !== undefined && onward?.key !== null)
+      ? onward.key
+      : ((onward?.Key !== undefined && onward?.Key !== null)
+          ? onward.Key
+          : (onward?.FareQuote_Response?.Results?.ResultIndex
+              || rawData?.FareQuote_Response?.Results?.ResultIndex
+              || rawData?.key
+              || ''));
+
+    // Look for isLCC
+    const isLcc = typeof onward?.isLCC === 'boolean'
+      ? onward.isLCC
+      : (typeof onward?.IsLCC === 'boolean'
+          ? onward.IsLCC
+          : (typeof onward?.FareQuote_Response?.Results?.IsLCC === 'boolean'
+              ? onward.FareQuote_Response.Results.IsLCC
+              : (typeof rawData?.isLCC === 'boolean' ? rawData.isLCC : true)));
+
+    // Look for UAPI passengerKeys
+    let passengerKeys: string[] = [];
+    const optServices = onward?.priceRequestResponse?.AirPriceResult?.OptionalServices
+      || onward?.AirPriceResult?.OptionalServices
+      || rawData?.AirPriceResult?.OptionalServices;
+    if (Array.isArray(optServices) && optServices.length > 0) {
+      passengerKeys = optServices.map((p: any) => p?.Key || p?.BookingTravelerRef || p?.traveller?.[0]?.BookingTravelerRef).filter(Boolean);
+    }
+    if (passengerKeys.length === 0) {
+      const pricingInfo = onward?.priceRequestResponse?.AirPriceResult?.AirPricingInfo
+        || onward?.AirPriceResult?.AirPricingInfo
+        || rawData?.AirPriceResult?.AirPricingInfo;
+      const infoList = Array.isArray(pricingInfo) ? pricingInfo : (pricingInfo ? [pricingInfo] : []);
+      infoList.forEach((info: any) => {
+        const pTypes = info?.['air:PassengerType'] || info?.PassengerType;
+        const pList = Array.isArray(pTypes) ? pTypes : (pTypes ? [pTypes] : []);
+        pList.forEach((pt: any) => {
+          const k = pt?.BookingTravelerRef || pt?.['$']?.BookingTravelerRef || pt?.Key || pt?.['$']?.Key;
+          if (k && !passengerKeys.includes(k)) passengerKeys.push(k);
+        });
+      });
+    }
+
+    if (traceId && String(traceId).trim().length > 0) {
+      return {
+        traceId: String(traceId).trim(),
+        key: String(key ?? ''),
+        isLCC: Boolean(isLcc),
+        passengerKeys: passengerKeys.length > 0 ? passengerKeys : undefined
+      };
+    }
+    return null;
+  }
+
+  getMakePriceKeys(): MakePriceKeys | null {
+    if (this.makePriceKeys()?.traceId) {
+      return this.makePriceKeys();
+    }
+    const stored = this.storageService.getSessionItem<MakePriceKeys>('LAST_MAKE_PRICE_KEYS');
+    if (stored?.traceId) {
+      this.makePriceKeys.set(stored);
+      return stored;
+    }
+    const resp = this.getMakePriceRequestResponse();
+    if (resp) {
+      const extracted = this.extractMakePriceKeys(resp);
+      if (extracted?.traceId) {
+        this.makePriceKeys.set(extracted);
+        return extracted;
+      }
+    }
+    return null;
+  }
+
+  setMakePriceKeys(keys: MakePriceKeys | null): void {
+    this.makePriceKeys.set(keys);
+    if (keys?.traceId) {
+      this.storageService.setSessionItem('LAST_MAKE_PRICE_KEYS', keys);
+    } else {
+      this.storageService.removeSessionItem('LAST_MAKE_PRICE_KEYS');
+    }
   }
 
   getSsrSelections(): SsrBookingSelections {

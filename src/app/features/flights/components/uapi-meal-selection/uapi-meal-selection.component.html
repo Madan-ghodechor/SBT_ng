@@ -1,0 +1,331 @@
+<div class="uapi-meal-container">
+  <!-- 1. Multi-Traveller Passenger Selector Strip -->
+  @if (effectivePassengers().length > 1) {
+    <div class="passenger-selector-strip">
+      <div class="strip-header">
+        <div class="header-left">
+          <span class="strip-icon">👥</span>
+          <span class="strip-title">Select In-flight Dining For:</span>
+        </div>
+        <span class="active-pax-indicator">
+          Passenger {{ activePassengerIndex() + 1 }} of {{ effectivePassengers().length }}
+        </span>
+      </div>
+
+      <div class="passenger-pills-row">
+        @for (pax of effectivePassengers(); track pax.index; let idx = $index) {
+          <button
+            type="button"
+            class="pax-pill"
+            [class.active]="activePassengerIndex() === idx"
+            [class.has-meal]="getAssignedMeal(idx, activeSegmentIndex())"
+            (click)="setActivePassenger(idx)"
+          >
+            <div class="pax-pill-left">
+              <span class="pax-avatar">{{ getAssignedMeal(idx, activeSegmentIndex()) ? '🍱' : '👤' }}</span>
+              <div class="pax-meta">
+                <strong>{{ pax.name }}</strong>
+                <small>
+                  @if (getAssignedMeal(idx, activeSegmentIndex()); as m) {
+                    <span class="meal-assigned-tag">
+                      <span class="diet-mini-dot" [class.veg]="m.isVeg" [class.non-veg]="m.isNonVeg" [class.special]="m.isFruitOrSpecial"></span>
+                      {{ m.DisplayText }} ({{ m.isFree ? 'FREE' : (m.Price | currencyFormat: m.Currency) }})
+                    </span>
+                  } @else {
+                    <span class="no-meal-tag">No meal selected</span>
+                  }
+                </small>
+              </div>
+            </div>
+
+            @if (getAssignedMeal(idx, activeSegmentIndex())) {
+              <span
+                class="btn-remove-pill-meal"
+                (click)="clearMealForPassenger(idx, activeSegmentIndex(), $event)"
+                title="Remove meal for this passenger"
+              >✕</span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- 2. Multi-Segment Flight Selector (When flight has connecting sectors) -->
+  @if (segmentsList().length > 1) {
+    <div class="segment-selector-tabs">
+      <div class="segment-tabs-header">
+        <span class="sec-label">Select Flight Sector:</span>
+      </div>
+      <div class="segment-tabs-row">
+        @for (seg of segmentsList(); track seg.index; let sIdx = $index) {
+          <button
+            type="button"
+            class="btn-segment-tab"
+            [class.active]="activeSegmentIndex() === sIdx"
+            (click)="setActiveSegment(sIdx)"
+          >
+            <span class="plane-icon">✈️</span>
+            <div class="seg-tab-text">
+              <strong>Sector {{ sIdx + 1 }}: {{ seg.originCode }} &rarr; {{ seg.destinationCode }}</strong>
+              <small>Flight {{ seg.supplierCode }} {{ seg.flightNumber }}</small>
+            </div>
+            @if (getAssignedMeal(activePassengerIndex(), sIdx); as segMeal) {
+              <span class="seg-meal-badge">✓ {{ segMeal.DisplayText }}</span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- 3. Active Passenger Assignment Context Banner -->
+  @if (activePassenger(); as currentPax) {
+    <div class="active-selection-banner">
+      <div class="banner-left">
+        <span class="banner-icon">🎯</span>
+        <div class="banner-text">
+          <span>
+            Assigning dining for: <strong>{{ currentPax.name }}</strong>
+            @if (activeSegment(); as curSeg) {
+              @if (curSeg.originCode && curSeg.destinationCode) {
+                &bull; Sector: <strong>{{ curSeg.originCode }} &rarr; {{ curSeg.destinationCode }}</strong>
+              }
+            }
+          </span>
+
+          @if (currentActivePaxMeal(); as activeMeal) {
+            <div class="selected-meal-pill">
+              <span class="diet-dot" [class.veg]="activeMeal.isVeg" [class.non-veg]="activeMeal.isNonVeg" [class.special]="activeMeal.isFruitOrSpecial"></span>
+              <strong>{{ activeMeal.DisplayText }}</strong>
+              @if (activeMeal.ProviderDefinedType) {
+                <span class="code-tag">{{ activeMeal.ProviderDefinedType }}</span>
+              }
+              <span class="meal-pill-price">({{ activeMeal.isFree ? 'FREE' : (activeMeal.Price | currencyFormat: activeMeal.Currency) }})</span>
+              <button
+                type="button"
+                class="btn-remove-active-meal"
+                (click)="clearMealForPassenger(activePassengerIndex(), activeSegmentIndex())"
+                title="Remove meal"
+              >✕</button>
+            </div>
+          } @else {
+            <span class="sub-hint">Verified UAPI live in-flight dining options:</span>
+          }
+        </div>
+      </div>
+
+      @if (effectivePassengers().length > 1 && currentActivePaxMeal(); as m) {
+        <button
+          type="button"
+          class="btn-apply-all"
+          (click)="applyToAllPassengers(m)"
+          title="Apply this meal choice to all travellers on this sector"
+        >
+          ⚡ Apply to all passengers
+        </button>
+      }
+    </div>
+  }
+
+  <!-- 4. Filter and Search Controls -->
+  <div class="filters-search-toolbar">
+    <div class="diet-filter-tabs">
+      <button
+        type="button"
+        class="filter-tab-btn"
+        [class.active]="activeFilter() === 'ALL'"
+        (click)="setFilter('ALL')"
+      >
+        <span>All Items</span>
+        <span class="count-badge">{{ dietCounts().all }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="filter-tab-btn veg"
+        [class.active]="activeFilter() === 'VEG'"
+        (click)="setFilter('VEG')"
+      >
+        <span class="diet-tab-dot veg"></span>
+        <span>Vegetarian</span>
+        <span class="count-badge">{{ dietCounts().veg }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="filter-tab-btn non-veg"
+        [class.active]="activeFilter() === 'NON_VEG'"
+        (click)="setFilter('NON_VEG')"
+      >
+        <span class="diet-tab-dot non-veg"></span>
+        <span>Non-Vegetarian</span>
+        <span class="count-badge">{{ dietCounts().nonVeg }}</span>
+      </button>
+
+      @if (dietCounts().specialFree > 0) {
+        <button
+          type="button"
+          class="filter-tab-btn special"
+          [class.active]="activeFilter() === 'SPECIAL_FREE'"
+          (click)="setFilter('SPECIAL_FREE')"
+        >
+          <span class="diet-tab-dot special"></span>
+          <span>Complimentary &amp; Fruit</span>
+          <span class="count-badge">{{ dietCounts().specialFree }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        placeholder="Search meals or code..."
+        class="search-input"
+      />
+      @if (searchQuery()) {
+        <button type="button" class="btn-clear-search" (click)="searchQuery.set('')">✕</button>
+      }
+    </div>
+  </div>
+
+  <!-- 5. Loading State & Meals Grid -->
+  @if (isLoading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Fetching airline in-flight menu from Travelport UAPI...</p>
+    </div>
+  } @else if (filteredMeals().length > 0) {
+    <!-- Meals Grid -->
+    <div class="meals-grid">
+      @for (meal of filteredMeals(); track meal.Key) {
+        <div
+          class="meal-card"
+          [class.selected]="isMealSelectedForActivePax(meal)"
+          [class.veg-border]="meal.isVeg"
+          [class.non-veg-border]="meal.isNonVeg"
+          [class.special-border]="meal.isFruitOrSpecial"
+          (click)="selectMeal(meal)"
+        >
+          <div class="meal-card-header">
+            <div class="diet-type-indicator">
+              <span
+                class="diet-indicator-box"
+                [class.veg]="meal.isVeg"
+                [class.non-veg]="meal.isNonVeg"
+                [class.special]="meal.isFruitOrSpecial"
+                [title]="meal.isVeg ? 'Vegetarian' : (meal.isFruitOrSpecial ? 'Fruit / Special' : 'Non-Vegetarian')"
+              >
+                <span class="circle-dot"></span>
+              </span>
+              <span class="diet-label">
+                {{ meal.isFree ? 'Complimentary' : (meal.isVeg ? 'Veg' : (meal.isFruitOrSpecial ? 'Fruit/Special' : 'Non-Veg')) }}
+              </span>
+              @if (meal.ProviderDefinedType) {
+                <span class="meal-code-pill">{{ meal.SupplierCode }} • {{ meal.ProviderDefinedType }}</span>
+              }
+            </div>
+
+            <div class="selection-checkbox" [class.checked]="isMealSelectedForActivePax(meal)">
+              @if (isMealSelectedForActivePax(meal)) {
+                <span>✓</span>
+              }
+            </div>
+          </div>
+
+          <div class="meal-card-body">
+            @if (meal.MediaUrl) {
+              <div class="meal-image-wrap">
+                <img [src]="meal.MediaUrl" [alt]="meal.DisplayText" class="meal-photo" />
+              </div>
+            } @else {
+              <div class="meal-icon-avatar">
+                {{ meal.isFruitOrSpecial ? '🍎' : (meal.isVeg ? '🥗' : '🍗') }}
+              </div>
+            }
+
+            <div class="meal-info">
+              <h4 class="meal-title">{{ meal.DisplayText }}</h4>
+              @if (meal.Description) {
+                <p class="meal-desc">{{ meal.Description }}</p>
+              }
+              @if (meal.segmentSector) {
+                <span class="supplier-tag">{{ meal.SupplierCode }} &bull; Sector {{ meal.segmentSector }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="meal-card-footer">
+            <div class="price-section">
+              <span class="meal-price" [class.free-price]="meal.isFree">
+                {{ meal.isFree ? 'FREE' : (meal.Price | currencyFormat: meal.Currency) }}
+              </span>
+              @if (!meal.isFree) {
+                <span class="price-hint">per meal</span>
+              } @else {
+                <span class="price-hint free">Included In Brand</span>
+              }
+            </div>
+
+            <button
+              type="button"
+              class="btn-select-meal"
+              [class.added]="isMealSelectedForActivePax(meal)"
+            >
+              {{ isMealSelectedForActivePax(meal) ? '✓ Added' : '+ Add' }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="no-meals-placeholder">
+      <span class="placeholder-icon">🍽️</span>
+      <h4>No Meals Available for This Sector</h4>
+      @if (searchQuery()) {
+        <p>No meals match your search for "{{ searchQuery() }}". Try clearing the filter.</p>
+        <button type="button" class="btn-reset-filters" (click)="searchQuery.set(''); setFilter('ALL')">
+          Reset Filters
+        </button>
+      } @else {
+        <p>Pre-bookable meals and dining options are currently not returned by UAPI for this airline/sector.</p>
+      }
+    </div>
+  }
+
+  <!-- 6. Multi-Passenger Summary Strip -->
+  @if (selectedMealsCount() > 0) {
+    <div class="meals-summary-bar">
+      <div class="summary-left">
+        <span class="summary-icon">🍱</span>
+        <div class="summary-details">
+          <strong>Selected Meals ({{ selectedMealsCount() }} item{{ selectedMealsCount() > 1 ? 's' : '' }}):</strong>
+          <div class="pax-meal-tags">
+            @for (pax of effectivePassengers(); track pax.index; let idx = $index) {
+              @for (seg of segmentsList(); track seg.index; let sIdx = $index) {
+                @if (getAssignedMeal(idx, sIdx); as m) {
+                  <span class="pax-tag">
+                    <span class="diet-mini-dot" [class.veg]="m.isVeg" [class.non-veg]="m.isNonVeg" [class.special]="m.isFruitOrSpecial"></span>
+                    {{ pax.name }}{{ segmentsList().length > 1 ? ' (' + seg.originCode + '→' + seg.destinationCode + ')' : '' }}: {{ m.DisplayText }}
+                    <span class="tag-price">({{ m.isFree ? 'FREE' : (m.Price | currencyFormat: m.Currency) }})</span>
+                  </span>
+                }
+              }
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-right">
+        <div class="total-price-wrap">
+          <span class="label">Total In-flight Dining</span>
+          <span class="amount">{{ totalMealPrice() === 0 ? 'FREE' : (totalMealPrice() | currencyFormat) }}</span>
+        </div>
+        <button type="button" class="btn-clear-all" (click)="clearAllMeals()">Clear All</button>
+      </div>
+    </div>
+  }
+</div>

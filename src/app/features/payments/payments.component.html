@@ -80,20 +80,27 @@
       <!-- Summary Highlights Grid -->
       <div class="summary-chips-grid">
         <div class="summary-chip">
-          <span class="chip-label">Trace ID / Result Index</span>
+          <span class="chip-label">Trace ID / Key</span>
           <span class="chip-val mono">
-            {{ bookingPayload().onwardKeys?.TraceId || bookingPayload().onwardKeys?.ResultIndex?.substring(0, 32) || bookingPayload().bookingKey || 'TBO-ONWARD' }}
+            {{ bookingPayload().traceId || bookingPayload().onwardKeys?.TraceId || bookingPayload().key || bookingPayload().onwardKeys?.ResultIndex?.substring(0, 32) || bookingPayload().bookingKey || 'ONWARD' }}
           </span>
         </div>
 
         <div class="summary-chip">
           <span class="chip-label">Source & Flight</span>
           <span class="chip-val">
-            @let firstSeat = bookingPayload().onwardKeys?.Passengers?.[0]?.SeatDynamic?.[0];
-            @if (firstSeat) {
-              {{ firstSeat.AirlineCode }} {{ firstSeat.FlightNumber }} ({{ firstSeat.Origin }} → {{ firstSeat.Destination }})
+            @if (bookingPayload().source_type === 'Uapi') {
+              <span>UAPI (Travelport)</span>
+              @if (bookingPayload().Seats_services?.[0]; as firstSeat) {
+                • Seat: {{ firstSeat.Code }}
+              }
             } @else {
-              {{ bookingPayload().flightSummary?.airlineCode || 'TBO' }} {{ bookingPayload().flightSummary?.flightNumber || 'Flight' }}
+              @let firstSeat = bookingPayload().onwardKeys?.Passengers?.[0]?.SeatDynamic?.[0];
+              @if (firstSeat) {
+                {{ firstSeat.AirlineCode }} {{ firstSeat.FlightNumber }} ({{ firstSeat.Origin }} → {{ firstSeat.Destination }})
+              } @else {
+                {{ bookingPayload().flightSummary?.airlineCode || 'TBO' }} {{ bookingPayload().flightSummary?.flightNumber || 'Flight' }}
+              }
             }
           </span>
         </div>
@@ -105,7 +112,9 @@
               @for (p of bookingPayload().passengerDetails; track p.Key || $index) {
                 <span class="passenger-pill">
                   {{ p.Prefix }} {{ p.First }} {{ p.Last }}
-                  @let seatCode = bookingPayload().onwardKeys?.Passengers?.[$index]?.SeatDynamic?.[0]?.Code;
+                  @let tboSeat = bookingPayload().onwardKeys?.Passengers?.[$index]?.SeatDynamic?.[0]?.Code;
+                  @let uapiSeat = bookingPayload().Seats_services?.[$index]?.Code;
+                  @let seatCode = uapiSeat || tboSeat;
                   @if (seatCode) {
                     <strong class="seat-tag">Seat: {{ seatCode }}</strong>
                   }
@@ -127,15 +136,27 @@
         <div class="summary-chip">
           <span class="chip-label">Selected Add-ons</span>
           <span class="chip-val">
-            @let onwardPax = bookingPayload().onwardKeys?.Passengers;
-            @if (onwardPax) {
-              <span class="addon-badge">TBO Dynamic Add-ons</span>
+            @if (bookingPayload().source_type === 'Uapi') {
+              @if (bookingPayload().Optional_services?.length > 0) {
+                <span class="addon-badge">{{ bookingPayload().Optional_services.length }} UAPI Ancillaries</span>
+              }
+              @if (bookingPayload().Seats_services?.length > 0) {
+                <span class="addon-badge">{{ bookingPayload().Seats_services.length }} Seats Selected</span>
+              }
+              @if (!bookingPayload().Optional_services?.length && !bookingPayload().Seats_services?.length) {
+                <span class="addon-badge">No Add-ons</span>
+              }
             } @else {
-              @let ssr = bookingPayload().ssrSelections;
-              @let bagStatus = (ssr?.baggages | json) !== '{}' ? 'Baggage Assigned' : 'No Baggage';
-              @let mealStatus = (ssr?.meals | json) !== '{}' ? 'Meal Selected' : 'No Meals';
-              <span class="addon-badge">{{ bagStatus }}</span>
-              <span class="addon-badge">{{ mealStatus }}</span>
+              @let onwardPax = bookingPayload().onwardKeys?.Passengers;
+              @if (onwardPax) {
+                <span class="addon-badge">TBO Dynamic Add-ons</span>
+              } @else {
+                @let ssr = bookingPayload().ssrSelections;
+                @let bagStatus = (ssr?.baggages | json) !== '{}' ? 'Baggage Assigned' : 'No Baggage';
+                @let mealStatus = (ssr?.meals | json) !== '{}' ? 'Meal Selected' : 'No Meals';
+                <span class="addon-badge">{{ bagStatus }}</span>
+                <span class="addon-badge">{{ mealStatus }}</span>
+              }
             }
           </span>
         </div>
@@ -329,15 +350,15 @@
             <div class="summary-kv-grid">
               <div class="kv-item">
                 <span class="kv-label">Trace ID</span>
-                <span class="kv-val mono">{{ bookingPayload()?.onwardKeys?.TraceId || 'af58204e-d189-4a1f-abe9-361274b90ffc' }}</span>
+                <span class="kv-val mono">{{ bookingPayload()?.traceId || bookingPayload()?.onwardKeys?.TraceId || 'af58204e-d189-4a1f-abe9-361274b90ffc' }}</span>
               </div>
               <div class="kv-item">
                 <span class="kv-label">Passengers</span>
                 <span class="kv-val">{{ bookingPayload()?.passengerDetails?.length || 1 }} Pax</span>
               </div>
               <div class="kv-item">
-                <span class="kv-label">Flight Type</span>
-                <span class="kv-val">{{ bookingPayload()?.onwardKeys?.isLCC ? 'LCC Flight (TBO)' : 'Non-LCC Flight' }}</span>
+                <span class="kv-label">Supplier / Type</span>
+                <span class="kv-val">{{ bookingPayload()?.source_type === 'Uapi' ? 'UAPI (Non-LCC)' : (bookingPayload()?.onwardKeys?.isLCC ? 'LCC Flight (TBO)' : 'Non-LCC Flight') }}</span>
               </div>
               <div class="kv-item">
                 <span class="kv-label">Total Payable</span>
