@@ -4,11 +4,12 @@ import { Router } from '@angular/router';
 import { DateUtils } from '../../../shared/utils/date.utils';
 import { AppValidators } from '../../../shared/utils/validation.utils';
 import { ServicesBarComponent } from '../../../shared/components/services-bar/services-bar.component';
+import { FeaturedHotelsComponent } from '../featured-hotels/featured-hotels.component';
 
 @Component({
   selector: 'app-hotel-search',
   standalone: true,
-  imports: [ReactiveFormsModule, ServicesBarComponent],
+  imports: [ReactiveFormsModule, ServicesBarComponent, FeaturedHotelsComponent],
   templateUrl: './hotel-search.component.html',
   styleUrl: './hotel-search.component.scss'
 })

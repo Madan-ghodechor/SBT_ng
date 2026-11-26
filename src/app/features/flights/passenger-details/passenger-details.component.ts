@@ -18,7 +18,9 @@ import { BookingRequest } from '../../booking/models/booking.model';
 import { SeatMapComponent } from '../components/seat-map/seat-map.component';
 import { UapiSeatMapComponent } from '../components/uapi-seat-map/uapi-seat-map.component';
 import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
+import { AppValidators } from '../../../shared/utils/validation.utils';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
+import { ClickOutsideDirective } from '../../../shared/directives/click-outside.directive';
 
 @Component({
   selector: 'app-passenger-details',
@@ -31,7 +33,8 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
     SeatMapComponent,
     UapiSeatMapComponent,
     PhoneInputComponent,
-    CurrencyFormatPipe
+    CurrencyFormatPipe,
+    ClickOutsideDirective
   ],
   templateUrl: './passenger-details.component.html',
   styleUrl: './passenger-details.component.scss'
@@ -42,6 +45,264 @@ export class PassengerDetailsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   protected readonly flightService = inject(FlightService);
   protected readonly bookingService = inject(BookingService);
+
+  // Custom DOB Calendar State
+  readonly openSelectKey = signal<string | null>(null);
+  readonly dobViewMode = signal<'days' | 'months' | 'years'>('days');
+  readonly dobYears: number[] = Array.from({ length: 87 }, (_, i) => 2026 - i);
+  readonly dobDecades = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
+  readonly dobMonths: string[] = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  readonly dobViewYear = signal<number>(1990);
+  readonly dobViewMonth = signal<number>(0);
+
+  readonly dobDaysCells = computed(() => {
+    const year = this.dobViewYear();
+    const month = this.dobViewMonth();
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
+    const todayY = today.getFullYear();
+    const todayM = today.getMonth();
+    const todayD = today.getDate();
+    const endOfToday = new Date(todayY, todayM, todayD, 23, 59, 59, 999);
+
+    const cells: { dayNumber: number | null; fullDateString: string; isToday: boolean; isDisabled: boolean }[] = [];
+
+    for (let i = 0; i < firstDayIndex; i++) {
+      cells.push({ dayNumber: null, fullDateString: '', isToday: false, isDisabled: true });
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateObj = new Date(year, month, d);
+      const isFuture = dateObj > endOfToday;
+      const isToday = year === todayY && month === todayM && d === todayD;
+      const mm = String(month + 1).padStart(2, '0');
+      const dd = String(d).padStart(2, '0');
+      const fullDate = `${year}-${mm}-${dd}`;
+      cells.push({ dayNumber: d, fullDateString: fullDate, isToday, isDisabled: isFuture });
+    }
+
+    return cells;
+  });
+
+  openDobCalendar(index: number, currentDate: string | undefined, event: Event): void {
+    event.stopPropagation();
+    const key = 'dob-' + index;
+    if (this.openSelectKey() === key) {
+      this.openSelectKey.set(null);
+      return;
+    }
+
+    this.dobViewMode.set('days');
+
+    if (currentDate && currentDate.includes('-')) {
+      const parts = currentDate.split('-');
+      if (parts.length === 3) {
+        const y = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10) - 1;
+        if (!isNaN(y) && !isNaN(m)) {
+          this.dobViewYear.set(y);
+          this.dobViewMonth.set(Math.max(0, Math.min(11, m)));
+        }
+      }
+    } else {
+      const ctrl = this.passengersArray.at(index);
+      const paxType = ctrl?.get('type')?.value;
+      const defaultYear = paxType === 'CHILD' ? 2016 : (paxType === 'INFANT' ? 2024 : 1990);
+      this.dobViewYear.set(defaultYear);
+      this.dobViewMonth.set(0);
+    }
+
+    this.openSelectKey.set(key);
+  }
+
+  closeSelectIfOpen(key: string): void {
+    if (this.openSelectKey() === key) {
+      this.openSelectKey.set(null);
+    }
+  }
+
+  closeSelects(): void {
+    this.openSelectKey.set(null);
+  }
+
+  setDobViewMode(mode: 'days' | 'months' | 'years', event?: Event): void {
+    if (event) event.stopPropagation();
+    this.dobViewMode.set(mode);
+  }
+
+  pickDobMonth(monthIdx: number, event: Event): void {
+    event.stopPropagation();
+    this.dobViewMonth.set(monthIdx);
+    this.dobViewMode.set('days');
+  }
+
+  pickDobYear(year: number, event: Event): void {
+    event.stopPropagation();
+    this.dobViewYear.set(year);
+    this.dobViewMode.set('days');
+  }
+
+  jumpDobDecade(decade: number, event: Event): void {
+    event.stopPropagation();
+    this.dobViewYear.set(decade);
+  }
+
+  clearDob(index: number, event: Event): void {
+    event.stopPropagation();
+    const ctrl = this.passengersArray.at(index);
+    if (ctrl) {
+      ctrl.get('dateOfBirth')?.setValue('');
+      ctrl.get('dateOfBirth')?.markAsDirty();
+      ctrl.get('dateOfBirth')?.updateValueAndValidity();
+    }
+  }
+
+  getDobAge(dateStr: string | undefined): string | null {
+    if (!dateStr) return null;
+    let y: number | null = null;
+    let m: number | null = null;
+    let d: number | null = null;
+
+    const cleanStr = String(dateStr).trim().split('T')[0];
+
+    if (cleanStr.includes('-')) {
+      const parts = cleanStr.split('-');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          y = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          d = parseInt(parts[2], 10);
+        } else if (parts[2].length === 4) {
+          d = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          y = parseInt(parts[2], 10);
+        }
+      }
+    } else if (cleanStr.includes('/')) {
+      const parts = cleanStr.split('/');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          y = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          d = parseInt(parts[2], 10);
+        } else if (parts[2].length === 4) {
+          d = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          y = parseInt(parts[2], 10);
+        }
+      }
+    }
+
+    if (y === null || m === null || d === null || isNaN(y) || isNaN(m) || isNaN(d)) {
+      const parsed = new Date(dateStr);
+      if (isNaN(parsed.getTime())) return null;
+      y = parsed.getFullYear();
+      m = parsed.getMonth();
+      d = parsed.getDate();
+    }
+
+    const today = new Date();
+    let age = today.getFullYear() - y;
+    const mDiff = today.getMonth() - m;
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < d)) {
+      age--;
+    }
+
+    if (age < 0) return null;
+    if (age === 0) {
+      let months = (today.getFullYear() - y) * 12 + (today.getMonth() - m);
+      if (today.getDate() < d) months--;
+      return months > 0 ? `${months} mos` : '0 yrs';
+    }
+    return `${age} yrs`;
+  }
+
+  getYearAge(year: number): string {
+    const today = new Date();
+    const age = today.getFullYear() - year;
+    return age > 0 ? `${age} yrs` : (age === 0 ? '0 yrs' : '');
+  }
+
+  getDecadeAgeRange(decade: number): string {
+    const currentY = new Date().getFullYear();
+    const minAge = Math.max(0, currentY - (decade + 9));
+    const maxAge = Math.max(0, currentY - decade);
+    return `${minAge}-${maxAge}y`;
+  }
+
+  canDobGoNext(): boolean {
+    const today = new Date();
+    if (this.dobViewYear() > today.getFullYear()) return false;
+    if (this.dobViewYear() === today.getFullYear() && this.dobViewMonth() >= today.getMonth()) return false;
+    return true;
+  }
+
+  formatDobDisplay(val: string | undefined): string {
+    if (!val) return 'DD/MM/YYYY';
+    const cleanStr = String(val).trim().split('T')[0];
+    if (cleanStr.includes('-')) {
+      const parts = cleanStr.split('-');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+        }
+        return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`;
+      }
+    } else if (cleanStr.includes('/')) {
+      const parts = cleanStr.split('/');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+        }
+        return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`;
+      }
+    }
+    return val;
+  }
+
+  prevDobMonth(event: Event): void {
+    event.stopPropagation();
+    let m = this.dobViewMonth() - 1;
+    let y = this.dobViewYear();
+    if (m < 0) {
+      m = 11;
+      y -= 1;
+    }
+    this.dobViewMonth.set(m);
+    this.dobViewYear.set(y);
+  }
+
+  nextDobMonth(event: Event): void {
+    event.stopPropagation();
+    if (!this.canDobGoNext()) return;
+    let m = this.dobViewMonth() + 1;
+    let y = this.dobViewYear();
+    if (m > 11) {
+      m = 0;
+      y += 1;
+    }
+    this.dobViewMonth.set(m);
+    this.dobViewYear.set(y);
+  }
+
+  selectDobDate(index: number, dateString: string): void {
+    const ctrl = this.passengersArray.at(index);
+    if (ctrl) {
+      ctrl.get('dateOfBirth')?.setValue(dateString);
+      ctrl.get('dateOfBirth')?.markAsDirty();
+      ctrl.get('dateOfBirth')?.updateValueAndValidity();
+    }
+    this.closeSelects();
+  }
+
+  isDobSelected(index: number, dateString: string): boolean {
+    const ctrl = this.passengersArray.at(index);
+    return ctrl?.get('dateOfBirth')?.value === dateString;
+  }
 
   // Flight & Keys State
   readonly flightId = signal<string>('');
@@ -230,7 +491,7 @@ export class PassengerDetailsComponent implements OnInit {
 
   // Primary Contact Info & GST Details
   readonly primaryCountryCode = signal<string>('91');
-  readonly primaryContactPhone = signal<string>('');
+  readonly primaryContactPhone = signal<string>('9309804106');
   readonly gstDetails = signal<GstDetails | null>(null);
 
   // Previous Addons & Base Fare
@@ -243,15 +504,51 @@ export class PassengerDetailsComponent implements OnInit {
   });
 
   readonly passengerForm: FormGroup = this.fb.group({
-    contactEmail: ['', [Validators.required, Validators.email]],
+    contactEmail: ['', [Validators.required, Validators.pattern(AppValidators.EMAIL_REGEX)]],
     passengers: this.fb.array([
       this.createPassengerGroup('ADULT')
     ])
   });
 
+  isPhoneValid(phone: string): boolean {
+    return AppValidators.PHONE_REGEX.test((phone || '').trim());
+  }
+
   get passengersArray(): FormArray {
     return this.passengerForm.get('passengers') as FormArray;
   }
+
+  readonly isPassengerFormValid = computed<boolean>(() => {
+    const emailCtrl = this.passengerForm.get('contactEmail');
+    const emailVal = emailCtrl?.value ? String(emailCtrl.value).trim() : '';
+    const phoneVal = this.primaryContactPhone() ? String(this.primaryContactPhone()).trim() : '';
+
+    if (!emailVal || emailCtrl?.invalid || !phoneVal || !this.isPhoneValid(phoneVal)) {
+      return false;
+    }
+
+    const paxes = this.passengersArray;
+    if (!paxes || paxes.length === 0) {
+      return false;
+    }
+    for (let i = 0; i < paxes.length; i++) {
+      const p = paxes.at(i);
+      if (!p || p.invalid) {
+        return false;
+      }
+      const title = p.get('title')?.value ? String(p.get('title')?.value).trim() : '';
+      const fn = p.get('firstName')?.value ? String(p.get('firstName')?.value).trim() : '';
+      const ln = p.get('lastName')?.value ? String(p.get('lastName')?.value).trim() : '';
+      const gender = p.get('gender')?.value ? String(p.get('gender')?.value).trim() : '';
+      const dob = p.get('dateOfBirth')?.value ? String(p.get('dateOfBirth')?.value).trim() : '';
+
+      if (!title || !fn || !ln || !gender || !dob) {
+        return false;
+      }
+    }
+
+    return true;
+  });
 
   // Passenger list formatted for the Seat Map Component
   readonly passengersForSeatMap = computed<SeatMapPassengerItem[]>(() => {
@@ -291,6 +588,26 @@ export class PassengerDetailsComponent implements OnInit {
       segments: f?.segments || []
     };
   });
+
+  getPassengerSeatsSummary(paxIdx: number): { segIdx: number; sector: string; seat: any | null }[] {
+    const flight = this.selectedFlight();
+    const segments = flight?.segments || [];
+    const seats = this.assignedSeats();
+
+    if (segments.length <= 1) {
+      const s = seats[`0_${paxIdx}`] || seats[paxIdx] || null;
+      return [{ segIdx: 0, sector: 'Flight Sector', seat: s }];
+    }
+
+    return segments.map((seg, sIdx) => {
+      const s = seats[`${sIdx}_${paxIdx}`] || (sIdx === 0 ? seats[paxIdx] : null) || null;
+      return {
+        segIdx: sIdx,
+        sector: `${seg.departureAirport?.code || 'ORIG'} → ${seg.arrivalAirport?.code || 'DEST'}`,
+        seat: s
+      };
+    });
+  }
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') || '';
@@ -447,10 +764,10 @@ export class PassengerDetailsComponent implements OnInit {
         }
         const grp = this.fb.group({
           passengerKey: [key],
-          title: [p.title || 'Mr', Validators.required],
+          title: [p.title || '', Validators.required],
           firstName: [p.firstName || '', [Validators.required, Validators.minLength(2)]],
           lastName: [p.lastName || '', [Validators.required, Validators.minLength(2)]],
-          gender: [p.gender || 'Male', Validators.required],
+          gender: [p.gender || '', Validators.required],
           dateOfBirth: [p.dateOfBirth || '1990-01-01', Validators.required],
           email: [p.email || navState.contactEmail || '', [Validators.email]],
           countryCode: [p.countryCode || navState.contactCountryCode || '91'],
@@ -520,15 +837,25 @@ export class PassengerDetailsComponent implements OnInit {
   createPassengerGroup(type = 'ADULT', passengerKey = ''): FormGroup {
     return this.fb.group({
       passengerKey: [passengerKey],
-      title: ['Mr', Validators.required],
-      firstName: ['', [Validators.required, Validators.minLength(2)]],
-      lastName: ['', [Validators.required, Validators.minLength(2)]],
-      gender: ['Male', Validators.required],
+      title: ['', Validators.required],
+      firstName: ['', [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(50),
+        Validators.pattern(AppValidators.NAME_REGEX)
+      ]],
+      lastName: ['', [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(50),
+        Validators.pattern(AppValidators.NAME_REGEX)
+      ]],
+      gender: ['', Validators.required],
       dateOfBirth: ['1990-01-01', Validators.required],
-      email: ['', [Validators.email]],
+      email: ['', [Validators.pattern(AppValidators.EMAIL_REGEX)]],
       countryCode: ['91'],
-      contactNo: [''],
-      passportNumber: [''],
+      contactNo: ['', [Validators.pattern(AppValidators.PHONE_REGEX)]],
+      passportNumber: ['', [Validators.pattern(AppValidators.PASSPORT_REGEX)]],
       passportExpiry: [''],
       type: [type, Validators.required]
     });
@@ -676,7 +1003,7 @@ export class PassengerDetailsComponent implements OnInit {
    * NEVER sends keys or traceId from searchPrices!
    */
   proceedToSeatMap(): void {
-    if (this.passengerForm.invalid || !this.primaryContactPhone()) {
+    if (this.passengerForm.invalid || !this.primaryContactPhone() || !this.isPhoneValid(this.primaryContactPhone())) {
       this.passengerForm.markAllAsTouched();
       return;
     }
@@ -831,6 +1158,8 @@ export class PassengerDetailsComponent implements OnInit {
     const flight = this.selectedFlight();
     const flightId = this.flightId() || flight?.id || 'FL-101';
     this.router.navigate(['/flights/details', flightId], {
+      queryParams: openAddons ? { step: 'addons', tab: 'rules' } : { step: 'review' },
+      queryParamsHandling: 'merge',
       state: {
         openAddons,
         flight: flight,
@@ -854,11 +1183,7 @@ export class PassengerDetailsComponent implements OnInit {
   }
 
   onPrevStep(): void {
-    if (this.currentStep() === 'seats') {
-      this.backToPassengers();
-    } else {
-      this.backToFlightDetails(true);
-    }
+    this.backToFlightDetails(true);
   }
 
   onNextStep(): void {
@@ -988,33 +1313,43 @@ export class PassengerDetailsComponent implements OnInit {
       const formattedPhone = rawPhone.startsWith('+') ? rawPhone : (rawPhone.startsWith('91') ? `+${rawPhone}` : `+91${rawPhone}`);
       const email = p.email || formVal.contactEmail || 'flight@cotrav.co';
 
-      const assignedSeat = this.assignedSeats()[idx] || this.assignedSeats()[`0_${idx}`] || null;
+      // Build SeatDynamic array across all flight segments for this passenger
+      const flightSegments = this.selectedFlight()?.segments || [];
+      const segmentsCount = flightSegments.length > 0 ? flightSegments.length : 1;
+      const seatDynamic: any[] = [];
+
+      for (let sIdx = 0; sIdx < segmentsCount; sIdx++) {
+        const segObj = flightSegments[sIdx];
+        const assignedSeat = this.assignedSeats()[`${sIdx}_${idx}`] || (sIdx === 0 ? this.assignedSeats()[idx] : null);
+        const hasRealSeat = assignedSeat
+          && assignedSeat.Code
+          && String(assignedSeat.Code).trim().toUpperCase() !== 'NOSEAT'
+          && String(assignedSeat.Code).trim().toUpperCase() !== 'NO_SEAT';
+
+        if (hasRealSeat) {
+          seatDynamic.push({
+            AirlineCode: assignedSeat.AirlineCode || segObj?.airlineCode || seg?.airlineCode || 'IX',
+            FlightNumber: assignedSeat.FlightNumber || segObj?.flightNumber || seg?.flightNumber || '2874',
+            CraftType: assignedSeat.CraftType || segObj?.aircraft || seg?.aircraft || '7M8',
+            Origin: assignedSeat.Origin || segObj?.departureAirport?.code || seg?.departureAirport?.code || 'PNQ',
+            Destination: assignedSeat.Destination || segObj?.arrivalAirport?.code || lastSeg?.arrivalAirport?.code || 'BLR',
+            AvailablityType: assignedSeat.AvailablityType ?? 1,
+            Description: assignedSeat.Description ?? 2,
+            Code: assignedSeat.Code,
+            RowNo: String(assignedSeat.RowNo),
+            SeatNo: assignedSeat.SeatNo || (assignedSeat.Code ? assignedSeat.Code.replace(/^\d+/, '') : 'A'),
+            SeatType: assignedSeat.SeatType ?? 3,
+            SeatWayType: assignedSeat.SeatWayType ?? (sIdx + 1),
+            Compartment: assignedSeat.Compartment ?? 2,
+            Deck: assignedSeat.Deck ?? 1,
+            Currency: assignedSeat.Currency || 'INR',
+            Price: assignedSeat.Price || 0
+          });
+        }
+      }
+
       const assignedBaggage = ssrSelections?.baggages?.[idx] || (idx === 0 ? ssrSelections?.baggage : null) || null;
       const assignedMeal = ssrSelections?.meals?.[idx] || (idx === 0 ? ssrSelections?.meal : null) || null;
-
-      const hasRealSeat = assignedSeat
-        && assignedSeat.Code
-        && String(assignedSeat.Code).trim().toUpperCase() !== 'NOSEAT'
-        && String(assignedSeat.Code).trim().toUpperCase() !== 'NO_SEAT';
-
-      const seatDynamic = hasRealSeat ? [{
-        AirlineCode: assignedSeat.AirlineCode || seg?.airlineCode || 'IX',
-        FlightNumber: assignedSeat.FlightNumber || seg?.flightNumber || '2874',
-        CraftType: assignedSeat.CraftType || seg?.aircraft || '7M8',
-        Origin: assignedSeat.Origin || seg?.departureAirport?.code || 'PNQ',
-        Destination: assignedSeat.Destination || lastSeg?.arrivalAirport?.code || 'BLR',
-        AvailablityType: assignedSeat.AvailablityType ?? 1,
-        Description: assignedSeat.Description ?? 2,
-        Code: assignedSeat.Code,
-        RowNo: String(assignedSeat.RowNo),
-        SeatNo: assignedSeat.SeatNo || (assignedSeat.Code ? assignedSeat.Code.replace(/^\d+/, '') : 'A'),
-        SeatType: assignedSeat.SeatType ?? 3,
-        SeatWayType: assignedSeat.SeatWayType ?? 1,
-        Compartment: assignedSeat.Compartment ?? 2,
-        Deck: assignedSeat.Deck ?? 1,
-        Currency: assignedSeat.Currency || 'INR',
-        Price: assignedSeat.Price || 0
-      }] : [];
 
       const hasRealBaggage = assignedBaggage
         && String(assignedBaggage.Code || '').trim().toUpperCase() !== 'NOBAGGAGE'

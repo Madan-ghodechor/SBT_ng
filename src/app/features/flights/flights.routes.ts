@@ -24,6 +24,21 @@ export const FLIGHTS_ROUTES: Routes = [
   {
     path: 'passenger-details/:id',
     component: PassengerDetailsComponent
+  },
+  {
+    path: 'booking-final',
+    loadComponent: () =>
+      import('./booking-final/booking-final.component').then((m) => m.BookingFinalComponent)
+  },
+  {
+    path: 'booking-final/:traceId',
+    loadComponent: () =>
+      import('./booking-final/booking-final.component').then((m) => m.BookingFinalComponent)
+  },
+  {
+    path: 'booking-confirmation',
+    loadComponent: () =>
+      import('./booking-final/booking-final.component').then((m) => m.BookingFinalComponent)
   }
 ];
 

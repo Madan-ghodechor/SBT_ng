@@ -123,19 +123,6 @@
         <span>Non-Vegetarian</span>
         <span class="count-badge">{{ dietCounts().nonVeg }}</span>
       </button>
-
-      @if (dietCounts().special > 0) {
-        <button
-          type="button"
-          class="filter-tab-btn special"
-          [class.active]="activeFilter() === 'SPECIAL'"
-          (click)="setFilter('SPECIAL')"
-        >
-          <span class="diet-tab-dot special"></span>
-          <span>Special Dietary</span>
-          <span class="count-badge">{{ dietCounts().special }}</span>
-        </button>
-      }
     </div>
 
     <div class="search-box">

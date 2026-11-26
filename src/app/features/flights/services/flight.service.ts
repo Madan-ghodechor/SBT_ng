@@ -572,11 +572,28 @@ export class FlightService {
           const depTime = depTimeStr.includes('T') ? depTimeStr.split('T')[1].substring(0, 5) : (depTimeStr.substring(0, 5) || '06:00');
           const arrTime = arrTimeStr.includes('T') ? arrTimeStr.split('T')[1].substring(0, 5) : (arrTimeStr.substring(0, 5) || '08:00');
 
-          const d1 = new Date(depTimeStr);
-          const d2 = new Date(arrTimeStr);
-          const segMins = !isNaN(d1.getTime()) && !isNaN(d2.getTime())
-            ? Math.max(30, Math.round((d2.getTime() - d1.getTime()) / 60000))
-            : 120;
+          let segMins = 0;
+          if (typeof seg.Duration === 'number' && seg.Duration > 0) {
+            segMins = seg.Duration;
+          } else if (typeof seg.FlightTime === 'number' && seg.FlightTime > 0) {
+            segMins = seg.FlightTime;
+          } else {
+            const d1 = new Date(depTimeStr);
+            const d2 = new Date(arrTimeStr);
+            if (!isNaN(d1.getTime()) && !isNaN(d2.getTime()) && d2.getTime() > d1.getTime()) {
+              segMins = Math.round((d2.getTime() - d1.getTime()) / 60000);
+            } else {
+              const [h1, m1] = depTime.split(':').map(Number);
+              const [h2, m2] = arrTime.split(':').map(Number);
+              if (!isNaN(h1) && !isNaN(h2)) {
+                let diff = (h2 * 60 + (m2 || 0)) - (h1 * 60 + (m1 || 0));
+                if (diff < 0) diff += 24 * 60;
+                segMins = Math.max(30, diff);
+              } else {
+                segMins = 120;
+              }
+            }
+          }
 
           return {
             flightNumber: `${seg.Airline?.AirlineCode || ''} ${seg.Airline?.FlightNumber || ''}`.trim() || 'FL 101',
@@ -600,7 +617,7 @@ export class FlightService {
             departureTime: depTime,
             arrivalTime: arrTime,
             durationMinutes: segMins,
-            aircraft: this.formatEquipment(seg.Equipment)
+            aircraft: this.formatEquipment(seg.Equipment || seg.Craft)
           };
         });
       } else {
@@ -608,6 +625,12 @@ export class FlightService {
         const arrTimeStr = flightInfo.arrTime || '';
         const depTime = depTimeStr.includes('T') ? depTimeStr.split('T')[1].substring(0, 5) : '06:00';
         const arrTime = arrTimeStr.includes('T') ? arrTimeStr.split('T')[1].substring(0, 5) : '08:00';
+
+        const d1 = new Date(depTimeStr);
+        const d2 = new Date(arrTimeStr);
+        const segMins = !isNaN(d1.getTime()) && !isNaN(d2.getTime()) && d2.getTime() > d1.getTime()
+          ? Math.round((d2.getTime() - d1.getTime()) / 60000)
+          : 120;
 
         segments = [{
           flightNumber: 'AI 402',
@@ -629,19 +652,77 @@ export class FlightService {
           },
           departureTime: depTime,
           arrivalTime: arrTime,
-          durationMinutes: 120,
+          durationMinutes: segMins,
           aircraft: 'Airbus A320'
         }];
       }
 
-      const depD = new Date(flightInfo.depTime);
-      const arrD = new Date(flightInfo.arrTime);
-      const flightTime = flightInfo.flights?.[0]?.FlightTime;
-      const totalDuration = typeof flightTime === 'number' && flightTime > 0
-        ? flightTime
-        : (!isNaN(depD.getTime()) && !isNaN(arrD.getTime())
-            ? Math.max(30, Math.round((arrD.getTime() - depD.getTime()) / 60000))
-            : segments.reduce((sum, s) => sum + (s.durationMinutes || 0), 0));
+      // Calculate true journey duration (accounting for layovers between segments)
+      let totalDuration = 0;
+      if (typeof flightInfo.TotalDuration === 'number' && flightInfo.TotalDuration > 0) {
+        totalDuration = flightInfo.TotalDuration;
+      } else if (typeof flightInfo.AccumulatedDuration === 'number' && flightInfo.AccumulatedDuration > 0) {
+        totalDuration = flightInfo.AccumulatedDuration;
+      }
+
+      // If supplier didn't provide TotalDuration or if multi-segment, compute from origin departure to final destination arrival timestamps
+      if (!totalDuration && segmentsData.length > 0) {
+        const firstDepStr = segmentsData[0]?.Origin?.DepTime || flightInfo.depTime || '';
+        const lastArrStr = segmentsData[segmentsData.length - 1]?.Destination?.ArrTime || flightInfo.arrTime || '';
+        const startD = new Date(firstDepStr);
+        const endD = new Date(lastArrStr);
+
+        if (!isNaN(startD.getTime()) && !isNaN(endD.getTime()) && endD.getTime() > startD.getTime()) {
+          totalDuration = Math.round((endD.getTime() - startD.getTime()) / 60000);
+        }
+      }
+
+      // Check flightInfo.depTime and arrTime if still not resolved
+      if (!totalDuration) {
+        const depD = new Date(flightInfo.depTime);
+        const arrD = new Date(flightInfo.arrTime);
+        if (!isNaN(depD.getTime()) && !isNaN(arrD.getTime()) && arrD.getTime() > depD.getTime()) {
+          totalDuration = Math.round((arrD.getTime() - depD.getTime()) / 60000);
+        }
+      }
+
+      // If single segment and supplier provides FlightTime, use it
+      if (!totalDuration && segments.length === 1) {
+        const flightTime = flightInfo.flights?.[0]?.FlightTime;
+        if (typeof flightTime === 'number' && flightTime > 0) {
+          totalDuration = flightTime;
+        }
+      }
+
+      // Fallback: sum each segment's duration + layover time between consecutive segments
+      if (!totalDuration || totalDuration <= 0) {
+        if (segments.length > 1) {
+          let sumMins = 0;
+          for (let i = 0; i < segments.length; i++) {
+            sumMins += segments[i].durationMinutes || 0;
+            if (i < segments.length - 1) {
+              const arrStr = segments[i].arrivalTime;
+              const nextDepStr = segments[i + 1].departureTime;
+              if (arrStr && nextDepStr) {
+                const [ah, am] = arrStr.split(':').map(Number);
+                const [dh, dm] = nextDepStr.split(':').map(Number);
+                if (!isNaN(ah) && !isNaN(dh)) {
+                  let layover = (dh * 60 + (dm || 0)) - (ah * 60 + (am || 0));
+                  if (layover < 0) layover += 24 * 60;
+                  sumMins += layover;
+                }
+              }
+            }
+          }
+          totalDuration = sumMins;
+        } else if (segments.length === 1) {
+          totalDuration = segments[0].durationMinutes || 120;
+        }
+      }
+
+      if (!totalDuration || totalDuration < 30) {
+        totalDuration = 120;
+      }
 
       const totalPrice = Number(item.prices?.TotalPrice) || 4500;
       const baseFare = Number(item.prices?.BaseFare) || Math.round(totalPrice * 0.8);
@@ -652,6 +733,9 @@ export class FlightService {
       const tracePrice = item.trace_price || item.tracePrice || 'b31b364b-c71a-4d6c-b888-ef7b2b77efa7';
       const traceSearch = item.trace_search || item.traceSearch || '2e0f8627-a67b-42bf-a316-68a2db07ac00';
       const traceOption = item.trace_option || item.traceOption || 'OB1[TBO]c2B1tIWCsxyE4jCzai5kzn0ktwiDz+Hns6KiJuDNJpA47eK46RJYaZJoLQjSLxrwxP74Ckk/oJrouRZb32CAoyhulup4/TJShVLZBzCrFT07RxTg6ACDkZxT+qKW6q413RyWvwZCdUkg1SK6tSZmAHifouN8/FEjyzibOhmQ5iGFSZ/dSGZPX3k6OziEiv/ir5tsQKapVjB9vQfCoQ8sCzgdbMIV+T5wUilowhK3Os9kDmXapIBxJKijnqzOpdZ8et3WRbTDqB0uX7sy5y5hYwnfZ3O9/Yf182ClhgqkkJUtaNaOoYLpvW5jJKC5RVz/Ca8F/eM+7uPyHtLUlSkTzUu6FHGebvk01vPJdUowjD9FQBKIDEtyHqv4cb/abtMc57G/Wh8QIkclgaKw4yvugx8pyFzLKAMj2v3yyzc5TfigHzt88UKEa5Abb2K5d6R5UiOj0QrPqISricQM3NTOnWKDF2/14bg+RT06WndTpLUV/kWTzN3X2Otuz0JSGmeqW0gs59aXotWEIXpmSQU4dFJRzXQ08oqzi+dWyv/KAvPGoLHFGkiBlR1hTBlmbc8MTwUj+VsJLoDch485ihdlNol502R1MbrC6yj5XIsjyQXc7h7lRAGpG18cqqDVqux6iCs+9S94VPVy9QCW7MwAbGKPLvMOOTzK6bk7kZxJ/FPbqFHzk1uDD2TfY5oiyoFU';
+
+      const rawSource = item.source_type || item.provider || item.prices?.ProviderCode || (Array.isArray(item.tbo_fares) && item.tbo_fares.length > 0 ? 'TBO' : (Array.isArray(item.uapi_fares) && item.uapi_fares.length > 0 ? 'UAPI' : 'TBO'));
+      const sourceType = String(rawSource).toUpperCase();
 
       return {
         id: flightId,
@@ -667,7 +751,7 @@ export class FlightService {
         trace_price: tracePrice,
         trace_search: traceSearch,
         trace_option: traceOption,
-        source_type: item.source_type || 'Tbo',
+        source_type: sourceType,
         flighttype: item.flighttype || 'Domestic',
         isLCC: item.isLCC ?? false,
         price: {
@@ -1770,6 +1854,22 @@ export class FlightService {
     const cleanEndpoint = (API_ENDPOINTS.FLIGHTS.MAKE_FINAL_PRICE_REQUEST || '/makeFinalPriceRequest').startsWith('/')
       ? (API_ENDPOINTS.FLIGHTS.MAKE_FINAL_PRICE_REQUEST || '/makeFinalPriceRequest')
       : `/${API_ENDPOINTS.FLIGHTS.MAKE_FINAL_PRICE_REQUEST || '/makeFinalPriceRequest'}`;
+
+    const url = `${cleanBase}${cleanEndpoint}`;
+    return this.http.post<any>(url, payload);
+  }
+
+  /**
+   * Calls the live getTicketData API to fetch booking & ticket details
+   * Endpoint: POST /getTicketData
+   * Payload: { "traceId": "..." }
+   */
+  getTicketData(payload: { traceId: string }, customBaseUrl?: string): Observable<any> {
+    const base = customBaseUrl || this.flightApiBaseUrl;
+    const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
+    const cleanEndpoint = (API_ENDPOINTS.FLIGHTS.GET_TICKET_DATA || '/getTicketData').startsWith('/')
+      ? (API_ENDPOINTS.FLIGHTS.GET_TICKET_DATA || '/getTicketData')
+      : `/${API_ENDPOINTS.FLIGHTS.GET_TICKET_DATA || '/getTicketData'}`;
 
     const url = `${cleanBase}${cleanEndpoint}`;
     return this.http.post<any>(url, payload);

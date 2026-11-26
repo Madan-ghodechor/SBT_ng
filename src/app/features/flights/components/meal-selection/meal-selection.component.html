@@ -119,17 +119,6 @@
       >
         <span class="diet-symbol non-veg">🔺</span> Non-Vegetarian <span class="count-badge">{{ dietCounts().nonVeg }}</span>
       </button>
-
-      @if (dietCounts().special > 0) {
-        <button
-          type="button"
-          class="filter-tab-btn special-tab"
-          [class.active]="activeFilter() === 'SPECIAL'"
-          (click)="setFilter('SPECIAL')"
-        >
-          ✨ Special Diets <span class="count-badge">{{ dietCounts().special }}</span>
-        </button>
-      }
     </div>
 
     <!-- Live Search Box -->
@@ -167,18 +156,11 @@
             <div class="diet-tag">
               <span
                 class="diet-dot"
-                [class.veg]="meal.isVeg"
-                [class.non-veg]="!meal.isVeg && !isSpecialDietMeal(meal)"
-                [class.special]="isSpecialDietMeal(meal)"
+                [class.veg]="isVegMeal(meal)"
+                [class.non-veg]="isNonVegMeal(meal)"
               ></span>
               <span class="diet-label">
-                @if (isSpecialDietMeal(meal)) {
-                  Special Diet
-                } @else if (meal.isVeg) {
-                  Vegetarian
-                } @else {
-                  Non-Vegetarian
-                }
+                {{ isVegMeal(meal) ? 'Vegetarian' : 'Non-Vegetarian' }}
               </span>
             </div>
 

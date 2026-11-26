@@ -1612,6 +1612,107 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     return `Terminal ${t}`;
   }
 
+  getFlightNumbers(flight?: FlightOffer | null): string {
+    if (!flight?.segments?.length) return '';
+    const numbers = flight.segments
+      .map((s) => s.flightNumber?.trim())
+      .filter(Boolean);
+    return numbers.join(' → ');
+  }
+
+  getAirlineNames(flight?: FlightOffer | null): string {
+    if (!flight?.segments?.length) return '';
+    const names = Array.from(new Set(flight.segments.map((s) => s.airlineName?.trim()).filter(Boolean)));
+    return names.join(' + ');
+  }
+
+  getAircrafts(flight?: FlightOffer | null): string {
+    if (!flight?.segments?.length) return '';
+    const crafts = Array.from(new Set(flight.segments.map((s) => s.aircraft?.trim()).filter(Boolean)));
+    return crafts.join(', ');
+  }
+
+  getProviderBadge(flight?: FlightOffer | null): string {
+    if (!flight) return '';
+    const raw = flight.source_type || (flight as any).provider || '';
+    if (!raw) return '';
+    const upper = raw.toUpperCase().trim();
+    if (upper.includes('TBO')) return 'TBO';
+    if (upper.includes('UAPI') || upper.includes('1G') || upper.includes('TRAVELPORT')) return 'UAPI';
+    return upper;
+  }
+
+  getFlightDuration(flight?: FlightOffer | null): number {
+    if (!flight) return 0;
+    if (flight.segments?.length <= 1 && flight.totalDurationMinutes && flight.totalDurationMinutes > 0) {
+      return flight.totalDurationMinutes;
+    }
+    if (flight.segments?.length > 1) {
+      const segSum = flight.segments.reduce((sum, s) => sum + (s.durationMinutes || 0), 0);
+      if (flight.totalDurationMinutes && flight.totalDurationMinutes >= segSum) {
+        return flight.totalDurationMinutes;
+      }
+      let total = 0;
+      for (let i = 0; i < flight.segments.length; i++) {
+        total += flight.segments[i].durationMinutes || 0;
+        if (i < flight.segments.length - 1) {
+          const arrStr = flight.segments[i].arrivalTime;
+          const nextDepStr = flight.segments[i + 1].departureTime;
+          if (arrStr && nextDepStr) {
+            const [ah, am] = arrStr.split(':').map(Number);
+            const [dh, dm] = nextDepStr.split(':').map(Number);
+            if (!isNaN(ah) && !isNaN(dh)) {
+              let layover = (dh * 60 + (dm || 0)) - (ah * 60 + (am || 0));
+              if (layover < 0) layover += 24 * 60;
+              total += layover;
+            }
+          }
+        }
+      }
+      return total > 0 ? total : (flight.totalDurationMinutes || segSum || 120);
+    }
+    return flight.totalDurationMinutes || 120;
+  }
+
+  getViaAirportCode(flight?: FlightOffer | null): string {
+    if (!flight?.stops || flight.stops === 0 || !flight.segments || flight.segments.length < 2) {
+      return '';
+    }
+    const viaCodes = flight.segments.slice(0, -1).map((s) => s.arrivalAirport.code).filter(Boolean);
+    return viaCodes.length ? ` via ${viaCodes.join(', ')}` : '';
+  }
+
+  getStopLayoverSummary(flight?: FlightOffer | null): string {
+    if (!flight?.stops || flight.stops === 0 || !flight.segments || flight.segments.length < 2) {
+      return '';
+    }
+    const layovers = flight.segments.slice(0, -1).map((s, idx) => {
+      return this.getLayoverTime(s, flight.segments[idx + 1]);
+    }).filter(Boolean);
+    if (!layovers.length) return '';
+    return `${layovers.join(', ')} layover`;
+  }
+
+  getStopoverSummary(flight?: FlightOffer | null): string {
+    if (!flight?.stops || flight.stops === 0 || !flight.segments || flight.segments.length < 2) {
+      return 'Non Stop';
+    }
+    const stopsDetail = flight.segments.slice(0, -1).map((s, idx) => {
+      const city = s.arrivalAirport.city || s.arrivalAirport.code || 'Layover';
+      const layover = this.getLayoverTime(s, flight.segments[idx + 1]);
+      return layover ? `${city} (${layover})` : city;
+    });
+    return `${flight.stops} Stop${flight.stops > 1 ? 's' : ''} via ${stopsDetail.join(', ')}`;
+  }
+
+  getSplitStopSummary(flight?: FlightOffer | null): string {
+    if (!flight?.stops || flight.stops === 0 || !flight.segments || flight.segments.length < 2) {
+      return 'Non Stop';
+    }
+    const viaCode = flight.segments[0].arrivalAirport.code || '';
+    return `${flight.stops} Stop${flight.stops > 1 ? 's' : ''}${viaCode ? ' via ' + viaCode : ''}`;
+  }
+
   getLayoverTime(seg1?: FlightSegment, seg2?: FlightSegment): string {
     if (!seg1 || !seg2 || !seg1.arrivalTime || !seg2.departureTime) {
       return '';
@@ -1620,7 +1721,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     const [depH, depM] = seg2.departureTime.split(':').map(Number);
     if (isNaN(arrH) || isNaN(depH)) return '';
 
-    let diffMinutes = (depH * 60 + (arrM ? depM : 0)) - (arrH * 60 + (arrM ? arrM : 0));
+    let diffMinutes = (depH * 60 + (depM || 0)) - (arrH * 60 + (arrM || 0));
     if (diffMinutes < 0) {
       diffMinutes += 24 * 60; // Next-day connection
     }

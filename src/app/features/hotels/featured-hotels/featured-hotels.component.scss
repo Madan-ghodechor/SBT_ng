@@ -1,0 +1,221 @@
+.featured-hotels-section {
+  max-width: 1100px;
+  margin: 2.5rem auto;
+  padding: 0 1rem;
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+
+    .title-group {
+      h2 {
+        margin: 0;
+        font-size: 1.4rem;
+        color: #0f172a;
+      }
+
+      p {
+        margin: 0.25rem 0 0;
+        font-size: 0.9rem;
+        color: #64748b;
+      }
+    }
+
+    .city-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+
+      .filter-pill {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #475569;
+        padding: 0.4rem 0.95rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+
+        &:hover {
+          border-color: #0084ff;
+          color: #0084ff;
+        }
+
+        &.active {
+          background: linear-gradient(93deg, #53b2fe, #065af3);
+          border-color: transparent;
+          color: #ffffff;
+          box-shadow: 0 2px 8px rgba(6, 90, 243, 0.25);
+        }
+      }
+    }
+  }
+
+  .empty-state {
+    background: #ffffff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    padding: 2rem;
+    text-align: center;
+    color: #64748b;
+  }
+
+  .featured-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 1.25rem;
+
+    .featured-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+      &:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+      }
+
+      .card-media {
+        position: relative;
+        height: 140px;
+        background: linear-gradient(135deg, #e0f2fe, #f1f5f9);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        .media-placeholder {
+          font-size: 3rem;
+        }
+
+        .city-badge {
+          position: absolute;
+          top: 0.75rem;
+          left: 0.75rem;
+          background: rgba(15, 23, 42, 0.78);
+          color: #ffffff;
+          font-size: 0.75rem;
+          font-weight: 600;
+          padding: 0.2rem 0.6rem;
+          border-radius: 999px;
+        }
+
+        .rating-badge {
+          position: absolute;
+          top: 0.75rem;
+          right: 0.75rem;
+          background: #0084ff;
+          color: #ffffff;
+          font-size: 0.75rem;
+          font-weight: 700;
+          padding: 0.2rem 0.5rem;
+          border-radius: 6px;
+        }
+      }
+
+      .card-body {
+        padding: 1rem;
+        flex: 1;
+
+        .stars-row {
+          display: flex;
+          align-items: center;
+          gap: 0.4rem;
+          margin-bottom: 0.35rem;
+
+          .stars {
+            color: #f59e0b;
+            font-size: 0.85rem;
+          }
+
+          .reviews {
+            font-size: 0.75rem;
+            color: #64748b;
+          }
+        }
+
+        .hotel-name {
+          margin: 0 0 0.25rem;
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #0f172a;
+        }
+
+        .hotel-address {
+          margin: 0 0 0.75rem;
+          font-size: 0.82rem;
+          color: #64748b;
+        }
+
+        .amenities-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.35rem;
+
+          .amenity-chip {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #475569;
+            font-size: 0.72rem;
+            padding: 0.15rem 0.45rem;
+            border-radius: 4px;
+          }
+        }
+      }
+
+      .card-footer {
+        padding: 0.85rem 1rem;
+        border-top: 1px solid #f1f5f9;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+
+        .price-block {
+          .price-label {
+            display: block;
+            font-size: 0.7rem;
+            color: #64748b;
+          }
+
+          .price-value {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #0f172a;
+
+            .per-night {
+              font-size: 0.75rem;
+              font-weight: 500;
+              color: #64748b;
+            }
+          }
+        }
+
+        .btn-view-hotel {
+          background: #0084ff;
+          color: #ffffff;
+          padding: 0.45rem 0.9rem;
+          border-radius: 6px;
+          text-decoration: none;
+          font-size: 0.8rem;
+          font-weight: 700;
+          white-space: nowrap;
+          transition: background 0.2s ease;
+
+          &:hover {
+            background: #065af3;
+          }
+        }
+      }
+    }
+  }
+}

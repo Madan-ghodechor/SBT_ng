@@ -1,0 +1,438 @@
+<div class="booking-final-container">
+  <!-- Loading State -->
+  @if (isLoading()) {
+    <div class="booking-loading-card">
+      <div class="loading-spinner"></div>
+      <h3>Fetching Live E-Ticket &amp; Booking Details...</h3>
+      <p>Calling <code>/getTicketData</code> with Trace ID: <code>{{ currentTraceId() }}</code></p>
+    </div>
+  }
+
+  <!-- Error State (with retry toolbar) -->
+  @if (!isLoading() && errorMessage()) {
+    <div class="booking-error-banner">
+      <span class="error-icon">⚠️</span>
+      <div class="error-content">
+        <h4>Unable to Fetch Ticket Confirmation</h4>
+        <p>{{ errorMessage() }}</p>
+      </div>
+      <button type="button" class="btn-retry" (click)="setSampleTraceId()">
+        Retry with Sample Trace ID
+      </button>
+    </div>
+  }
+
+  <!-- Success Main Content -->
+  @if (!isLoading() && ticketResponse()) {
+    <!-- 1. Confirmation Header Banner -->
+    <div class="confirmation-hero-banner">
+      <div class="hero-status-row">
+        <div class="status-check-circle">✓</div>
+        <div class="hero-titles">
+          <div class="badge-row">
+            <span class="status-badge success">{{ reservationStatus() }} &bull; Confirmed</span>
+            <span class="portal-badge">{{ portalUsed() }} Direct Connect</span>
+          </div>
+          <h1>Flight Booking Confirmed &amp; E-Ticket Issued!</h1>
+          <p class="hero-subtitle">
+            Your e-ticket has been successfully generated. Please carry a valid government-issued photo ID at the airport.
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Reference Highlights Bar -->
+      <div class="quick-ref-strip">
+        <div class="ref-item pnr-item">
+          <span class="ref-label">Airline PNR</span>
+          <div class="pnr-val-row">
+            <strong class="pnr-code">{{ pnr() }}</strong>
+            <button type="button" class="btn-copy-pnr" (click)="copyPnr()" title="Copy PNR">
+              {{ copiedPnr() ? '✓ Copied' : '📋 Copy' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="ref-item">
+          <span class="ref-label">Booking ID</span>
+          <span class="ref-val mono">#{{ bookingId() }}</span>
+        </div>
+
+        <div class="ref-item">
+          <span class="ref-label">Trace ID</span>
+          <span class="ref-val mono trace-val" [title]="currentTraceId()">{{ currentTraceId() }}</span>
+        </div>
+
+        @if (invoiceData(); as inv) {
+          <div class="ref-item">
+            <span class="ref-label">Invoice No</span>
+            <span class="ref-val mono">{{ inv.InvoiceNo }}</span>
+          </div>
+        }
+
+        <div class="ref-item total-item">
+          <span class="ref-label">Total Amount Paid</span>
+          <strong class="ref-val price">{{ fareDetails().publishedFare | currencyFormat }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Action Controls Toolbar -->
+    <div class="ticket-action-bar">
+      <div class="left-actions">
+        <button type="button" class="btn-action primary" (click)="printTicket()">
+          🖨️ Print E-Ticket / Boarding Pass
+        </button>
+        <button type="button" class="btn-action secondary" (click)="copyPnr()">
+          📋 {{ copiedPnr() ? 'PNR Copied!' : 'Copy PNR' }}
+        </button>
+      </div>
+      <div class="right-actions">
+        <button type="button" class="btn-action outline" (click)="goToSearch()">
+          🔍 Book Another Flight
+        </button>
+        <button type="button" class="btn-action outline" (click)="goToMyTrips()">
+          🧳 View My Trips
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. Two-Column Booking Details Layout -->
+    <div class="booking-layout-grid">
+      <!-- Left Column: Flight Sectors, Travellers, E-Ticket Barcode -->
+      <div class="layout-main-column">
+        <!-- Flight Sectors Card -->
+        @for (flight of flightDetailsList(); track flight.flight_no + $index) {
+          <div class="booking-card flight-card">
+            <div class="card-header">
+              <div class="airline-brand">
+                <span class="airline-icon">✈️</span>
+                <div>
+                  <h3 class="airline-name">{{ flight.flight }} ({{ flight.flight_no }})</h3>
+                  <span class="flight-meta-sub">
+                    {{ flight.CabinClass }} &bull; {{ flight.seat_type }} &bull; Non-Stop ({{ flight.FlightTime }} mins)
+                  </span>
+                </div>
+              </div>
+              <span class="confirmed-tag">✓ Confirmed</span>
+            </div>
+
+            <!-- Route Timeline -->
+            <div class="route-timeline">
+              <div class="stop-point departure">
+                <span class="stop-time">{{ flight.departure_datetime | date:'HH:mm' }}</span>
+                <span class="stop-date">{{ flight.departure_datetime | date:'EEE, dd MMM yyyy' }}</span>
+                <strong class="stop-city">{{ flight.from_city }}</strong>
+              </div>
+
+              <div class="flight-duration-track">
+                <span class="duration-label">{{ flight.TravelTime }} mins</span>
+                <div class="duration-line">
+                  <span class="plane-icon">✈</span>
+                </div>
+                <span class="nonstop-pill">Non-Stop</span>
+              </div>
+
+              <div class="stop-point arrival">
+                <span class="stop-time">{{ flight.arrival_datetime | date:'HH:mm' }}</span>
+                <span class="stop-date">{{ flight.arrival_datetime | date:'EEE, dd MMM yyyy' }}</span>
+                <strong class="stop-city">{{ flight.to_city }}</strong>
+              </div>
+            </div>
+
+            <!-- Baggage Allowance Bar -->
+            <div class="baggage-allowance-bar">
+              <div class="bag-pill">
+                <span class="bag-icon">🧳</span>
+                <span>Cabin Baggage: <strong>{{ flight.cabin_bg }}</strong></span>
+              </div>
+              <div class="bag-pill">
+                <span class="bag-icon">🛄</span>
+                <span>Check-in Baggage: <strong>{{ flight.checked_bg }}</strong></span>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Confirmed Travellers Card -->
+        <div class="booking-card passengers-card">
+          <div class="card-header">
+            <div class="header-title-row">
+              <span class="header-icon">👥</span>
+              <div>
+                <h3>Confirmed Passengers &amp; E-Ticket Status</h3>
+                <p class="header-sub">Boarding passes and assigned add-ons for confirmed travellers</p>
+              </div>
+            </div>
+            <span class="pax-count-badge">{{ passengersList().length }} Traveller(s)</span>
+          </div>
+
+          <div class="passenger-tickets-list">
+            @for (pax of passengersList(); track pax.PaxId || $index; let idx = $index) {
+              <div class="pax-ticket-item">
+                <div class="pax-ticket-top">
+                  <div class="pax-identity">
+                    <span class="pax-number">{{ idx + 1 }}</span>
+                    <div>
+                      <h4 class="pax-name">
+                        {{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}
+                      </h4>
+                      <div class="pax-meta-tags">
+                        <span class="tag-pill">{{ pax.PaxType === 2 ? 'Child' : 'Adult' }}</span>
+                        @if (pax.ContactNo) {
+                          <span class="tag-pill">📞 {{ pax.ContactNo }}</span>
+                        }
+                        @if (pax.Email) {
+                          <span class="tag-pill">✉️ {{ pax.Email }}</span>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="ticket-status-box">
+                    <span class="ticket-status-pill">Status: {{ pax.Ticket?.Status || 'OK' }}</span>
+                    <span class="ticket-no mono">Ticket #{{ pax.Ticket?.TicketNumber || pnr() }}</span>
+                  </div>
+                </div>
+
+                <!-- Add-ons assigned to this traveller -->
+                <div class="pax-addons-row">
+                  <!-- Assigned Seat -->
+                  @let seatInfo = pax.SeatDynamic?.[0] || pax.OptionalServices?.[2] || pax.SegmentAdditionalInfo?.[0];
+                  <div class="addon-badge seat" [class.assigned]="seatInfo?.Code || seatInfo?.Seat">
+                    <span class="icon">💺</span>
+                    <span>
+                      Seat: <strong>{{ seatInfo?.Code || seatInfo?.Seat || 'Auto-Allocated' }}</strong>
+                      @if (seatInfo?.Price) {
+                        ({{ seatInfo.Price | currencyFormat }})
+                      }
+                    </span>
+                  </div>
+
+                  <!-- Extra Baggage -->
+                  @let bagInfo = pax.Baggage?.[0] || pax.OptionalServices?.[0];
+                  <div class="addon-badge bag" [class.assigned]="bagInfo?.Weight">
+                    <span class="icon">🧳</span>
+                    <span>
+                      Excess Baggage:
+                      <strong>{{ bagInfo?.Weight ? (bagInfo.Weight + ' kg (' + bagInfo.Code + ')') : 'Standard Included' }}</strong>
+                      @if (bagInfo?.Price) {
+                        ({{ bagInfo.Price | currencyFormat }})
+                      }
+                    </span>
+                  </div>
+
+                  <!-- Meal Selection -->
+                  @let mealInfo = pax.MealDynamic?.[0] || pax.OptionalServices?.[1];
+                  <div class="addon-badge meal">
+                    <span class="icon">🍽️</span>
+                    <span>
+                      Meal: <strong>{{ mealInfo?.Code === 'NoMeal' ? 'No Meal Selected' : (mealInfo?.Code || 'Standard') }}</strong>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- E-Ticket Boarding Barcode -->
+                @if (pax.BarcodeDetails?.Barcode?.[0]?.Content; as bc) {
+                  <div class="boarding-barcode-strip">
+                    <div class="barcode-graphic">
+                      <div class="barcode-lines"></div>
+                      <span class="barcode-code-mono">{{ bc }}</span>
+                    </div>
+                    <span class="barcode-label">Boarding Pass 2D Barcode (Scan at Gate)</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Official Tax Invoice Card -->
+        @if (invoiceData(); as inv) {
+          <div class="booking-card invoice-card">
+            <div class="card-header">
+              <div class="header-title-row">
+                <span class="header-icon">🧾</span>
+                <div>
+                  <h3>Official Tax Invoice</h3>
+                  <p class="header-sub">Authorized GST invoice issued by airline portal</p>
+                </div>
+              </div>
+              <span class="invoice-badge">Tax Invoice: {{ inv.InvoiceNo }}</span>
+            </div>
+
+            <div class="invoice-details-grid">
+              <div class="invoice-meta-column">
+                <div class="meta-field">
+                  <span class="field-label">Invoice Number</span>
+                  <strong class="field-val mono">{{ inv.InvoiceNo }}</strong>
+                </div>
+                <div class="meta-field">
+                  <span class="field-label">Invoice Date</span>
+                  <span class="field-val">{{ inv.InvoiceCreatedOn | date:'dd MMM yyyy, HH:mm' }}</span>
+                </div>
+                <div class="meta-field">
+                  <span class="field-label">Total Invoice Amount</span>
+                  <strong class="field-val price">{{ inv.InvoiceAmount | currencyFormat }}</strong>
+                </div>
+
+                @if (gstData(); as gst) {
+                  <div class="gst-company-box">
+                    <span class="gst-title">GST Information</span>
+                    <div class="gst-row">
+                      <span>Company:</span>
+                      <strong>{{ gst.companyName }}</strong>
+                    </div>
+                    <div class="gst-row">
+                      <span>GSTIN:</span>
+                      <strong class="mono">{{ gst.gstNumber }}</strong>
+                    </div>
+                    @if (gst.companyAddress) {
+                      <div class="gst-row">
+                        <span>Address:</span>
+                        <span>{{ gst.companyAddress }}</span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- QR Code Display -->
+              @if (inv.QRCode) {
+                <div class="invoice-qrcode-column">
+                  <div class="qr-frame">
+                    <img [src]="inv.QRCode" alt="Invoice QR Code" class="qr-img" />
+                    <span class="qr-caption">Scan to Verify Tax Invoice</span>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Right Column: Fare Breakdown, Rules, Trace ID Testing Bar -->
+      <div class="layout-side-column">
+        <!-- Fare Breakdown Card -->
+        <div class="booking-card fare-card">
+          <div class="card-header">
+            <h3>Payment Summary</h3>
+            <span class="paid-badge">✓ Paid in Full</span>
+          </div>
+
+          <div class="fare-rows-list">
+            <div class="fare-row">
+              <span class="fare-label">Base Airfare</span>
+              <span class="fare-val">{{ fareDetails().baseFare | currencyFormat }}</span>
+            </div>
+            <div class="fare-row">
+              <span class="fare-label">Taxes &amp; Airline Surcharges</span>
+              <span class="fare-val">{{ fareDetails().tax | currencyFormat }}</span>
+            </div>
+
+            @if (fareDetails().extraBaggage > 0) {
+              <div class="fare-row addon">
+                <span class="fare-label">Excess Baggage Add-on</span>
+                <span class="fare-val">{{ fareDetails().extraBaggage | currencyFormat }}</span>
+              </div>
+            }
+
+            @if (fareDetails().seatCharges > 0) {
+              <div class="fare-row addon">
+                <span class="fare-label">Seat Selection Add-on</span>
+                <span class="fare-val">{{ fareDetails().seatCharges | currencyFormat }}</span>
+              </div>
+            }
+
+            @if (fareDetails().mealCharges > 0) {
+              <div class="fare-row addon">
+                <span class="fare-label">Meal Add-on</span>
+                <span class="fare-val">{{ fareDetails().mealCharges | currencyFormat }}</span>
+              </div>
+            }
+
+            @if (fareDetails().otherCharges > 0) {
+              <div class="fare-row">
+                <span class="fare-label">Convenience &amp; Other Charges</span>
+                <span class="fare-val">{{ fareDetails().otherCharges | currencyFormat }}</span>
+              </div>
+            }
+
+            <div class="fare-divider"></div>
+
+            <div class="fare-row grand-total">
+              <span class="fare-label">Grand Total Paid</span>
+              <strong class="fare-val total-price">{{ fareDetails().publishedFare | currencyFormat }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Important Travel Guidelines Card -->
+        <div class="booking-card guidelines-card">
+          <h4>Important Travel Guidelines</h4>
+          <ul class="guidelines-list">
+            <li><strong>Photo ID Required:</strong> Carry a valid Government Photo ID (Aadhaar, Passport, Driving License) for all passengers.</li>
+            <li><strong>Airport Reporting:</strong> Counter check-in closes 60 minutes prior to domestic flight departure.</li>
+            <li><strong>Cabin Baggage:</strong> Maximum 1 piece up to 7 kg per traveller allowed in cabin.</li>
+            <li><strong>Check-in Baggage:</strong> 15 kg allowance per traveller. Excess baggage charges apply for additional weight.</li>
+          </ul>
+        </div>
+
+        <!-- Trace ID Switcher / Live Tester Box -->
+        <div class="booking-card tester-card">
+          <div class="tester-header">
+            <h4>Live Ticket API Dispatch</h4>
+            <span class="method-tag">POST /getTicketData</span>
+          </div>
+          <p class="tester-sub">
+            Querying booking data for Trace ID:
+          </p>
+
+          <div class="trace-input-wrap">
+            <input
+              type="text"
+              class="trace-field"
+              [ngModel]="customTraceInput()"
+              (ngModelChange)="customTraceInput.set($event)"
+              placeholder="Enter Trace ID" />
+            <button
+              type="button"
+              class="btn-fetch-trace"
+              (click)="fetchTicketData(customTraceInput())"
+              [disabled]="isLoading() || !customTraceInput()">
+              Fetch
+            </button>
+          </div>
+
+          <div class="sample-preset-row">
+            <button type="button" class="btn-sample-preset" (click)="setSampleTraceId()">
+              Use Sample TraceId (2319479a-...)
+            </button>
+            <button type="button" class="btn-toggle-json" (click)="toggleJson()">
+              {{ showRawJson() ? 'Hide Raw JSON' : 'View Raw JSON' }}
+            </button>
+          </div>
+
+          @if (executionTime()) {
+            <span class="exec-time">Last updated at {{ executionTime() }}</span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Raw API Response Code Block (Collapsible) -->
+    @if (showRawJson()) {
+      <div class="booking-card raw-json-card">
+        <div class="raw-json-header">
+          <span class="json-title">Response JSON (/getTicketData)</span>
+          <div class="json-actions">
+            <button type="button" class="btn-copy-json" (click)="copyJson()">
+              {{ copiedJson() ? '✓ Copied' : '📋 Copy JSON' }}
+            </button>
+            <button type="button" class="btn-close-json" (click)="toggleJson()">✕ Close</button>
+          </div>
+        </div>
+        <pre class="json-content"><code>{{ ticketJson() }}</code></pre>
+      </div>
+    }
+  }
+</div>

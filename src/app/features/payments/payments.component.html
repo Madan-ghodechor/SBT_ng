@@ -245,6 +245,14 @@
           </div>
 
           <div class="response-actions">
+            @if (apiCallStatus() === 'SUCCESS') {
+              <button
+                type="button"
+                class="btn-go-final-nav"
+                (click)="goToBookingFinal()">
+                🚀 View Final Booking Page &rarr;
+              </button>
+            }
             <button
               type="button"
               class="btn-copy-resp"
@@ -277,6 +285,165 @@
             <span class="response-bar-url">{{ fullTargetUrl() }}</span>
           </div>
           <pre class="response-json-code"><code>{{ apiResponseJson() }}</code></pre>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- TICKET DATA SECTION (/getTicketData API CALL & RESULTS)       -->
+  <!-- ============================================================ -->
+  <div class="ticket-booking-section">
+    <div class="ticket-action-bar">
+      <div class="ticket-info">
+        <div class="ticket-title-row">
+          <span class="ticket-badge">Step 2: Ticket API</span>
+          <h4>Booking Data &amp; E-Ticket Status (/getTicketData)</h4>
+        </div>
+        <p class="ticket-desc">
+          Called at the end of <code>makeFinalPriceRequest</code> with <code>traceId</code> to fetch and display the official booking &amp; ticket data.
+        </p>
+
+        <div class="ticket-endpoint-row">
+          <div class="endpoint-pill">
+            <span class="method-tag">POST</span>
+            <span class="url-text">{{ fullTicketTargetUrl() }}</span>
+          </div>
+
+          <!-- Trace ID Input & Preset Toolbar -->
+          <div class="trace-input-group">
+            <label for="traceIdInput" class="trace-label">Trace ID:</label>
+            <input
+              id="traceIdInput"
+              type="text"
+              class="trace-input"
+              [ngModel]="traceIdInput()"
+              (ngModelChange)="setTraceIdInput($event)"
+              placeholder="Enter traceId (e.g. d4bcecce-98f1-4f1a-b288-b479167e493f)" />
+
+            <button
+              type="button"
+              class="btn-preset-trace"
+              (click)="fetchTicketData('d4bcecce-98f1-4f1a-b288-b479167e493f')"
+              title="Use sample traceId from API specifications">
+              Sample TraceId
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ticket-buttons">
+        <button
+          type="button"
+          class="btn-trigger-ticket"
+          (click)="fetchTicketData()"
+          [disabled]="isTicketApiCalling() || !traceIdInput()">
+          @if (isTicketApiCalling()) {
+            <span class="spinner-small"></span>
+            <span>Fetching Ticket Data...</span>
+          } @else {
+            <span>🎫 Call /getTicketData</span>
+          }
+        </button>
+      </div>
+    </div>
+
+    <!-- Ticket API Loading State -->
+    @if (ticketApiCallStatus() === 'LOADING') {
+      <div class="ticket-response-loading">
+        <span class="spinner-large"></span>
+        <div class="loading-text">
+          <h5>Querying /getTicketData...</h5>
+          <p>Fetching real-time ticket confirmation for traceId: <code>{{ ticketPayload()?.traceId || traceIdInput() }}</code></p>
+        </div>
+      </div>
+    }
+
+    <!-- Ticket API Results Display -->
+    @if (ticketApiCallStatus() === 'SUCCESS' || ticketApiCallStatus() === 'ERROR') {
+      <div class="ticket-response-card" [class.success]="ticketApiCallStatus() === 'SUCCESS'" [class.error]="ticketApiCallStatus() === 'ERROR'">
+        <div class="response-header">
+          <div class="response-title-group">
+            <span class="response-icon">{{ ticketApiCallStatus() === 'SUCCESS' ? '🎫' : '❌' }}</span>
+            <div>
+              <h5>
+                Booking Ticket Result: /getTicketData
+                <span class="status-code-badge" [class.status-200]="ticketApiCallStatus() === 'SUCCESS'" [class.status-err]="ticketApiCallStatus() === 'ERROR'">
+                  Status {{ ticketResponseStatus() || (ticketApiCallStatus() === 'SUCCESS' ? 200 : 500) }}
+                </span>
+              </h5>
+              @if (ticketResponseTime()) {
+                <span class="response-timestamp">Fetched at {{ ticketResponseTime() }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="response-actions">
+            @if (ticketApiCallStatus() === 'SUCCESS') {
+              <button
+                type="button"
+                class="btn-go-final-nav success-btn"
+                (click)="goToBookingFinal()">
+                🚀 View Full Booking Final Page &rarr;
+              </button>
+            }
+            <button
+              type="button"
+              class="btn-copy-resp"
+              (click)="copyTicketResponseToClipboard()">
+              @if (copiedTicketResponse()) {
+                <span class="copied-pill">✓ Copied!</span>
+              } @else {
+                <span>📋 Copy Ticket JSON</span>
+              }
+            </button>
+            <button
+              type="button"
+              class="btn-clear-resp"
+              (click)="clearTicketResponse()">
+              ✕ Clear
+            </button>
+          </div>
+        </div>
+
+        @if (ticketResponseMessage()) {
+          <div class="response-message-banner" [class.success]="ticketApiCallStatus() === 'SUCCESS'" [class.error]="ticketApiCallStatus() === 'ERROR'">
+            <strong>{{ ticketApiCallStatus() === 'SUCCESS' ? 'Ticket Status:' : 'Error / Notice:' }}</strong>
+            <span>{{ ticketResponseMessage() }}</span>
+          </div>
+        }
+
+        <!-- Highlights Grid when ticket response is available -->
+        @if (ticketApiCallStatus() === 'SUCCESS' && ticketSummary(); as summary) {
+          <div class="ticket-summary-banner">
+            <div class="ticket-summary-chip">
+              <span class="chip-label">PNR / Booking Reference</span>
+              <span class="chip-val highlight-pnr">{{ summary.pnr }}</span>
+            </div>
+            <div class="ticket-summary-chip">
+              <span class="chip-label">Ticket Status</span>
+              <span class="chip-val status-pill">{{ summary.status }}</span>
+            </div>
+            <div class="ticket-summary-chip">
+              <span class="chip-label">Trace ID</span>
+              <span class="chip-val mono">{{ summary.traceId }}</span>
+            </div>
+            @if (summary.ticketNo) {
+              <div class="ticket-summary-chip">
+                <span class="chip-label">Ticket Number</span>
+                <span class="chip-val mono">{{ summary.ticketNo }}</span>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Formatted Ticket JSON Output -->
+        <div class="response-json-wrapper">
+          <div class="response-bar">
+            <span class="response-bar-title">Ticket Response JSON (/getTicketData)</span>
+            <span class="response-bar-url">{{ fullTicketTargetUrl() }}</span>
+          </div>
+          <pre class="response-json-code"><code>{{ ticketResponseJson() }}</code></pre>
         </div>
       </div>
     }

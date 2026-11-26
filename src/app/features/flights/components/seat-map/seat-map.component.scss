@@ -815,4 +815,257 @@
       }
     }
   }
+
+  // Multi-Segment Flight Stepper Bar (Connecting Flights)
+  .multi-segment-step-bar {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+
+    .segment-step-intro {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+
+      .intro-left {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+
+        .step-badge {
+          background: #eff6ff;
+          border: 1px solid #bfdbfe;
+          color: #1d4ed8;
+          font-size: 0.75rem;
+          font-weight: 700;
+          padding: 0.2rem 0.55rem;
+          border-radius: 4px;
+          letter-spacing: 0.3px;
+        }
+
+        h4 {
+          margin: 0;
+          font-size: 0.95rem;
+          font-weight: 700;
+          color: #0f172a;
+        }
+      }
+
+      .intro-desc {
+        margin: 0;
+        font-size: 0.8rem;
+        color: #64748b;
+      }
+    }
+
+    .segment-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 0.75rem;
+
+      .segment-nav-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #ffffff;
+        border: 2px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+        .card-left {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+
+          .seg-num-pill {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+          }
+
+          .seg-flight-text {
+            display: flex;
+            flex-direction: column;
+
+            strong {
+              font-size: 0.92rem;
+              color: #0f172a;
+            }
+
+            small {
+              font-size: 0.75rem;
+              color: #64748b;
+            }
+          }
+        }
+
+        .card-right {
+          .seg-status-badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.25rem 0.6rem;
+            border-radius: 20px;
+
+            &.complete {
+              background: #dcfce7;
+              color: #15803d;
+              border: 1px solid #86efac;
+            }
+
+            &.partial {
+              background: #fef3c7;
+              color: #b45309;
+              border: 1px solid #fde68a;
+            }
+
+            &.pending {
+              background: #f1f5f9;
+              color: #64748b;
+              border: 1px solid #e2e8f0;
+            }
+          }
+        }
+
+        &:hover {
+          border-color: #93c5fd;
+          background: #f8fafc;
+          transform: translateY(-1px);
+        }
+
+        &.active {
+          border-color: #2563eb;
+          background: #eff6ff;
+          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+
+          .card-left .seg-num-pill {
+            background: #2563eb;
+            color: #ffffff;
+          }
+        }
+
+        &.completed:not(.active) {
+          border-color: #86efac;
+          background: #f0fdf4;
+        }
+      }
+    }
+  }
+
+  // Mini Sector Badges inside Passenger Pills
+  .pax-sector-mini-badges {
+    display: flex;
+    gap: 0.35rem;
+    margin-top: 0.3rem;
+
+    .mini-sec-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      background: #f1f5f9;
+      color: #64748b;
+      border: 1px solid #e2e8f0;
+
+      &.assigned {
+        background: #dcfce7;
+        color: #15803d;
+        border-color: #86efac;
+      }
+    }
+  }
+
+  .sector-highlight-text {
+    font-weight: 600;
+    color: #2563eb;
+    margin-left: 0.4rem;
+  }
+
+  // Multi-Segment Footer Stepper
+  .segment-footer-stepper {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.85rem 1.25rem;
+    margin-top: 1.5rem;
+
+    .btn-segment-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1.15rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &.prev {
+        background: #ffffff;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+
+        &:hover {
+          background: #f1f5f9;
+          border-color: #94a3b8;
+        }
+      }
+
+      &.next {
+        background: #2563eb;
+        color: #ffffff;
+        border: 1px solid #2563eb;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
+
+        &:hover {
+          background: #1d4ed8;
+        }
+      }
+    }
+
+    .segment-progress-summary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+
+      span {
+        font-size: 0.88rem;
+        color: #0f172a;
+      }
+
+      small {
+        font-size: 0.78rem;
+        color: #64748b;
+      }
+    }
+
+    .all-segments-done-badge {
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 0.45rem 1rem;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #64748b;
+
+      &.all-done {
+        background: #dcfce7;
+        color: #15803d;
+        border: 1px solid #86efac;
+      }
+    }
+  }
 }

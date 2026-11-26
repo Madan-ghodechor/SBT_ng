@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CurrencyFormatPipe } from '../../../../shared/pipes/currency-format.pipe';
 import { SsrMealOption, MealSelectionPassenger } from '../../models/flight.model';
 
-export type MealDietFilter = 'ALL' | 'VEG' | 'NON_VEG' | 'SPECIAL';
+export type MealDietFilter = 'ALL' | 'VEG' | 'NON_VEG';
 
 @Component({
   selector: 'app-meal-selection',
@@ -87,29 +87,26 @@ export class MealSelectionComponent {
     return map[idx] || null;
   });
 
-  // Categorize meal dietary type
-  isSpecialDietMeal(meal: SsrMealOption): boolean {
-    const code = (meal.Code || '').toUpperCase();
-    const desc = (meal.AirlineDescription || '').toUpperCase();
-    return ['DBML', 'GFML', 'FPML', 'KSML', 'MOML', 'LCML', 'LFML', 'LSML', 'BLML', 'NLML', 'SFML'].includes(code)
-      || desc.includes('DIABETIC')
-      || desc.includes('GLUTEN')
-      || desc.includes('FRUIT')
-      || desc.includes('KOSHER')
-      || desc.includes('HALAL');
+  private isNonVegRaw(code?: string, desc?: string): boolean {
+    const c = (code || '').toUpperCase().trim();
+    const d = (desc || '').toUpperCase();
+
+    // Standard IATA / Airline Non-Veg Codes (NVML = Non-Veg, HNML = Hindu Non-Veg Meal, OMML/SFML = Seafood)
+    if (['NVML', 'HNML', 'OMML', 'SFML'].includes(c) || c.includes('NV')) {
+      return true;
+    }
+
+    // Explicit Non-Veg keywords with word boundaries to avoid false positives (e.g. EGGPLANT)
+    const nonVegRegex = /\b(NON-VEG|NON\s+VEG|NONVEG|CHICKEN|MUTTON|LAMB|FISH|SEAFOOD|PRAWN|PRAWNS|SALMON|TUNA|SHRIMP|BEEF|PORK|HAM|BACON|MEAT|EGGS?|OMELETTE?|BHURJI|TURKEY|DUCK|SAUSAGE)\b/;
+    return nonVegRegex.test(d) || nonVegRegex.test(c);
   }
 
   isNonVegMeal(meal: SsrMealOption): boolean {
-    if (meal.isVeg === false) return true;
-    const desc = (meal.AirlineDescription || '').toUpperCase();
-    const code = (meal.Code || '').toUpperCase();
-    return desc.includes('NON-VEG')
-      || desc.includes('CHICKEN')
-      || desc.includes('MUTTON')
-      || desc.includes('FISH')
-      || desc.includes('MEAT')
-      || desc.includes('EGG')
-      || ['NVML', 'HNML'].includes(code);
+    return this.isNonVegRaw(meal.Code, `${meal.AirlineDescription || ''} ${meal.Description || ''}`);
+  }
+
+  isVegMeal(meal: SsrMealOption): boolean {
+    return !this.isNonVegMeal(meal);
   }
 
   // Filtered Meals based on Diet Filter + Search Query
@@ -122,11 +119,9 @@ export class MealSelectionComponent {
 
     // Dietary Filter
     if (filter === 'VEG') {
-      list = list.filter(m => m.isVeg === true && !this.isSpecialDietMeal(m));
+      list = list.filter(m => this.isVegMeal(m));
     } else if (filter === 'NON_VEG') {
-      list = list.filter(m => this.isNonVegMeal(m) && !this.isSpecialDietMeal(m));
-    } else if (filter === 'SPECIAL') {
-      list = list.filter(m => this.isSpecialDietMeal(m));
+      list = list.filter(m => this.isNonVegMeal(m));
     }
 
     // Search Query Filter
@@ -146,23 +141,19 @@ export class MealSelectionComponent {
     const all = this.meals();
     let veg = 0;
     let nonVeg = 0;
-    let special = 0;
 
     all.forEach(m => {
-      if (this.isSpecialDietMeal(m)) {
-        special++;
-      } else if (m.isVeg) {
-        veg++;
-      } else if (this.isNonVegMeal(m)) {
+      if (this.isNonVegMeal(m)) {
         nonVeg++;
+      } else {
+        veg++;
       }
     });
 
     return {
       all: all.length,
       veg,
-      nonVeg,
-      special
+      nonVeg
     };
   });
 

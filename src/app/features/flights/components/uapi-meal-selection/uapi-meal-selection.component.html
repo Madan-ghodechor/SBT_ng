@@ -162,19 +162,6 @@
         <span>Non-Vegetarian</span>
         <span class="count-badge">{{ dietCounts().nonVeg }}</span>
       </button>
-
-      @if (dietCounts().specialFree > 0) {
-        <button
-          type="button"
-          class="filter-tab-btn special"
-          [class.active]="activeFilter() === 'SPECIAL_FREE'"
-          (click)="setFilter('SPECIAL_FREE')"
-        >
-          <span class="diet-tab-dot special"></span>
-          <span>Complimentary &amp; Fruit</span>
-          <span class="count-badge">{{ dietCounts().specialFree }}</span>
-        </button>
-      }
     </div>
 
     <div class="search-box">
@@ -207,7 +194,6 @@
           [class.selected]="isMealSelectedForActivePax(meal)"
           [class.veg-border]="meal.isVeg"
           [class.non-veg-border]="meal.isNonVeg"
-          [class.special-border]="meal.isFruitOrSpecial"
           (click)="selectMeal(meal)"
         >
           <div class="meal-card-header">
@@ -216,13 +202,12 @@
                 class="diet-indicator-box"
                 [class.veg]="meal.isVeg"
                 [class.non-veg]="meal.isNonVeg"
-                [class.special]="meal.isFruitOrSpecial"
-                [title]="meal.isVeg ? 'Vegetarian' : (meal.isFruitOrSpecial ? 'Fruit / Special' : 'Non-Vegetarian')"
+                [title]="meal.isVeg ? 'Vegetarian' : 'Non-Vegetarian'"
               >
                 <span class="circle-dot"></span>
               </span>
               <span class="diet-label">
-                {{ meal.isFree ? 'Complimentary' : (meal.isVeg ? 'Veg' : (meal.isFruitOrSpecial ? 'Fruit/Special' : 'Non-Veg')) }}
+                {{ meal.isVeg ? 'Veg' : 'Non-Veg' }}
               </span>
               @if (meal.ProviderDefinedType) {
                 <span class="meal-code-pill">{{ meal.SupplierCode }} • {{ meal.ProviderDefinedType }}</span>

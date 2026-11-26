@@ -2,6 +2,21 @@
   @if (isLoading()) {
     <app-loading-spinner message="Loading flight itinerary & add-on services..." />
   } @else if (flight(); as f) {
+    <!-- Floating Test Auto-Fill Button (Only visible in test, demo & development environments) -->
+    @if (isTestMode()) {
+      <button
+        type="button"
+        class="floating-test-fill-btn"
+        (click)="fillAllTestData()"
+        [title]="'[' + (currentEnv() | uppercase) + '] One-click auto-fill traveller & GST details'"
+        aria-label="Auto-fill test user and GST details"
+      >
+        <span class="test-bolt">⚡</span>
+        <span class="test-text">Fill User &amp; GST</span>
+        <span class="test-env-chip">{{ currentEnv() | uppercase }}</span>
+      </button>
+    }
+
     <!-- Breadcrumb & Step Navigation with Prev & Next Buttons -->
     <div class="mmt-stepper-wrapper">
       <button
@@ -41,9 +56,10 @@
           class="step"
           [class.active]="activeMainStep() === 'addons'"
           [class.pending]="activeMainStep() === 'review'"
-          (click)="goToAddonsStep()"
+          [class.disabled]="activeMainStep() === 'review' && !isReviewFormValid()"
+          (click)="activeMainStep() === 'review' ? onNextStep() : null"
           title="Step 3: Add-on Services (Baggage & Meals)"
-          style="cursor: pointer;"
+          [style.cursor]="(activeMainStep() === 'review' && !isReviewFormValid()) ? 'not-allowed' : (activeMainStep() === 'review' ? 'pointer' : 'default')"
         >
           <span class="step-num">3</span>
           <span class="step-label">Add-on Services</span>
@@ -53,9 +69,10 @@
         <!-- Step 4: Seat Selection -->
         <div
           class="step pending"
-          (click)="proceedToPassengerDetails()"
+          [class.disabled]="activeMainStep() === 'review' || (activeMainStep() === 'addons' && activeTab() !== 'rules' && !allAddonTabsVisited())"
+          (click)="(activeMainStep() === 'addons' && (activeTab() === 'rules' || allAddonTabsVisited())) ? proceedToPassengerDetails() : null"
           title="Step 4: Seat Selection"
-          style="cursor: pointer;"
+          [style.cursor]="(activeMainStep() === 'addons' && (activeTab() === 'rules' || allAddonTabsVisited())) ? 'pointer' : 'not-allowed'"
         >
           <span class="step-num">4</span>
           <span class="step-label">Seat Selection</span>
@@ -73,7 +90,8 @@
         type="button"
         class="btn-stepper-nav next"
         (click)="onNextStep()"
-        title="Proceed to Seat Selection"
+        [class.btn-disabled]="activeMainStep() === 'review' && !isReviewFormValid()"
+        [title]="getNextStepTitle()"
       >
         <span class="nav-text">Next</span>
         <span class="nav-arrow">&rarr;</span>
@@ -483,8 +501,17 @@
 
         <!-- Passenger Details Form Card (Mapped to Carried Keys) -->
         <div class="card passenger-form-card" id="passenger-details-section">
-          <!-- Card Header & Grouped Keys Summary Bar -->
-          <div class="passenger-card-header">
+          <!-- Card Header (Collapsible) -->
+          <div
+            class="passenger-card-header"
+            [class.header-collapsed]="isTravellerInfoCollapsed()"
+            (click)="toggleTravellerInfoCollapse()"
+            (keydown.enter)="toggleTravellerInfoCollapse()"
+            (keydown.space)="toggleTravellerInfoCollapse(); $event.preventDefault()"
+            role="button"
+            tabindex="0"
+            [attr.aria-expanded]="!isTravellerInfoCollapsed()"
+          >
             <div class="title-wrap">
               <div class="header-icon-box">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -499,25 +526,17 @@
                 <p>Names must match government-issued photo ID (Passport / Aadhaar / Voter ID) for flight check-in</p>
               </div>
             </div>
-
-            <!-- Grouped Keys Summary Badge Pills -->
-            <div class="grouped-keys-strip">
-              <div class="summary-pill total">
-                <span class="pill-dot"></span>
-                <strong>{{ groupedPassengerKeys().totalCount }} Traveller{{ groupedPassengerKeys().totalCount > 1 ? 's' : '' }}</strong>
-                <span class="pill-sub">({{ groupedPassengerKeys().adultCount }} Adult{{ groupedPassengerKeys().adultCount > 1 ? 's' : '' }}@if (groupedPassengerKeys().childCount > 0) {, {{ groupedPassengerKeys().childCount }} Child}@if (groupedPassengerKeys().infantCount > 0) {, {{ groupedPassengerKeys().infantCount }} Infant})</span>
-              </div>
-              <div class="summary-pill keys">
-                <svg class="key-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 2l-2 2m-1.5 1.5L16 7l-2 2-2-2-2 2-2-2-4 4a5 5 0 1 0 7.07 7.07l4-4 2 2 2-2 2 2 2-2 2-2z"/>
+            <div class="header-collapse-trigger" aria-label="Toggle Traveller Information">
+              <span class="collapse-chevron" [class.is-open]="!isTravellerInfoCollapsed()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
                 </svg>
-                <span>{{ groupedPassengerKeys().totalCount }} GDS Key{{ groupedPassengerKeys().totalCount > 1 ? 's' : '' }}</span>
-                <span class="badge-synced">✓ Confirmed</span>
-              </div>
+              </span>
             </div>
           </div>
 
-          <form [formGroup]="passengerForm" class="passenger-reactive-form">
+          <div class="collapsible-card-body" [class.is-collapsed]="isTravellerInfoCollapsed()" [hidden]="isTravellerInfoCollapsed()">
+            <form [formGroup]="passengerForm" class="passenger-reactive-form">
             <!-- 1. Primary Booking Contact Information -->
             <div class="contact-info-section">
               <div class="contact-section-top">
@@ -549,11 +568,17 @@
                       type="email"
                       formControlName="contactEmail"
                       placeholder="e.g. traveller@example.com"
-                      [class.is-invalid]="passengerFormSubmitted() && passengerForm.get('contactEmail')?.invalid"
+                      [class.is-invalid]="(passengerFormSubmitted() || passengerForm.get('contactEmail')?.touched || passengerForm.get('contactEmail')?.dirty) && passengerForm.get('contactEmail')?.invalid"
                     />
                   </div>
-                  @if (passengerFormSubmitted() && passengerForm.get('contactEmail')?.invalid) {
-                    <span class="field-error">Valid email address is required</span>
+                  @if ((passengerFormSubmitted() || passengerForm.get('contactEmail')?.touched || passengerForm.get('contactEmail')?.dirty) && passengerForm.get('contactEmail')?.invalid) {
+                    <span class="field-error">
+                      @if (passengerForm.get('contactEmail')?.hasError('required')) {
+                        Email address is required
+                      } @else {
+                        Enter a valid email address (e.g. traveller@example.com)
+                      }
+                    </span>
                   }
                 </div>
 
@@ -563,9 +588,18 @@
                     placeholder="10-digit mobile number"
                     [(countryCode)]="primaryCountryCode"
                     [(phoneNumber)]="primaryContactPhone"
+                    (phoneNumberChange)="onPrimaryPhoneChange($event)"
+                    (blurred)="onPrimaryPhoneBlur()"
+                    [hasError]="(passengerFormSubmitted() || isPrimaryPhoneTouched()) && (!primaryContactPhone() || !isPhoneValid(primaryContactPhone()))"
                   />
-                  @if (passengerFormSubmitted() && !primaryContactPhone()) {
-                    <span class="field-error">Mobile number is required for flight SMS updates</span>
+                  @if ((passengerFormSubmitted() || isPrimaryPhoneTouched()) && (!primaryContactPhone() || !isPhoneValid(primaryContactPhone()))) {
+                    <span class="field-error">
+                      @if (!primaryContactPhone()) {
+                        Mobile number is required for flight SMS updates
+                      } @else {
+                        Enter a valid 10-digit mobile number (starts with 6-9)
+                      }
+                    </span>
                   }
                 </div>
               </div>
@@ -591,16 +625,16 @@
                 </div>
                 <div class="strict-pax-badge">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
                   </svg>
-                  <span>Strict Validation: {{ groupedPassengerKeys().totalCount }} Confirmed GDS Key{{ groupedPassengerKeys().totalCount > 1 ? 's' : '' }}</span>
+                  <span>{{ groupedPassengerKeys().totalCount }} Traveller{{ groupedPassengerKeys().totalCount > 1 ? 's' : '' }}</span>
                 </div>
               </div>
 
               @for (passenger of passengersArray.controls; track $index; let i = $index) {
                 <div [formGroupName]="i" class="passenger-item-card">
-                  <!-- Passenger Item Header with Mapped Key Pill -->
+                  <!-- Passenger Item Header -->
                   <div class="pax-item-topbar">
                     <div class="pax-identity">
                       <span class="pax-avatar-badge">{{ i + 1 }}</span>
@@ -610,21 +644,6 @@
                           {{ passenger.get('type')?.value === 'CHILD' ? 'Child (2-12 yrs)' : (passenger.get('type')?.value === 'INFANT' ? 'Infant (<2 yrs)' : 'Adult (12+ yrs)') }}
                         </span>
                       </div>
-                    </div>
-
-                    <!-- Mapped Generated Key Display -->
-                    <div class="pax-key-mapping" [title]="'Backend GDS Key: ' + passenger.get('passengerKey')?.value">
-                      <svg class="key-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 2l-2 2m-1.5 1.5L16 7l-2 2-2-2-2 2-2-2-4 4a5 5 0 1 0 7.07 7.07l4-4 2 2 2-2 2 2 2-2 2-2z"/>
-                      </svg>
-                      <span class="key-label">Key:</span>
-                      <code class="key-code">{{ formatKeyDisplay(passenger.get('passengerKey')?.value) }}</code>
-                      <span class="key-status-indicator">
-                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-                          <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                        Mapped
-                      </span>
                     </div>
                   </div>
 
@@ -644,21 +663,43 @@
                       <!-- Title / Salutation -->
                       <div class="input-field col-title">
                         <label>Title <span class="req">*</span></label>
-                        <div class="select-wrap">
-                          <select formControlName="title">
-                            @if (passenger.get('type')?.value === 'CHILD' || passenger.get('type')?.value === 'INFANT') {
-                              <option value="Master">Master</option>
-                              <option value="Miss">Miss</option>
-                            } @else {
-                              <option value="Mr">Mr</option>
-                              <option value="Mrs">Mrs</option>
-                              <option value="Ms">Ms</option>
-                            }
-                          </select>
-                          <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                          </svg>
+                        <div class="custom-select-container" appClickOutside (clickOutside)="closeSelectIfOpen('title-' + i)">
+                          <button
+                            type="button"
+                            class="custom-select-trigger"
+                            [class.is-open]="openSelectKey() === 'title-' + i"
+                            [class.is-invalid]="(passengerFormSubmitted() || passenger.get('title')?.touched || passenger.get('title')?.dirty) && passenger.get('title')?.invalid"
+                            (click)="toggleSelect('title-' + i, $event)"
+                            aria-haspopup="listbox"
+                          >
+                            <span class="selected-val">{{ passenger.get('title')?.value || 'Select' }}</span>
+                            <svg class="chevron-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                              <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                          </button>
+
+                          @if (openSelectKey() === 'title-' + i) {
+                            <div class="custom-select-menu" (click)="$event.stopPropagation()">
+                              @for (opt of getTitleOptions(passenger.get('type')?.value); track opt) {
+                                <div
+                                  class="custom-select-option"
+                                  [class.selected]="passenger.get('title')?.value === opt"
+                                  (click)="selectTitle(i, opt)"
+                                >
+                                  <span>{{ opt }}</span>
+                                  @if (passenger.get('title')?.value === opt) {
+                                    <svg class="check-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                      <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
                         </div>
+                        @if ((passengerFormSubmitted() || passenger.get('title')?.touched || passenger.get('title')?.dirty) && passenger.get('title')?.invalid) {
+                          <span class="field-error">Title is required</span>
+                        }
                       </div>
 
                       <!-- First & Middle Name -->
@@ -668,10 +709,18 @@
                           type="text"
                           formControlName="firstName"
                           placeholder="e.g. Rahul"
-                          [class.is-invalid]="passengerFormSubmitted() && passenger.get('firstName')?.invalid"
+                          [class.is-invalid]="(passengerFormSubmitted() || passenger.get('firstName')?.touched || passenger.get('firstName')?.dirty) && passenger.get('firstName')?.invalid"
                         />
-                        @if (passengerFormSubmitted() && passenger.get('firstName')?.invalid) {
-                          <span class="field-error">First name is required</span>
+                        @if ((passengerFormSubmitted() || passenger.get('firstName')?.touched || passenger.get('firstName')?.dirty) && passenger.get('firstName')?.invalid) {
+                          <span class="field-error">
+                            @if (passenger.get('firstName')?.hasError('required')) {
+                              First name is required
+                            } @else if (passenger.get('firstName')?.hasError('minlength')) {
+                              First name must be at least 2 characters
+                            } @else {
+                              Only English letters and spaces allowed
+                            }
+                          </span>
                         }
                       </div>
 
@@ -682,10 +731,18 @@
                           type="text"
                           formControlName="lastName"
                           placeholder="e.g. Sharma"
-                          [class.is-invalid]="passengerFormSubmitted() && passenger.get('lastName')?.invalid"
+                          [class.is-invalid]="(passengerFormSubmitted() || passenger.get('lastName')?.touched || passenger.get('lastName')?.dirty) && passenger.get('lastName')?.invalid"
                         />
-                        @if (passengerFormSubmitted() && passenger.get('lastName')?.invalid) {
-                          <span class="field-error">Last name is required</span>
+                        @if ((passengerFormSubmitted() || passenger.get('lastName')?.touched || passenger.get('lastName')?.dirty) && passenger.get('lastName')?.invalid) {
+                          <span class="field-error">
+                            @if (passenger.get('lastName')?.hasError('required')) {
+                              Last name is required
+                            } @else if (passenger.get('lastName')?.hasError('minlength')) {
+                              Last name must be at least 2 characters
+                            } @else {
+                              Only English letters and spaces allowed
+                            }
+                          </span>
                         }
                       </div>
                     </div>
@@ -695,70 +752,246 @@
                       <!-- Gender -->
                       <div class="input-field col-gender">
                         <label>Gender <span class="req">*</span></label>
-                        <div class="select-wrap">
-                          <select formControlName="gender">
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                            <option value="Other">Other</option>
-                          </select>
-                          <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                          </svg>
+                        <div class="custom-select-container" appClickOutside (clickOutside)="closeSelectIfOpen('gender-' + i)">
+                          <button
+                            type="button"
+                            class="custom-select-trigger"
+                            [class.is-open]="openSelectKey() === 'gender-' + i"
+                            [class.is-invalid]="(passengerFormSubmitted() || passenger.get('gender')?.touched || passenger.get('gender')?.dirty) && passenger.get('gender')?.invalid"
+                            (click)="toggleSelect('gender-' + i, $event)"
+                            aria-haspopup="listbox"
+                          >
+                            <span class="selected-val">{{ passenger.get('gender')?.value || 'Select' }}</span>
+                            <svg class="chevron-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                              <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                          </button>
+
+                          @if (openSelectKey() === 'gender-' + i) {
+                            <div class="custom-select-menu" (click)="$event.stopPropagation()">
+                              @for (opt of genderOptions; track opt) {
+                                <div
+                                  class="custom-select-option"
+                                  [class.selected]="passenger.get('gender')?.value === opt"
+                                  (click)="selectGender(i, opt)"
+                                >
+                                  <span>{{ opt }}</span>
+                                  @if (passenger.get('gender')?.value === opt) {
+                                    <svg class="check-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                      <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
                         </div>
+                        @if ((passengerFormSubmitted() || passenger.get('gender')?.touched || passenger.get('gender')?.dirty) && passenger.get('gender')?.invalid) {
+                          <span class="field-error">Gender is required</span>
+                        }
                       </div>
 
                       <!-- Date of Birth -->
                       <div class="input-field col-dob">
                         <label>Date of Birth <span class="req">*</span></label>
-                        <input
-                          type="date"
-                          formControlName="dateOfBirth"
-                          [class.is-invalid]="passengerFormSubmitted() && passenger.get('dateOfBirth')?.invalid"
-                        />
-                        @if (passengerFormSubmitted() && passenger.get('dateOfBirth')?.invalid) {
+                        <div class="custom-dob-container" appClickOutside (clickOutside)="closeSelectIfOpen('dob-' + i)">
+                          <div
+                            class="custom-dob-trigger"
+                            [class.is-open]="openSelectKey() === 'dob-' + i"
+                            [class.has-value]="!!passenger.get('dateOfBirth')?.value"
+                            [class.is-invalid]="passengerFormSubmitted() && passenger.get('dateOfBirth')?.invalid"
+                            (click)="openDobCalendar(i, passenger.get('dateOfBirth')?.value, $event)"
+                            tabindex="0"
+                            role="button"
+                            aria-label="Select Date of Birth"
+                          >
+                            <div class="cal-icon-wrapper">
+                              <svg class="cal-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                <line x1="16" y1="2" x2="16" y2="6"></line>
+                                <line x1="8" y1="2" x2="8" y2="6"></line>
+                                <line x1="3" y1="10" x2="21" y2="10"></line>
+                              </svg>
+                            </div>
+                            <div class="dob-value-wrap">
+                              <span class="dob-display-text" [class.placeholder]="!passenger.get('dateOfBirth')?.value">
+                                {{ formatDobDisplay(passenger.get('dateOfBirth')?.value) }}
+                              </span>
+                              @if (getDobAge(passenger.get('dateOfBirth')?.value); as age) {
+                                <span class="dob-age-pill">{{ age }}</span>
+                              }
+                            </div>
+                            <div class="trigger-actions">
+                              @if (passenger.get('dateOfBirth')?.value) {
+                                <button type="button" class="btn-clear-dob" (click)="clearDob(i, $event)" title="Clear date">×</button>
+                              }
+                              <svg class="dob-chevron" [class.chevron-open]="openSelectKey() === 'dob-' + i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                              </svg>
+                            </div>
+                          </div>
+
+                          @if (openSelectKey() === 'dob-' + i) {
+                            <div class="dob-calendar-dropdown" (click)="$event.stopPropagation()">
+                              <!-- View 1: DAYS VIEW -->
+                              @if (dobViewMode() === 'days') {
+                                <!-- DOB Calendar Header with View Switchers -->
+                                <div class="dob-header">
+                                  <button type="button" class="dob-nav-btn" (click)="prevDobMonth($event)" title="Previous Month">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                      <polyline points="15 18 9 12 15 6"></polyline>
+                                    </svg>
+                                  </button>
+
+                                  <div class="dob-view-switchers">
+                                    <button type="button" class="dob-pill-btn" (click)="setDobViewMode('months', $event)" title="Select month">
+                                      <span>{{ dobMonths[dobViewMonth()] }}</span>
+                                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                      </svg>
+                                    </button>
+                                    <button type="button" class="dob-pill-btn" (click)="setDobViewMode('years', $event)" title="Select year">
+                                      <span>{{ dobViewYear() }}</span>
+                                      <span class="dob-pill-age">({{ getYearAge(dobViewYear()) }})</span>
+                                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                      </svg>
+                                    </button>
+                                  </div>
+
+                                  <button type="button" class="dob-nav-btn" [disabled]="!canDobGoNext()" (click)="nextDobMonth($event)" title="Next Month">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                      <polyline points="9 18 15 12 9 6"></polyline>
+                                    </svg>
+                                  </button>
+                                </div>
+
+                                <!-- Quick Decade Jump Chips -->
+                                <div class="dob-decades-strip">
+                                  @for (dec of dobDecades; track dec) {
+                                    <button
+                                      type="button"
+                                      class="decade-chip"
+                                      [class.active]="dobViewYear() >= dec && dobViewYear() < dec + 10"
+                                      (click)="jumpDobDecade(dec, $event)"
+                                      [title]="dec + 's: ' + getDecadeAgeRange(dec)"
+                                    >
+                                      <span class="dec-txt">{{ dec }}s</span>
+                                      <span class="dec-age">({{ getDecadeAgeRange(dec) }})</span>
+                                    </button>
+                                  }
+                                </div>
+
+                                <!-- Weekdays Header -->
+                                <div class="dob-weekdays">
+                                  @for (dayName of ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']; track dayName; let dIdx = $index) {
+                                    <span class="dob-weekday" [class.weekend]="dIdx === 0 || dIdx === 6">{{ dayName }}</span>
+                                  }
+                                </div>
+
+                                <!-- Days Grid -->
+                                <div class="dob-days-grid">
+                                  @for (cell of dobDaysCells(); track $index) {
+                                    @if (cell.dayNumber === null) {
+                                      <span class="dob-day-cell empty"></span>
+                                    } @else {
+                                      <button
+                                        type="button"
+                                        class="dob-day-cell"
+                                        [class.selected]="isDobSelected(i, cell.fullDateString)"
+                                        [class.today]="cell.isToday"
+                                        [class.disabled]="cell.isDisabled"
+                                        [disabled]="cell.isDisabled"
+                                        (click)="selectDobDate(i, cell.fullDateString)"
+                                      >
+                                        {{ cell.dayNumber }}
+                                      </button>
+                                    }
+                                  }
+                                </div>
+                              }
+
+                              <!-- View 2: MONTHS GRID VIEW -->
+                              @if (dobViewMode() === 'months') {
+                                <div class="dob-mode-header">
+                                  <button type="button" class="btn-mode-back" (click)="setDobViewMode('days', $event)">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                      <polyline points="15 18 9 12 15 6"></polyline>
+                                    </svg>
+                                    <span>Days</span>
+                                  </button>
+                                  <span class="mode-title">Select Month &bull; {{ dobViewYear() }}</span>
+                                </div>
+                                <div class="dob-months-grid">
+                                  @for (m of dobMonths; track $index; let mIdx = $index) {
+                                    <button
+                                      type="button"
+                                      class="month-cell-btn"
+                                      [class.active]="dobViewMonth() === mIdx"
+                                      (click)="pickDobMonth(mIdx, $event)"
+                                    >
+                                      {{ m.slice(0, 3) }}
+                                    </button>
+                                  }
+                                </div>
+                              }
+
+                              <!-- View 3: YEARS GRID VIEW -->
+                              @if (dobViewMode() === 'years') {
+                                <div class="dob-mode-header">
+                                  <button type="button" class="btn-mode-back" (click)="setDobViewMode('days', $event)">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                      <polyline points="15 18 9 12 15 6"></polyline>
+                                    </svg>
+                                    <span>Days</span>
+                                  </button>
+                                  <span class="mode-title">Select Birth Year</span>
+                                </div>
+                                <div class="dob-years-scroll">
+                                  <div class="dob-years-grid">
+                                    @for (y of dobYears; track y) {
+                                      <button
+                                        type="button"
+                                        class="year-cell-btn"
+                                        [class.active]="dobViewYear() === y"
+                                        (click)="pickDobYear(y, $event)"
+                                        [title]="y + ' (' + getYearAge(y) + ')'"
+                                      >
+                                        <span class="y-num">{{ y }}</span>
+                                        <span class="y-age">{{ getYearAge(y) }}</span>
+                                      </button>
+                                    }
+                                  </div>
+                                </div>
+                              }
+
+                              <!-- DOB Calendar Footer -->
+                              <div class="dob-footer">
+                                <div class="dob-footer-info">
+                                  @if (passenger.get('dateOfBirth')?.value; as dobVal) {
+                                    <span class="dob-footer-selected">
+                                      <strong>{{ formatDobDisplay(dobVal) }}</strong>
+                                      @if (getDobAge(dobVal); as age) {
+                                        <span class="dob-footer-age">({{ age }})</span>
+                                      }
+                                    </span>
+                                  } @else {
+                                    <span class="dob-footer-hint">Viewing: <strong>{{ dobMonths[dobViewMonth()].slice(0, 3) }} {{ dobViewYear() }}</strong> <span class="view-age">({{ getYearAge(dobViewYear()) }})</span></span>
+                                  }
+                                </div>
+                                <div class="dob-footer-actions">
+                                  @if (passenger.get('dateOfBirth')?.value) {
+                                    <button type="button" class="btn-dob-clear" (click)="clearDob(i, $event)">Clear</button>
+                                  }
+                                  <button type="button" class="btn-dob-apply" (click)="closeSelects()">Done</button>
+                                </div>
+                              </div>
+                            </div>
+                          }
+                        </div>
+                        @if ((passengerFormSubmitted() || passenger.get('dateOfBirth')?.touched) && passenger.get('dateOfBirth')?.invalid) {
                           <span class="field-error">DOB required</span>
                         }
-                      </div>
-                    </div>
-
-                    <!-- Row 3: Contact Details (Spacious Full-Width Email & Mobile) -->
-                    <div class="pax-fields-row contact-row">
-                      <!-- Email Address -->
-                      <div class="input-field col-email">
-                        <label>
-                          <span>Email Address</span>
-                          <span class="opt-tag">Optional</span>
-                        </label>
-                        <div class="input-icon-wrap">
-                          <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                            <polyline points="22,6 12,13 2,6"></polyline>
-                          </svg>
-                          <input
-                            type="email"
-                            formControlName="email"
-                            placeholder="e.g. passenger@example.com"
-                            [class.is-invalid]="passengerFormSubmitted() && passenger.get('email')?.invalid"
-                          />
-                        </div>
-                        @if (passengerFormSubmitted() && passenger.get('email')?.invalid) {
-                          <span class="field-error">Valid email address required</span>
-                        }
-                      </div>
-
-                      <!-- Mobile Number -->
-                      <div class="input-field col-phone">
-                        <label>
-                          <span>Mobile Number</span>
-                          <span class="opt-tag">Optional</span>
-                        </label>
-                        <app-phone-input
-                          placeholder="10-digit mobile number"
-                          [countryCode]="passenger.get('countryCode')?.value || '91'"
-                          (countryCodeChange)="passenger.get('countryCode')?.setValue($event)"
-                          [phoneNumber]="passenger.get('contactNo')?.value || ''"
-                          (phoneNumberChange)="passenger.get('contactNo')?.setValue($event)"
-                        />
                       </div>
                     </div>
                   </div>
@@ -766,54 +999,64 @@
               }
             </div>
           </form>
+          </div>
         </div>
 
-        <!-- GST Details Form Card (Corporate & Business Invoicing) -->
-        <div class="card gst-form-card" id="gst-details-section">
+        <!-- GST Details Form Card (Corporate & Business Invoicing) - Compact UI -->
+        <div class="card gst-form-card compact-gst" id="gst-details-section">
           <form [formGroup]="gstForm" class="gst-reactive-form">
-            <!-- Header & Benefits Bar -->
-            <div class="gst-card-header">
-              <div class="title-wrap">
+            <!-- Compact Header Bar (Collapsible) -->
+            <div
+              class="gst-card-header"
+              [class.header-collapsed]="isGstDetailsCollapsed()"
+              (click)="toggleGstDetailsCollapse()"
+              (keydown.enter)="toggleGstDetailsCollapse()"
+              (keydown.space)="toggleGstDetailsCollapse(); $event.preventDefault()"
+              role="button"
+              tabindex="0"
+              [attr.aria-expanded]="!isGstDetailsCollapsed()"
+            >
+              <div class="header-left">
                 <div class="header-icon-box gst-icon">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2"></rect>
                     <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
                   </svg>
                 </div>
                 <div class="header-text">
                   <div class="title-row">
                     <h3>GST Details</h3>
-                    <span class="business-pill">Corporate / Business Booking</span>
+                    <span class="business-pill">Corporate / ITC</span>
                   </div>
-                  <p>Claim up to 18% Input Tax Credit (ITC) on your flight ticket by adding your company's registered GSTIN</p>
+                  <span class="header-sub">Claim up to 18% Input Tax Credit on business bookings</span>
                 </div>
               </div>
-
-              <div class="gst-badge-strip">
-                <span class="tax-credit-badge">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="20 6 9 17 4 12"></polyline>
+              <div class="header-collapse-trigger" aria-label="Toggle GST Details">
+                <span class="collapse-chevron" [class.is-open]="!isGstDetailsCollapsed()">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
                   </svg>
-                  Eligible for ITC (Input Tax Credit)
                 </span>
               </div>
             </div>
 
-            <!-- GST Direct Inputs Section -->
-            <div class="gst-inputs-container">
-              <div class="gst-notice-banner">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="12" y1="16" x2="12" y2="12"></line>
-                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                </svg>
-                <span>Please ensure GSTIN and Registered Company Name match your official GST portal registration. Taxes once billed cannot be modified.</span>
-              </div>
-
+            <!-- GST Inputs Section (Collapsible) -->
+            <div class="collapsible-card-body" [class.is-collapsed]="isGstDetailsCollapsed()" [hidden]="isGstDetailsCollapsed()">
+              <div class="gst-inputs-container">
               <div class="gst-fields-grid">
                 <!-- 1. GSTIN* -->
                 <div class="input-field col-gstin">
-                  <label for="gstinInput">GSTIN <span class="req">*</span></label>
+                  <label for="gstinInput" class="label-with-info">
+                    <span class="label-text">GSTIN <span class="req">*</span></span>
+                    <span class="info-circle-btn" tabindex="0" title="15-digit alphanumeric GST registration number" aria-label="15-digit alphanumeric GST registration number">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                      </svg>
+                      <span class="tooltip-bubble">15-digit alphanumeric GST registration number</span>
+                    </span>
+                  </label>
                   <div class="input-icon-wrap">
                     <svg class="field-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <rect x="3" y="4" width="18" height="16" rx="3"></rect>
@@ -827,13 +1070,11 @@
                       placeholder="e.g. 07AAAAA0000A1Z5"
                       maxlength="15"
                       (input)="onGstinInput($event)"
-                      [class.is-invalid]="gstFormSubmitted() && gstForm.get('gstin')?.invalid"
+                      [class.is-invalid]="(gstFormSubmitted() || gstForm.get('gstin')?.touched || gstForm.get('gstin')?.dirty) && gstForm.get('gstin')?.invalid"
                     />
                   </div>
-                  @if (gstFormSubmitted() && gstForm.get('gstin')?.invalid) {
+                  @if ((gstFormSubmitted() || gstForm.get('gstin')?.touched || gstForm.get('gstin')?.dirty) && gstForm.get('gstin')?.invalid) {
                     <span class="field-error">Enter a valid 15-character GSTIN (e.g. 07AAAAA0000A1Z5)</span>
-                  } @else {
-                    <span class="field-hint">15-digit alphanumeric GST registration number</span>
                   }
                 </div>
 
@@ -855,11 +1096,19 @@
                       type="text"
                       formControlName="companyName"
                       placeholder="e.g. Acme Technologies Private Limited"
-                      [class.is-invalid]="gstFormSubmitted() && gstForm.get('companyName')?.invalid"
+                      [class.is-invalid]="(gstFormSubmitted() || gstForm.get('companyName')?.touched || gstForm.get('companyName')?.dirty) && gstForm.get('companyName')?.invalid"
                     />
                   </div>
-                  @if (gstFormSubmitted() && gstForm.get('companyName')?.invalid) {
-                    <span class="field-error">Registered company name is required</span>
+                  @if ((gstFormSubmitted() || gstForm.get('companyName')?.touched || gstForm.get('companyName')?.dirty) && gstForm.get('companyName')?.invalid) {
+                    <span class="field-error">
+                      @if (gstForm.get('companyName')?.hasError('required')) {
+                        Registered company name is required
+                      } @else if (gstForm.get('companyName')?.hasError('minlength')) {
+                        Company name must be at least 2 characters
+                      } @else {
+                        Enter a valid company name
+                      }
+                    </span>
                   }
                 </div>
 
@@ -876,11 +1125,19 @@
                       type="text"
                       formControlName="companyAddress"
                       placeholder="e.g. Plot 42, Cyber City, Sector 29, Gurugram, Haryana - 122002"
-                      [class.is-invalid]="gstFormSubmitted() && gstForm.get('companyAddress')?.invalid"
+                      [class.is-invalid]="(gstFormSubmitted() || gstForm.get('companyAddress')?.touched || gstForm.get('companyAddress')?.dirty) && gstForm.get('companyAddress')?.invalid"
                     />
                   </div>
-                  @if (gstFormSubmitted() && gstForm.get('companyAddress')?.invalid) {
-                    <span class="field-error">Registered GST office address is required</span>
+                  @if ((gstFormSubmitted() || gstForm.get('companyAddress')?.touched || gstForm.get('companyAddress')?.dirty) && gstForm.get('companyAddress')?.invalid) {
+                    <span class="field-error">
+                      @if (gstForm.get('companyAddress')?.hasError('required')) {
+                        Registered GST office address is required
+                      } @else if (gstForm.get('companyAddress')?.hasError('minlength')) {
+                        Address must be at least 5 characters
+                      } @else {
+                        Enter a valid registered address
+                      }
+                    </span>
                   }
                 </div>
 
@@ -891,28 +1148,24 @@
                     placeholder="10-digit registered contact"
                     [(countryCode)]="gstContactCountryCode"
                     [(phoneNumber)]="gstContactPhone"
+                    (phoneNumberChange)="onGstPhoneChange($event)"
+                    (blurred)="onGstPhoneBlur()"
+                    [hasError]="(gstFormSubmitted() || !!gstForm.get('contactNumber')?.touched || !!gstForm.get('contactNumber')?.dirty) && (!gstContactPhone() || !isPhoneValid(gstContactPhone()))"
                   />
-                  @if (gstFormSubmitted() && !gstContactPhone() && !gstForm.get('contactNumber')?.value) {
-                    <span class="field-error">Registered business contact number is required</span>
+                  @if ((gstFormSubmitted() || gstForm.get('contactNumber')?.touched || gstForm.get('contactNumber')?.dirty) && (!gstContactPhone() || !isPhoneValid(gstContactPhone()))) {
+                    <span class="field-error">
+                      @if (!gstContactPhone()) {
+                        Registered business contact number is required
+                      } @else {
+                        Enter a valid 10-digit contact number starting with 6-9
+                      }
+                    </span>
                   }
                 </div>
               </div>
             </div>
-          </form>
-        </div>
-
-        <!-- Continue to Add-on Services Footer Card on Review Step -->
-        <div class="card review-step-footer-card">
-          <div class="footer-hint">
-            <span class="hint-icon">🧳</span>
-            <div class="hint-text">
-              <strong>Next Step: Add-on Services (Baggage &amp; Meals)</strong>
-              <p>Customize excess baggage allowance per passenger, pre-book fresh dining, and view airline fare rules.</p>
             </div>
-          </div>
-          <button type="button" class="btn-continue-to-addons" (click)="goToAddonsStep()">
-            Continue to Add-on Services (Baggage &amp; Meals) &rarr;
-          </button>
+          </form>
         </div>
       } @else if (activeMainStep() === 'addons') {
         <!-- Back to Review Header Strip -->
@@ -1426,6 +1679,8 @@
                     type="button"
                     class="btn-tab-nav proceed"
                     (click)="proceedToPassengerDetails()"
+                    [disabled]="!isReviewFormValid()"
+                    [title]="!isReviewFormValid() ? 'Please fill all required traveller and GST details to proceed' : 'Proceed to Seat Selection'"
                   >
                     Proceed to Seat Selection &rarr;
                   </button>
@@ -1434,97 +1689,7 @@
             </div>
           }
         </div>
-
-        <!-- Live makePriceRequest API Payload & Status Drawer -->
-        <div class="card api-drawer-card">
-          <div class="drawer-header">
-            <div class="drawer-left">
-              @if (isPriceRequestLoading()) {
-                <span class="mini-spinner"></span>
-              } @else {
-                <span class="live-dot-pulse"></span>
-              }
-              <div class="drawer-text">
-                <div class="title-row">
-                  <strong>Live makePriceRequest Status</strong>
-                  @if (isPriceRequestLoading()) {
-                    <span class="status-badge loading">Verifying Fare Quote...</span>
-                  } @else if (priceRequestResponse()?.isFailed || priceRequestResponse()?.data?.onward === null) {
-                    <span class="status-badge failed">✕ Session Expired</span>
-                  } @else if (priceRequestResponse()) {
-                    <span class="status-badge verified">✓ Confirmed &amp; Verified</span>
-                  }
-                </div>
-                <small>POST https://www.nirixak.com/uapi/api/flights/makePriceRequest</small>
-              </div>
-            </div>
-
-            <div class="drawer-actions">
-              @if (ssrPayload(); as ssr) {
-                <button
-                  type="button"
-                  class="btn-drawer"
-                  (click)="executeMakePriceRequest(ssr)"
-                  [disabled]="isPriceRequestLoading()"
-                >
-                  ↻ Re-verify API
-                </button>
-                <button type="button" class="btn-drawer" (click)="toggleSsrJson()">
-                  {{ showSsrPayloadJson() ? 'Hide Payload' : 'View Payload' }}
-                </button>
-              }
-              @if (priceRequestResponse()) {
-                <button type="button" class="btn-drawer" (click)="togglePriceResponseJson()">
-                  {{ showPriceResponseJson() ? 'Hide Response' : 'View Response' }}
-                </button>
-              }
-            </div>
-          </div>
-
-          @if (showSsrPayloadJson() && ssrPayload()) {
-            <div class="code-preview">
-              <pre><code>{{ ssrPayload() | json }}</code></pre>
-            </div>
-          }
-
-          @if (showPriceResponseJson() && priceRequestResponse()) {
-            <div class="code-preview">
-              <pre><code>{{ priceRequestResponse() | json }}</code></pre>
-            </div>
-          }
-        </div>
       }
-
-      <!-- Bottom Step Navigation Footer -->
-      <div class="card stepper-nav-footer">
-        @if (activeMainStep() === 'review') {
-          <button type="button" class="btn-step-prev" (click)="backToResults()" title="Back to Flight Selection">
-            <span class="nav-icon">&larr;</span>
-            <span class="nav-text">Back to Flight Selection</span>
-          </button>
-          <div class="step-indicator-pill">
-            <span class="pill-dot"></span>
-            <span class="pill-text">Step 2 of 5 &bull; Review Itinerary</span>
-          </div>
-          <button type="button" class="btn-step-next" (click)="goToAddonsStep()" title="Continue to Add-on Services">
-            <span class="nav-text">Continue to Add-on Services</span>
-            <span class="nav-icon">&rarr;</span>
-          </button>
-        } @else {
-          <button type="button" class="btn-step-prev" (click)="goToReviewStep()" title="Back to Review Itinerary">
-            <span class="nav-icon">&larr;</span>
-            <span class="nav-text">Back to Review Itinerary</span>
-          </button>
-          <div class="step-indicator-pill">
-            <span class="pill-dot"></span>
-            <span class="pill-text">Step 3 of 5 &bull; Add-on Services</span>
-          </div>
-          <button type="button" class="btn-step-next" (click)="proceedToPassengerDetails()" title="Proceed to Seat Selection">
-            <span class="nav-text">Proceed to Seat Selection</span>
-            <span class="nav-icon">&rarr;</span>
-          </button>
-        }
-      </div>
       </div>
 
       <!-- Right Column: MakeMyTrip Dynamic Fare Summary Sidebar -->
@@ -1648,8 +1813,9 @@
                 <button
                   type="button"
                   class="btn-proceed-main"
-                  (click)="goToAddonsStep()"
-                  title="Continue to Add-on Services"
+                  (click)="onNextStep()"
+                  [class.btn-disabled]="!isReviewFormValid()"
+                  [title]="!isReviewFormValid() ? 'Please fill all required traveller and GST details to proceed' : 'Continue to Add-on Services'"
                 >
                   CONTINUE TO ADD-ONS &rarr;
                 </button>
@@ -1659,18 +1825,19 @@
                 <button
                   type="button"
                   class="btn-sidebar-prev"
-                  (click)="goToReviewStep()"
-                  title="Back to Review Itinerary & Travellers"
+                  (click)="onPrevStep()"
+                  [title]="getPrevStepTitle()"
                 >
-                  &larr; Itinerary
+                  &larr; {{ getPrevStepShortLabel() }}
                 </button>
                 <button
                   type="button"
                   class="btn-sidebar-next"
-                  (click)="proceedToPassengerDetails()"
-                  title="Continue to Seat Selection"
+                  (click)="onNextStep()"
+                  [disabled]="!isReviewFormValid()"
+                  [title]="getNextStepTitle()"
                 >
-                  SEAT SELECTION &rarr;
+                  {{ getSidebarNextLabel() }} &rarr;
                 </button>
               </div>
             }

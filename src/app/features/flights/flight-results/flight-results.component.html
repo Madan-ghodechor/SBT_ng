@@ -664,7 +664,7 @@
                       @if (flight.segments[0].airlineLogoUrl) {
                         <img
                           [src]="flight.segments[0].airlineLogoUrl"
-                          [alt]="flight.segments[0].airlineName"
+                          [alt]="getAirlineNames(flight)"
                           class="airline-logo-img"
                           loading="lazy"
                           (error)="onImageError($event)"
@@ -673,9 +673,20 @@
                       <span class="airline-code-badge" [class.badge-fallback]="flight.segments[0].airlineLogoUrl">{{ flight.segments[0].airlineCode }}</span>
                     </div>
                     <div class="airline-text-details">
-                      <strong class="airline-name">{{ flight.segments[0].airlineName }}</strong>
-                      <span class="flight-number-sub">{{ flight.segments[0].flightNumber }}</span>
-                      <span class="aircraft-type">{{ flight.segments[0].aircraft }}</span>
+                      <strong class="airline-name" [title]="getAirlineNames(flight)">{{ getAirlineNames(flight) }}</strong>
+                      @if (flight.segments && flight.segments.length > 1) {
+                        <div class="multi-flight-numbers" [title]="getFlightNumbers(flight)">
+                          @for (seg of flight.segments; track $index; let isLast = $last) {
+                            <span class="flight-num-seg">{{ seg.flightNumber }}</span>
+                            @if (!isLast) {
+                              <span class="flight-arrow">→</span>
+                            }
+                          }
+                        </div>
+                      } @else {
+                        <span class="flight-number-sub">{{ flight.segments[0].flightNumber }}</span>
+                      }
+                      <span class="aircraft-type" [title]="getAircrafts(flight)">{{ getAircrafts(flight) }}</span>
                     </div>
                   </div>
 
@@ -683,7 +694,7 @@
                   <div class="col-departure">
                     <span class="flight-time">{{ flight.segments[0].departureTime }}</span>
                     <span class="flight-code">{{ flight.segments[0].departureAirport.code }}</span>
-                    <span class="flight-city">{{ flight.segments[0].departureAirport.city }}</span>
+                    <span class="flight-city" [title]="flight.segments[0].departureAirport.city">{{ flight.segments[0].departureAirport.city }}</span>
                     @if (flight.segments[0].departureAirport.terminal) {
                       <span class="flight-terminal">{{ formatTerminal(flight.segments[0].departureAirport.terminal) }}</span>
                     }
@@ -691,19 +702,23 @@
 
                   <!-- Route & Duration Column -->
                   <div class="col-duration">
-                    <span class="duration-label">{{ flight.totalDurationMinutes | duration }}</span>
+                    <span class="duration-label">{{ getFlightDuration(flight) | duration }}</span>
                     <div class="route-line-graphic">
                       <span class="path-dot start"></span>
                       <span class="path-bar"></span>
                       <svg class="path-plane-icon" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
                       </svg>
+                      <span class="path-bar"></span>
                       <span class="path-dot end"></span>
                     </div>
                     @if (flight.stops === 0) {
                       <span class="stops-tag non-stop">Non Stop</span>
                     } @else {
-                      <span class="stops-tag one-stop">{{ flight.stops }} Stop{{ flight.stops > 1 ? 's' : '' }}{{ flight.segments[0].arrivalAirport.city ? ' via ' + flight.segments[0].arrivalAirport.city : '' }}</span>
+                      <span class="stops-tag one-stop">{{ flight.stops }} Stop{{ flight.stops > 1 ? 's' : '' }}{{ getViaAirportCode(flight) }}</span>
+                      @if (getStopLayoverSummary(flight)) {
+                        <span class="layover-sub-tag">{{ getStopLayoverSummary(flight) }}</span>
+                      }
                     }
                   </div>
 
@@ -711,7 +726,7 @@
                   <div class="col-arrival">
                     <span class="flight-time">{{ flight.segments[flight.segments.length - 1].arrivalTime }}</span>
                     <span class="flight-code">{{ flight.segments[flight.segments.length - 1].arrivalAirport.code }}</span>
-                    <span class="flight-city">{{ flight.segments[flight.segments.length - 1].arrivalAirport.city }}</span>
+                    <span class="flight-city" [title]="flight.segments[flight.segments.length - 1].arrivalAirport.city">{{ flight.segments[flight.segments.length - 1].arrivalAirport.city }}</span>
                     @if (flight.segments[flight.segments.length - 1].arrivalAirport.terminal) {
                       <span class="flight-terminal">{{ formatTerminal(flight.segments[flight.segments.length - 1].arrivalAirport.terminal) }}</span>
                     }
@@ -1061,7 +1076,7 @@
                         <div class="header-text">
                           <h4 class="header-title">Live Pricing Options &amp; Fare Rules</h4>
                           <span class="header-sub">
-                            {{ flight.segments[0].airlineName }} {{ flight.segments[0].flightNumber }} &bull;
+                            {{ getAirlineNames(flight) }} {{ getFlightNumbers(flight) }} &bull;
                             {{ flight.segments[0].departureAirport.code }} → {{ flight.segments[flight.segments.length - 1].arrivalAirport.code }} &bull;
                             Published Class: <strong>{{ flight.fareClass || 'SuperSaver' }}</strong>
                           </span>
@@ -1301,7 +1316,7 @@
                           @if (flight.segments[0].airlineLogoUrl) {
                             <img
                               [src]="flight.segments[0].airlineLogoUrl"
-                              [alt]="flight.segments[0].airlineName"
+                              [alt]="getAirlineNames(flight)"
                               class="airline-logo-img"
                               loading="lazy"
                               (error)="onImageError($event)"
@@ -1310,8 +1325,19 @@
                           <span class="airline-code-badge" [class.badge-fallback]="flight.segments[0].airlineLogoUrl">{{ flight.segments[0].airlineCode }}</span>
                         </div>
                         <div class="airline-meta">
-                          <strong class="name">{{ flight.segments[0].airlineName }}</strong>
-                          <span class="flight-no">{{ flight.segments[0].flightNumber }}</span>
+                          <strong class="name" [title]="getAirlineNames(flight)">{{ getAirlineNames(flight) }}</strong>
+                          @if (flight.segments && flight.segments.length > 1) {
+                            <div class="multi-flight-numbers mini" [title]="getFlightNumbers(flight)">
+                              @for (seg of flight.segments; track $index; let isLast = $last) {
+                                <span class="flight-num-seg">{{ seg.flightNumber }}</span>
+                                @if (!isLast) {
+                                  <span class="flight-arrow">→</span>
+                                }
+                              }
+                            </div>
+                          } @else {
+                            <span class="flight-no">{{ flight.segments[0].flightNumber }}</span>
+                          }
                         </div>
                       </div>
 
@@ -1342,14 +1368,18 @@
                       </div>
 
                       <div class="flight-duration-center">
-                        <span class="duration-text">{{ flight.totalDurationMinutes | duration }}</span>
+                        <span class="duration-text">{{ getFlightDuration(flight) | duration }}</span>
                         <div class="route-line-graphic">
                           <span class="dot start"></span>
+                          <span class="line"></span>
+                          <svg class="path-plane-icon mini" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                          </svg>
                           <span class="line"></span>
                           <span class="dot end"></span>
                         </div>
                         <span class="stops-tag" [class.non-stop]="flight.stops === 0">
-                          {{ flight.stops === 0 ? 'Non Stop' : flight.stops + ' Stop' }}
+                          {{ getSplitStopSummary(flight) }}
                         </span>
                       </div>
 
@@ -1576,7 +1606,7 @@
                           @if (flight.segments[0].airlineLogoUrl) {
                             <img
                               [src]="flight.segments[0].airlineLogoUrl"
-                              [alt]="flight.segments[0].airlineName"
+                              [alt]="getAirlineNames(flight)"
                               class="airline-logo-img"
                               loading="lazy"
                               (error)="onImageError($event)"
@@ -1585,8 +1615,19 @@
                           <span class="airline-code-badge" [class.badge-fallback]="flight.segments[0].airlineLogoUrl">{{ flight.segments[0].airlineCode }}</span>
                         </div>
                         <div class="airline-meta">
-                          <strong class="name">{{ flight.segments[0].airlineName }}</strong>
-                          <span class="flight-no">{{ flight.segments[0].flightNumber }}</span>
+                          <strong class="name" [title]="getAirlineNames(flight)">{{ getAirlineNames(flight) }}</strong>
+                          @if (flight.segments && flight.segments.length > 1) {
+                            <div class="multi-flight-numbers mini" [title]="getFlightNumbers(flight)">
+                              @for (seg of flight.segments; track $index; let isLast = $last) {
+                                <span class="flight-num-seg">{{ seg.flightNumber }}</span>
+                                @if (!isLast) {
+                                  <span class="flight-arrow">→</span>
+                                }
+                              }
+                            </div>
+                          } @else {
+                            <span class="flight-no">{{ flight.segments[0].flightNumber }}</span>
+                          }
                         </div>
                       </div>
 
@@ -1617,14 +1658,18 @@
                       </div>
 
                       <div class="flight-duration-center">
-                        <span class="duration-text">{{ flight.totalDurationMinutes | duration }}</span>
+                        <span class="duration-text">{{ getFlightDuration(flight) | duration }}</span>
                         <div class="route-line-graphic">
                           <span class="dot start"></span>
+                          <span class="line"></span>
+                          <svg class="path-plane-icon mini" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                          </svg>
                           <span class="line"></span>
                           <span class="dot end"></span>
                         </div>
                         <span class="stops-tag" [class.non-stop]="flight.stops === 0">
-                          {{ flight.stops === 0 ? 'Non Stop' : flight.stops + ' Stop' }}
+                          {{ getSplitStopSummary(flight) }}
                         </span>
                       </div>
 
@@ -1797,8 +1842,19 @@
             <span class="leg-tag dep">DEPARTURE &bull; {{ formatDateDisplay(appliedSearch().departureDate) }}</span>
             <div class="leg-info-row">
               <div class="leg-airline">
-                <strong>{{ onward.segments[0].airlineName }}</strong>
-                <span class="flight-no">{{ onward.segments[0].flightNumber }}</span>
+                <strong>{{ getAirlineNames(onward) }}</strong>
+                @if (onward.segments && onward.segments.length > 1) {
+                  <div class="multi-flight-numbers mini" [title]="getFlightNumbers(onward)">
+                    @for (seg of onward.segments; track $index; let isLast = $last) {
+                      <span class="flight-num-seg">{{ seg.flightNumber }}</span>
+                      @if (!isLast) {
+                        <span class="flight-arrow">→</span>
+                      }
+                    }
+                  </div>
+                } @else {
+                  <span class="flight-no">{{ onward.segments[0].flightNumber }}</span>
+                }
               </div>
               <div class="leg-time-route">
                 <span class="time">{{ onward.segments[0].departureTime }}</span>
@@ -1821,8 +1877,19 @@
             <span class="leg-tag ret">RETURN &bull; {{ formatDateDisplay(appliedSearch().returnDate) }}</span>
             <div class="leg-info-row">
               <div class="leg-airline">
-                <strong>{{ ret.segments[0].airlineName }}</strong>
-                <span class="flight-no">{{ ret.segments[0].flightNumber }}</span>
+                <strong>{{ getAirlineNames(ret) }}</strong>
+                @if (ret.segments && ret.segments.length > 1) {
+                  <div class="multi-flight-numbers mini" [title]="getFlightNumbers(ret)">
+                    @for (seg of ret.segments; track $index; let isLast = $last) {
+                      <span class="flight-num-seg">{{ seg.flightNumber }}</span>
+                      @if (!isLast) {
+                        <span class="flight-arrow">→</span>
+                      }
+                    }
+                  </div>
+                } @else {
+                  <span class="flight-no">{{ ret.segments[0].flightNumber }}</span>
+                }
               </div>
               <div class="leg-time-route">
                 <span class="time">{{ ret.segments[0].departureTime }}</span>

@@ -1,8 +1,10 @@
 import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { CommonModule, JsonPipe } from '@angular/common';
+import { Subscription, merge } from 'rxjs';
+import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { FlightService, POPULAR_AIRPORTS_FALLBACK } from '../services/flight.service';
+import { EnvironmentService } from '../../../core/services';
 import {
   FlightOffer,
   FlightSsrPayload,
@@ -18,6 +20,8 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
+import { AppValidators } from '../../../shared/utils/validation.utils';
+import { ClickOutsideDirective } from '../../../shared/directives/click-outside.directive';
 import { TboBaggageSelectionComponent } from '../components/tbo-baggage-selection/tbo-baggage-selection.component';
 import { UapiBaggageSelectionComponent } from '../components/uapi-baggage-selection/uapi-baggage-selection.component';
 import { TboMealSelectionComponent } from '../components/tbo-meal-selection/tbo-meal-selection.component';
@@ -39,11 +43,11 @@ export type AddonTab = 'baggage' | 'meals' | 'services' | 'rules';
     CommonModule,
     ReactiveFormsModule,
     FormsModule,
-    JsonPipe,
     CurrencyFormatPipe,
     DurationPipe,
     LoadingSpinnerComponent,
     PhoneInputComponent,
+    ClickOutsideDirective,
     TboBaggageSelectionComponent,
     UapiBaggageSelectionComponent,
     TboMealSelectionComponent,
@@ -57,6 +61,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
   private readonly fb = inject(FormBuilder);
+  readonly envService = inject(EnvironmentService);
+  readonly isTestMode = this.envService.showTestButtons;
+  readonly currentEnv = this.envService.currentEnv;
 
   readonly flightId = signal<string>('');
   readonly flight = signal<FlightOffer | null>(null);
@@ -74,14 +81,404 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   readonly primaryContactPhone = signal<string>('');
   readonly passengerFormSubmitted = signal<boolean>(false);
 
+  // Collapsible sections state
+  readonly isTravellerInfoCollapsed = signal<boolean>(false);
+  readonly isGstDetailsCollapsed = signal<boolean>(true);
+
+  toggleTravellerInfoCollapse(): void {
+    this.isTravellerInfoCollapsed.update((v) => !v);
+  }
+
+  toggleGstDetailsCollapse(): void {
+    this.isGstDetailsCollapsed.update((v) => !v);
+  }
+
   // Grouped Passenger Form mapped to Carried Generated Keys
   readonly passengerForm: FormGroup = this.fb.group({
-    contactEmail: ['madan.ghodechor@cotrav.co', [Validators.required, Validators.email]],
+    contactEmail: ['', [Validators.required, Validators.pattern(AppValidators.EMAIL_REGEX)]],
     passengers: this.fb.array([])
   });
 
+  isPhoneValid(phone: string): boolean {
+    return AppValidators.PHONE_REGEX.test((phone || '').trim());
+  }
+
   get passengersArray(): FormArray {
     return this.passengerForm.get('passengers') as FormArray;
+  }
+
+  // Reactive Form Validity Tracking
+  readonly formValidityTick = signal<number>(0);
+  private formSub?: Subscription;
+
+  readonly isReviewFormValid = computed<boolean>(() => {
+    this.formValidityTick();
+
+    // 1. Primary Booking Contact
+    const emailCtrl = this.passengerForm.get('contactEmail');
+    const emailVal = emailCtrl?.value ? String(emailCtrl.value).trim() : '';
+    const phoneVal = this.primaryContactPhone() ? String(this.primaryContactPhone()).trim() : '';
+
+    if (!emailVal || emailCtrl?.invalid || !phoneVal || !this.isPhoneValid(phoneVal)) {
+      return false;
+    }
+
+    // 2. All Passengers (Title, First Name, Last Name, Gender, Date of Birth)
+    const paxes = this.passengersArray;
+    if (!paxes || paxes.length === 0) {
+      return false;
+    }
+    for (let i = 0; i < paxes.length; i++) {
+      const p = paxes.at(i);
+      if (!p || p.invalid) {
+        return false;
+      }
+      const title = p.get('title')?.value ? String(p.get('title')?.value).trim() : '';
+      const fn = p.get('firstName')?.value ? String(p.get('firstName')?.value).trim() : '';
+      const ln = p.get('lastName')?.value ? String(p.get('lastName')?.value).trim() : '';
+      const gender = p.get('gender')?.value ? String(p.get('gender')?.value).trim() : '';
+      const dob = p.get('dateOfBirth')?.value ? String(p.get('dateOfBirth')?.value).trim() : '';
+
+      if (!title || !fn || !ln || !gender || !dob) {
+        return false;
+      }
+    }
+
+    // 3. GST Details (GSTIN, Company Name, Address, Contact)
+    const gstin = this.gstForm.get('gstin')?.value ? String(this.gstForm.get('gstin')?.value).trim() : '';
+    const compName = this.gstForm.get('companyName')?.value ? String(this.gstForm.get('companyName')?.value).trim() : '';
+    const compAddr = this.gstForm.get('companyAddress')?.value ? String(this.gstForm.get('companyAddress')?.value).trim() : '';
+    const gstContact = (this.gstContactPhone() || '').trim();
+
+    if (this.gstForm.invalid || !gstin || !compName || !compAddr || !gstContact || !this.isPhoneValid(gstContact)) {
+      return false;
+    }
+
+    return true;
+  });
+
+  // Custom Select Dropdowns & DOB Calendar State
+  readonly openSelectKey = signal<string | null>(null);
+  readonly genderOptions = ['Male', 'Female', 'Other'];
+  readonly dobViewMode = signal<'days' | 'months' | 'years'>('days');
+  readonly dobYears: number[] = Array.from({ length: 87 }, (_, i) => 2026 - i);
+  readonly dobDecades = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
+  readonly dobMonths: string[] = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  readonly dobViewYear = signal<number>(1990);
+  readonly dobViewMonth = signal<number>(0);
+
+  readonly dobDaysCells = computed(() => {
+    const year = this.dobViewYear();
+    const month = this.dobViewMonth();
+    const firstDayIndex = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
+    const todayY = today.getFullYear();
+    const todayM = today.getMonth();
+    const todayD = today.getDate();
+    const endOfToday = new Date(todayY, todayM, todayD, 23, 59, 59, 999);
+
+    const cells: { dayNumber: number | null; fullDateString: string; isToday: boolean; isDisabled: boolean }[] = [];
+
+    // Empty cells before first day of month
+    for (let i = 0; i < firstDayIndex; i++) {
+      cells.push({ dayNumber: null, fullDateString: '', isToday: false, isDisabled: true });
+    }
+
+    // Days of current month
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateObj = new Date(year, month, d);
+      const isFuture = dateObj > endOfToday;
+      const isToday = year === todayY && month === todayM && d === todayD;
+      const mm = String(month + 1).padStart(2, '0');
+      const dd = String(d).padStart(2, '0');
+      const fullDate = `${year}-${mm}-${dd}`;
+      cells.push({ dayNumber: d, fullDateString: fullDate, isToday, isDisabled: isFuture });
+    }
+
+    return cells;
+  });
+
+  getTitleOptions(paxType: string | undefined): string[] {
+    return paxType === 'CHILD' || paxType === 'INFANT' ? ['Master', 'Miss'] : ['Mr', 'Mrs', 'Ms'];
+  }
+
+  toggleSelect(key: string, event: Event): void {
+    event.stopPropagation();
+    const current = this.openSelectKey();
+    if (current && (current.startsWith('title-') || current.startsWith('gender-'))) {
+      const idx = parseInt(current.replace('title-', '').replace('gender-', ''), 10);
+      const field = current.startsWith('title-') ? 'title' : 'gender';
+      this.passengersArray.at(idx)?.get(field)?.markAsTouched();
+    }
+    this.openSelectKey.set(current === key ? null : key);
+  }
+
+  closeSelectIfOpen(key: string): void {
+    if (this.openSelectKey() === key) {
+      if (key.startsWith('title-')) {
+        const idx = parseInt(key.replace('title-', ''), 10);
+        this.passengersArray.at(idx)?.get('title')?.markAsTouched();
+      } else if (key.startsWith('gender-')) {
+        const idx = parseInt(key.replace('gender-', ''), 10);
+        this.passengersArray.at(idx)?.get('gender')?.markAsTouched();
+      }
+      this.openSelectKey.set(null);
+      this.formValidityTick.update((v) => v + 1);
+    }
+  }
+
+  closeSelects(): void {
+    this.openSelectKey.set(null);
+  }
+
+  selectTitle(index: number, val: string): void {
+    const ctrl = this.passengersArray.at(index);
+    if (ctrl) {
+      ctrl.get('title')?.setValue(val);
+      ctrl.get('title')?.markAsDirty();
+      ctrl.get('title')?.markAsTouched();
+      ctrl.get('title')?.updateValueAndValidity();
+    }
+    this.closeSelects();
+    this.formValidityTick.update((v) => v + 1);
+  }
+
+  selectGender(index: number, val: string): void {
+    const ctrl = this.passengersArray.at(index);
+    if (ctrl) {
+      ctrl.get('gender')?.setValue(val);
+      ctrl.get('gender')?.markAsDirty();
+      ctrl.get('gender')?.markAsTouched();
+      ctrl.get('gender')?.updateValueAndValidity();
+    }
+    this.closeSelects();
+    this.formValidityTick.update((v) => v + 1);
+  }
+
+  openDobCalendar(index: number, currentDate: string | undefined, event: Event): void {
+    event.stopPropagation();
+    const key = 'dob-' + index;
+    if (this.openSelectKey() === key) {
+      this.openSelectKey.set(null);
+      return;
+    }
+
+    this.dobViewMode.set('days');
+
+    if (currentDate && currentDate.includes('-')) {
+      const parts = currentDate.split('-');
+      if (parts.length === 3) {
+        const y = parseInt(parts[0], 10);
+        const m = parseInt(parts[1], 10) - 1;
+        if (!isNaN(y) && !isNaN(m)) {
+          this.dobViewYear.set(y);
+          this.dobViewMonth.set(Math.max(0, Math.min(11, m)));
+        }
+      }
+    } else {
+      const ctrl = this.passengersArray.at(index);
+      const paxType = ctrl?.get('type')?.value;
+      const defaultYear = paxType === 'CHILD' ? 2016 : (paxType === 'INFANT' ? 2024 : 1990);
+      this.dobViewYear.set(defaultYear);
+      this.dobViewMonth.set(0);
+    }
+
+    this.openSelectKey.set(key);
+  }
+
+  setDobViewMode(mode: 'days' | 'months' | 'years', event?: Event): void {
+    if (event) event.stopPropagation();
+    this.dobViewMode.set(mode);
+  }
+
+  pickDobMonth(monthIdx: number, event: Event): void {
+    event.stopPropagation();
+    this.dobViewMonth.set(monthIdx);
+    this.dobViewMode.set('days');
+  }
+
+  pickDobYear(year: number, event: Event): void {
+    event.stopPropagation();
+    this.dobViewYear.set(year);
+    this.dobViewMode.set('days');
+  }
+
+  jumpDobDecade(decade: number, event: Event): void {
+    event.stopPropagation();
+    this.dobViewYear.set(decade);
+  }
+
+  clearDob(index: number, event: Event): void {
+    event.stopPropagation();
+    const ctrl = this.passengersArray.at(index);
+    if (ctrl) {
+      ctrl.get('dateOfBirth')?.setValue('');
+      ctrl.get('dateOfBirth')?.markAsDirty();
+      ctrl.get('dateOfBirth')?.updateValueAndValidity();
+    }
+    this.formValidityTick.update((v) => v + 1);
+  }
+
+  getDobAge(dateStr: string | undefined): string | null {
+    if (!dateStr) return null;
+    let y: number | null = null;
+    let m: number | null = null;
+    let d: number | null = null;
+
+    const cleanStr = String(dateStr).trim().split('T')[0];
+
+    if (cleanStr.includes('-')) {
+      const parts = cleanStr.split('-');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          y = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          d = parseInt(parts[2], 10);
+        } else if (parts[2].length === 4) {
+          d = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          y = parseInt(parts[2], 10);
+        }
+      }
+    } else if (cleanStr.includes('/')) {
+      const parts = cleanStr.split('/');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          y = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          d = parseInt(parts[2], 10);
+        } else if (parts[2].length === 4) {
+          d = parseInt(parts[0], 10);
+          m = parseInt(parts[1], 10) - 1;
+          y = parseInt(parts[2], 10);
+        }
+      }
+    }
+
+    if (y === null || m === null || d === null || isNaN(y) || isNaN(m) || isNaN(d)) {
+      const parsed = new Date(dateStr);
+      if (isNaN(parsed.getTime())) return null;
+      y = parsed.getFullYear();
+      m = parsed.getMonth();
+      d = parsed.getDate();
+    }
+
+    const today = new Date();
+    let age = today.getFullYear() - y;
+    const mDiff = today.getMonth() - m;
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < d)) {
+      age--;
+    }
+
+    if (age < 0) return null;
+    if (age === 0) {
+      let months = (today.getFullYear() - y) * 12 + (today.getMonth() - m);
+      if (today.getDate() < d) months--;
+      return months > 0 ? `${months} mos` : '0 yrs';
+    }
+    return `${age} yrs`;
+  }
+
+  getYearAge(year: number): string {
+    const today = new Date();
+    const age = today.getFullYear() - year;
+    return age > 0 ? `${age} yrs` : (age === 0 ? '0 yrs' : '');
+  }
+
+  getDecadeAgeRange(decade: number): string {
+    const currentY = new Date().getFullYear();
+    const minAge = Math.max(0, currentY - (decade + 9));
+    const maxAge = Math.max(0, currentY - decade);
+    return `${minAge}-${maxAge}y`;
+  }
+
+  canDobGoNext(): boolean {
+    const today = new Date();
+    if (this.dobViewYear() > today.getFullYear()) return false;
+    if (this.dobViewYear() === today.getFullYear() && this.dobViewMonth() >= today.getMonth()) return false;
+    return true;
+  }
+
+  formatDobDisplay(val: string | undefined): string {
+    if (!val) return 'DD/MM/YYYY';
+    const cleanStr = String(val).trim().split('T')[0];
+    if (cleanStr.includes('-')) {
+      const parts = cleanStr.split('-');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+        }
+        return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`;
+      }
+    } else if (cleanStr.includes('/')) {
+      const parts = cleanStr.split('/');
+      if (parts.length === 3) {
+        if (parts[0].length === 4) {
+          return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+        }
+        return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`;
+      }
+    }
+    return val;
+  }
+
+  setDobYear(y: any): void {
+    const num = Number(y);
+    if (!isNaN(num)) {
+      this.dobViewYear.set(num);
+    }
+  }
+
+  setDobMonth(m: any): void {
+    const num = Number(m);
+    if (!isNaN(num)) {
+      this.dobViewMonth.set(num);
+    }
+  }
+
+  prevDobMonth(event: Event): void {
+    event.stopPropagation();
+    let m = this.dobViewMonth() - 1;
+    let y = this.dobViewYear();
+    if (m < 0) {
+      m = 11;
+      y -= 1;
+    }
+    this.dobViewMonth.set(m);
+    this.dobViewYear.set(y);
+  }
+
+  nextDobMonth(event: Event): void {
+    event.stopPropagation();
+    if (!this.canDobGoNext()) return;
+    let m = this.dobViewMonth() + 1;
+    let y = this.dobViewYear();
+    if (m > 11) {
+      m = 0;
+      y += 1;
+    }
+    this.dobViewMonth.set(m);
+    this.dobViewYear.set(y);
+  }
+
+  selectDobDate(index: number, dateString: string): void {
+    const ctrl = this.passengersArray.at(index);
+    if (ctrl) {
+      ctrl.get('dateOfBirth')?.setValue(dateString);
+      ctrl.get('dateOfBirth')?.markAsDirty();
+      ctrl.get('dateOfBirth')?.updateValueAndValidity();
+    }
+    this.closeSelects();
+    this.formValidityTick.update((v) => v + 1);
+  }
+
+  isDobSelected(index: number, dateString: string): boolean {
+    const ctrl = this.passengersArray.at(index);
+    return ctrl?.get('dateOfBirth')?.value === dateString;
   }
 
   // GST Details Form for Corporate & Business Booking
@@ -90,10 +487,26 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   readonly gstContactCountryCode = signal<string>('91');
 
   readonly gstForm: FormGroup = this.fb.group({
-    gstin: ['01DNRPG5170A1Z5', [Validators.required, Validators.minLength(15), Validators.maxLength(15)]],
-    companyName: ['BAI', [Validators.required, Validators.minLength(2)]],
-    companyAddress: ['Baner pune', [Validators.required, Validators.minLength(5)]],
-    contactNumber: ['9309804106']
+    gstin: ['', [
+      Validators.required,
+      Validators.minLength(15),
+      Validators.maxLength(15),
+      Validators.pattern(AppValidators.GSTIN_REGEX)
+    ]],
+    companyName: ['', [
+      Validators.required,
+      Validators.minLength(2),
+      Validators.pattern(AppValidators.COMPANY_NAME_REGEX)
+    ]],
+    companyAddress: ['', [
+      Validators.required,
+      Validators.minLength(5),
+      Validators.pattern(AppValidators.COMPANY_ADDRESS_REGEX)
+    ]],
+    contactNumber: ['', [
+      Validators.required,
+      Validators.pattern(AppValidators.PHONE_REGEX)
+    ]]
   });
 
   onGstinInput(event: Event): void {
@@ -101,8 +514,41 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     if (input) {
       const upper = input.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
       input.value = upper;
-      this.gstForm.patchValue({ gstin: upper }, { emitEvent: false });
+      this.gstForm.patchValue({ gstin: upper }, { emitEvent: true });
     }
+    this.formValidityTick.update((v) => v + 1);
+  }
+
+  readonly isPrimaryPhoneTouched = signal<boolean>(false);
+
+  onPrimaryPhoneChange(phone: string): void {
+    this.primaryContactPhone.set(phone);
+    this.isPrimaryPhoneTouched.set(true);
+    this.formValidityTick.update((v) => v + 1);
+  }
+
+  onPrimaryPhoneBlur(): void {
+    this.isPrimaryPhoneTouched.set(true);
+    this.formValidityTick.update((v) => v + 1);
+  }
+
+  onGstPhoneChange(phone: string): void {
+    const sanitized = (phone || '').replace(/\D/g, '');
+    this.gstContactPhone.set(sanitized);
+    const ctrl = this.gstForm.get('contactNumber');
+    if (ctrl) {
+      ctrl.setValue(sanitized);
+      ctrl.markAsDirty();
+    }
+    this.formValidityTick.update((v) => v + 1);
+  }
+
+  onGstPhoneBlur(): void {
+    const ctrl = this.gstForm.get('contactNumber');
+    if (ctrl) {
+      ctrl.markAsTouched();
+    }
+    this.formValidityTick.update((v) => v + 1);
   }
 
   // Group carried generated keys into Adults, Children, and Infants
@@ -161,21 +607,31 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   createPassengerGroup(type = 'ADULT', key = '', code = 'ADT', index = 0): FormGroup {
     const isChild = type === 'CHILD' || code === 'CNN';
     const isInfant = type === 'INFANT' || code === 'INF';
-    const defaultTitle = isChild || isInfant ? 'Master' : 'Mr';
-    const defaultDob = isChild ? '2016-01-01' : (isInfant ? '2024-01-01' : '1990-01-01');
+    const defaultTitle = isChild || isInfant ? 'Master' : '';
+    const defaultDob = isChild ? '2016-01-01' : (isInfant ? '' : '');
 
     return this.fb.group({
       passengerKey: [key],
       passengerCode: [code],
       type: [type, Validators.required],
       title: [defaultTitle, Validators.required],
-      firstName: ['Madan', [Validators.required, Validators.minLength(2)]],
-      lastName: ['Ghodechor', [Validators.required, Validators.minLength(2)]],
-      gender: ['Male', Validators.required],
+      firstName: ['', [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(50),
+        Validators.pattern(AppValidators.NAME_REGEX)
+      ]],
+      lastName: ['', [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(50),
+        Validators.pattern(AppValidators.NAME_REGEX)
+      ]],
+      gender: ['', Validators.required],
       dateOfBirth: [defaultDob, Validators.required],
-      email: ['madan.ghodechor@cotrav.co', [Validators.email]],
+      email: ['', [Validators.pattern(AppValidators.EMAIL_REGEX)]],
       countryCode: ['91'],
-      contactNo: ['9309804106']
+      contactNo: ['', [Validators.pattern(AppValidators.PHONE_REGEX)]]
     });
   }
 
@@ -186,10 +642,10 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       navState.passengers.forEach((p: any, idx: number) => {
         const grp = this.createPassengerGroup(p.type || 'ADULT', p.passengerKey || '', p.passengerCode || 'ADT', idx);
         grp.patchValue({
-          title: p.title || 'Mr',
+          title: p.title || (p.type === 'CHILD' || p.type === 'INFANT' ? 'Master' : ''),
           firstName: p.firstName || '',
           lastName: p.lastName || '',
-          gender: p.gender || 'Male',
+          gender: p.gender || '',
           dateOfBirth: p.dateOfBirth || '1990-01-01',
           email: p.email || (idx === 0 ? navState.contactEmail : '') || '',
           countryCode: p.countryCode || (idx === 0 ? navState.contactCountryCode : '91') || '91',
@@ -212,6 +668,59 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     if (arr.length === 0) {
       arr.push(this.createPassengerGroup('ADULT', '', 'ADT', 0));
     }
+  }
+
+  fillAllTestData(): void {
+    // 1. Fill Primary Booking Contact
+    this.passengerForm.patchValue({ contactEmail: 'test.traveller@example.com' });
+    this.primaryContactPhone.set('9876543210');
+    this.primaryCountryCode.set('91');
+
+    // 2. Fill All Passenger Details (Title, Name, Gender, DOB)
+    const sampleNames = [
+      { title: 'Mr', firstName: 'Rahul', lastName: 'Sharma', gender: 'Male', dob: '1992-05-15' },
+      { title: 'Mrs', firstName: 'Priya', lastName: 'Sharma', gender: 'Female', dob: '1994-08-20' },
+      { title: 'Master', firstName: 'Aarav', lastName: 'Sharma', gender: 'Male', dob: '2018-03-10' },
+      { title: 'Ms', firstName: 'Ananya', lastName: 'Verma', gender: 'Female', dob: '1996-11-22' }
+    ];
+
+    if (this.passengersArray.length === 0) {
+      this.passengersArray.push(this.createPassengerGroup('ADULT', '', 'ADT', 0));
+    }
+
+    this.passengersArray.controls.forEach((ctrl, idx) => {
+      const sample = sampleNames[idx % sampleNames.length];
+      const type = ctrl.get('type')?.value || 'ADULT';
+      const title = type === 'CHILD' || type === 'INFANT' ? 'Master' : sample.title;
+
+      ctrl.patchValue({
+        title,
+        firstName: sample.firstName,
+        lastName: sample.lastName,
+        gender: sample.gender,
+        dateOfBirth: sample.dob,
+        email: idx === 0 ? 'test.traveller@example.com' : '',
+        countryCode: '91',
+        contactNo: idx === 0 ? '9876543210' : ''
+      });
+      ctrl.markAsUntouched();
+    });
+
+    // 3. Fill GST Information
+    this.gstForm.patchValue({
+      gstin: '07AAAAA0000A1Z5',
+      companyName: 'Acme Test Corp Pvt Ltd',
+      companyAddress: 'Building 4, Sector 62, Noida, UP',
+      contactNumber: '9876543210'
+    });
+    this.gstContactPhone.set('9876543210');
+    this.gstContactCountryCode.set('91');
+    this.gstFormSubmitted.set(false);
+    this.isGstDetailsCollapsed.set(false);
+
+    // 4. Update validity and clear any error messages
+    this.tabValidationMessage.set(null);
+    this.formValidityTick.update((v) => v + 1);
   }
 
   private updateSsrPayloadWithCurrentPassengers(): void {
@@ -284,6 +793,12 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     if (this.allAddonTabsVisited()) {
       this.tabValidationMessage.set(null);
     }
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
   }
 
   goToNextAddonTab(tab: AddonTab): void {
@@ -608,9 +1123,12 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         const isNoMeal = String(m.Code).trim().toUpperCase() === 'NOMEAL' || String(m.Code).trim().toUpperCase() === 'NO_MEAL';
         if (isNoMeal) return;
 
-        const desc = String(m.AirlineDescription || m.Code).toUpperCase();
-        const isVeg = desc.includes('VEG') || desc.includes('JAIN') || desc.includes('VEGAN') ||
-          ['AVML', 'VJML', 'VGML', 'VLML', 'VOML', 'HNML', 'DBML', 'GFML', 'KSML', 'LCML', 'LFML', 'LSML'].includes(m.Code);
+        const desc = `${m.AirlineDescription || ''} ${m.Description || ''} ${m.Code || ''}`.toUpperCase();
+        const nonVegRegex = /\b(NON-VEG|NON\s+VEG|NONVEG|CHICKEN|MUTTON|LAMB|FISH|SEAFOOD|PRAWN|PRAWNS|SALMON|TUNA|SHRIMP|BEEF|PORK|HAM|BACON|MEAT|EGGS?|OMELETTE?|BHURJI|TURKEY|DUCK|SAUSAGE)\b/;
+        const isNonVeg = ['NVML', 'HNML', 'OMML', 'SFML'].includes(String(m.Code).toUpperCase().trim()) ||
+          String(m.Code).toUpperCase().includes('NV') ||
+          nonVegRegex.test(desc);
+        const isVeg = !isNonVeg;
 
         parsed.push({
           AirlineCode: m.AirlineCode || this.flight()?.segments[0]?.airlineCode || '',
@@ -741,8 +1259,26 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     const id = this.route.snapshot.paramMap.get('id') || 'FL-101';
     this.flightId.set(id);
 
-    if (history.state?.openAddons) {
+    // Track Form status changes reactively to disable/enable proceed buttons
+    this.formSub = merge(
+      this.passengerForm.valueChanges,
+      this.passengerForm.statusChanges,
+      this.gstForm.valueChanges,
+      this.gstForm.statusChanges
+    ).subscribe(() => {
+      this.formValidityTick.update((v) => v + 1);
+    });
+
+    const qStep = this.route.snapshot.queryParamMap.get('step');
+    const qTab = this.route.snapshot.queryParamMap.get('tab') as AddonTab | null;
+    if (history.state?.openAddons || qStep === 'addons') {
       this.activeMainStep.set('addons');
+      if (qTab && this.ADDON_TABS.includes(qTab)) {
+        this.activeTab.set(qTab);
+      } else {
+        this.activeTab.set('rules');
+      }
+      this.visitedTabs.set({ baggage: true, meals: true, services: true, rules: true });
     }
 
     // 1. Retrieve and persist Seat, Meal & Baggage (SSR) payload and carried keys from results page
@@ -838,22 +1374,8 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       this.primaryCountryCode.set(history.state.contactCountryCode);
     }
 
-    // Hydrate GST Details if present
-    const carriedGst = history.state?.gstDetails || this.flightService.getGstDetails();
-    if (carriedGst) {
-      this.gstForm.patchValue({
-        gstin: carriedGst.gstin || '',
-        companyName: carriedGst.companyName || '',
-        companyAddress: carriedGst.companyAddress || '',
-        contactNumber: carriedGst.contactNumber || ''
-      });
-      if (carriedGst.contactNumber) {
-        this.gstContactPhone.set(carriedGst.contactNumber);
-      }
-      if (carriedGst.countryCode) {
-        this.gstContactCountryCode.set(carriedGst.countryCode);
-      }
-    }
+    // GST Details auto-fill disabled: Keep form clean and empty by default
+    // Users can manually enter GST details when required.
 
     const returnId = this.route.snapshot.queryParamMap.get('returnFlightId');
     if (returnId) {
@@ -1102,6 +1624,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       clearInterval(this.redirectTimer);
       this.redirectTimer = null;
     }
+    if (this.formSub) {
+      this.formSub.unsubscribe();
+    }
   }
 
   // Excess Baggage Handlers (Multi-passenger supported)
@@ -1297,7 +1822,10 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
 
     // 1. Validate Traveller Form & Primary Contact details
     this.passengerFormSubmitted.set(true);
+    this.isPrimaryPhoneTouched.set(true);
+    this.passengerForm.markAllAsTouched();
     if (this.passengerForm.invalid || !this.primaryContactPhone()) {
+      this.isTravellerInfoCollapsed.set(false);
       this.tabValidationMessage.set(
         'Please enter all required passenger names and contact details in the Traveller Details section.'
       );
@@ -1310,10 +1838,16 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
 
     // 2. Validate GST Details directly (GSTIN*, Name*, GST Address*, GST Contact*)
     this.gstFormSubmitted.set(true);
-    const contactVal = this.gstForm.get('contactNumber')?.value || this.gstContactPhone();
-    if (this.gstForm.invalid || !contactVal) {
+    this.gstForm.markAllAsTouched();
+    const contactVal = (this.gstContactPhone() || '').trim();
+    const contactCtrl = this.gstForm.get('contactNumber');
+    if (contactCtrl && contactCtrl.value !== contactVal) {
+      contactCtrl.setValue(contactVal);
+    }
+    if (this.gstForm.invalid || !contactVal || !this.isPhoneValid(contactVal)) {
+      this.isGstDetailsCollapsed.set(false);
       this.tabValidationMessage.set(
-        'Please enter all required GST details (GSTIN, Name, GST Address, and GST Contact) in the GST section.'
+        'Please enter all required GST details (GSTIN, Name, GST Address, and a valid 10-digit GST Contact) in the GST section.'
       );
       if (typeof document !== 'undefined') {
         const el = document.getElementById('gst-details-section');
@@ -1328,6 +1862,12 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   goToReviewStep(): void {
     this.activeMainStep.set('review');
     this.tabValidationMessage.set(null);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { step: 'review' },
+      queryParamsHandling: 'merge',
+      replaceUrl: false
+    });
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1339,9 +1879,23 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (!this.isReviewFormValid()) {
+      this.validatePassengerAndGstForms();
+      return;
+    }
+
     this.tabValidationMessage.set(null);
     this.updateSsrPayloadWithCurrentPassengers();
     this.activeMainStep.set('addons');
+    this.activeTab.set('baggage');
+    this.visitedTabs.update((v) => ({ ...v, baggage: true }));
+
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { step: 'addons', tab: 'baggage' },
+      queryParamsHandling: 'merge',
+      replaceUrl: false
+    });
 
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1354,7 +1908,7 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!this.validatePassengerAndGstForms()) {
+    if (!this.isReviewFormValid() || !this.validatePassengerAndGstForms()) {
       this.activeMainStep.set('review');
       return;
     }
@@ -1451,7 +2005,7 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       gstin: (this.gstForm.get('gstin')?.value || '').trim().toUpperCase(),
       companyName: (this.gstForm.get('companyName')?.value || '').trim(),
       companyAddress: (this.gstForm.get('companyAddress')?.value || '').trim(),
-      contactNumber: (this.gstForm.get('contactNumber')?.value || this.gstContactPhone() || '').trim(),
+      contactNumber: (this.gstContactPhone() || '').trim(),
       countryCode: this.gstContactCountryCode() || '91'
     };
 
@@ -1491,18 +2045,172 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   }
 
   onPrevStep(): void {
-    if (this.activeMainStep() === 'addons') {
-      this.goToReviewStep();
-    } else {
+    if (this.activeMainStep() === 'review') {
       this.backToResults();
+      return;
+    }
+
+    // When in Add-on Services: move backwards tab-by-tab strictly one by one
+    switch (this.activeTab()) {
+      case 'baggage':
+        this.goToReviewStep();
+        break;
+      case 'meals':
+        this.goToNextAddonTab('baggage');
+        break;
+      case 'services':
+        this.goToNextAddonTab('meals');
+        break;
+      case 'rules':
+      default:
+        this.goToNextAddonTab('services');
+        break;
     }
   }
 
   onNextStep(): void {
     if (this.activeMainStep() === 'review') {
+      if (!this.isReviewFormValid()) {
+        this.validatePassengerAndGstForms();
+        return;
+      }
       this.goToAddonsStep();
-    } else {
-      this.proceedToPassengerDetails();
+      return;
+    }
+
+    // When in Add-on Services: proceed tab-by-tab strictly one by one
+    switch (this.activeTab()) {
+      case 'baggage':
+        this.goToNextAddonTab('meals');
+        break;
+      case 'meals':
+        this.goToNextAddonTab('services');
+        break;
+      case 'services':
+        this.goToNextAddonTab('rules');
+        break;
+      case 'rules':
+      default:
+        this.proceedToPassengerDetails();
+        break;
+    }
+  }
+
+  getNextStepLabel(): string {
+    if (this.activeMainStep() === 'review') {
+      return 'Continue to Add-on Services';
+    }
+    switch (this.activeTab()) {
+      case 'baggage':
+        return 'Continue to Meals';
+      case 'meals':
+        return 'Continue to Priority Services';
+      case 'services':
+        return 'Continue to Fare Rules';
+      case 'rules':
+      default:
+        return 'Proceed to Seat Selection';
+    }
+  }
+
+  getSidebarNextLabel(): string {
+    if (this.activeMainStep() === 'review') {
+      return 'CONTINUE TO ADD-ONS';
+    }
+    switch (this.activeTab()) {
+      case 'baggage':
+        return 'NEXT: MEALS';
+      case 'meals':
+        return 'NEXT: SERVICES';
+      case 'services':
+        return 'NEXT: FARE RULES';
+      case 'rules':
+      default:
+        return 'SEAT SELECTION';
+    }
+  }
+
+  getNextStepTitle(): string {
+    if (this.activeMainStep() === 'review') {
+      return !this.isReviewFormValid()
+        ? 'Please fill all required traveller and GST details to proceed'
+        : 'Continue to Add-on Services';
+    }
+    switch (this.activeTab()) {
+      case 'baggage':
+        return 'Proceed to In-flight Dining (Meals)';
+      case 'meals':
+        return 'Proceed to Priority Services';
+      case 'services':
+        return 'Proceed to Airline Fare Rules';
+      case 'rules':
+      default:
+        return 'Proceed to Seat Selection';
+    }
+  }
+
+  getPrevStepLabel(): string {
+    if (this.activeMainStep() === 'review') {
+      return 'Back to Flight Selection';
+    }
+    switch (this.activeTab()) {
+      case 'baggage':
+        return 'Back to Review Itinerary';
+      case 'meals':
+        return 'Back to Excess Baggage';
+      case 'services':
+        return 'Back to In-flight Meals';
+      case 'rules':
+      default:
+        return 'Back to Priority Services';
+    }
+  }
+
+  getPrevStepShortLabel(): string {
+    if (this.activeMainStep() === 'review') {
+      return 'Results';
+    }
+    switch (this.activeTab()) {
+      case 'baggage':
+        return 'Itinerary';
+      case 'meals':
+        return 'Baggage';
+      case 'services':
+        return 'Meals';
+      case 'rules':
+      default:
+        return 'Services';
+    }
+  }
+
+  getPrevStepTitle(): string {
+    if (this.activeMainStep() === 'review') {
+      return 'Back to Flight Selection (Results)';
+    }
+    switch (this.activeTab()) {
+      case 'baggage':
+        return 'Back to Review Itinerary & Travellers';
+      case 'meals':
+        return 'Back to Excess Baggage';
+      case 'services':
+        return 'Back to In-flight Meals';
+      case 'rules':
+      default:
+        return 'Back to Priority Services';
+    }
+  }
+
+  getAddonStepPillText(): string {
+    switch (this.activeTab()) {
+      case 'baggage':
+        return 'Step 3 of 5 • Add-ons (Baggage)';
+      case 'meals':
+        return 'Step 3 of 5 • Add-ons (Meals)';
+      case 'services':
+        return 'Step 3 of 5 • Add-ons (Services)';
+      case 'rules':
+      default:
+        return 'Step 3 of 5 • Add-ons (Fare Rules)';
     }
   }
 

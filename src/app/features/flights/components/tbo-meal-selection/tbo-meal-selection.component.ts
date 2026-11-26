@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CurrencyFormatPipe } from '../../../../shared/pipes/currency-format.pipe';
 import { SsrMealOption, MealSelectionPassenger } from '../../models/flight.model';
 
-export type TboDietFilter = 'ALL' | 'VEG' | 'NON_VEG' | 'SPECIAL';
+export type TboDietFilter = 'ALL' | 'VEG' | 'NON_VEG';
 
 @Component({
   selector: 'app-tbo-meal-selection',
@@ -104,9 +104,8 @@ export class TboMealSelectionComponent {
       if (seenCodes.has(code)) return;
       seenCodes.add(code);
 
-      const desc = String(m.AirlineDescription || m.Code).toUpperCase();
-      const isVeg = desc.includes('VEG') || desc.includes('JAIN') || desc.includes('VEGAN') ||
-        ['AVML', 'VJML', 'VGML', 'VLML', 'VOML', 'HNML', 'DBML', 'GFML', 'KSML', 'LCML', 'LFML', 'LSML'].includes(code);
+      const desc = String(m.AirlineDescription || m.Code || '');
+      const isVeg = !this.isNonVegRaw(code, desc);
 
       parsed.push({
         AirlineCode: m.AirlineCode || this.flightMeta().airlineCode || this.flightMeta().airlineName || '',
@@ -142,28 +141,26 @@ export class TboMealSelectionComponent {
     return map[idx] || null;
   });
 
-  isSpecialDietMeal(meal: SsrMealOption): boolean {
-    const code = (meal.Code || '').toUpperCase();
-    const desc = (meal.AirlineDescription || '').toUpperCase();
-    return ['DBML', 'GFML', 'FPML', 'KSML', 'MOML', 'LCML', 'LFML', 'LSML', 'BLML', 'NLML', 'SFML'].includes(code)
-      || desc.includes('DIABETIC')
-      || desc.includes('GLUTEN')
-      || desc.includes('FRUIT')
-      || desc.includes('KOSHER')
-      || desc.includes('HALAL');
+  isNonVegMeal(meal: SsrMealOption): boolean {
+    return this.isNonVegRaw(meal.Code, `${meal.AirlineDescription || ''} ${meal.Description || ''}`);
   }
 
-  isNonVegMeal(meal: SsrMealOption): boolean {
-    if (meal.isVeg === false) return true;
-    const desc = (meal.AirlineDescription || '').toUpperCase();
-    const code = (meal.Code || '').toUpperCase();
-    return desc.includes('NON-VEG')
-      || desc.includes('CHICKEN')
-      || desc.includes('MUTTON')
-      || desc.includes('FISH')
-      || desc.includes('MEAT')
-      || desc.includes('EGG')
-      || ['NVML'].includes(code);
+  isVegMeal(meal: SsrMealOption): boolean {
+    return !this.isNonVegMeal(meal);
+  }
+
+  private isNonVegRaw(code?: string, desc?: string): boolean {
+    const c = (code || '').toUpperCase().trim();
+    const d = (desc || '').toUpperCase();
+
+    // Standard IATA / Airline Non-Veg Codes (NVML = Non-Veg, HNML = Hindu Non-Veg Meal, OMML/SFML = Seafood)
+    if (['NVML', 'HNML', 'OMML', 'SFML'].includes(c) || c.includes('NV')) {
+      return true;
+    }
+
+    // Explicit Non-Veg keywords with word boundaries to avoid false positives (e.g. EGGPLANT)
+    const nonVegRegex = /\b(NON-VEG|NON\s+VEG|NONVEG|CHICKEN|MUTTON|LAMB|FISH|SEAFOOD|PRAWN|PRAWNS|SALMON|TUNA|SHRIMP|BEEF|PORK|HAM|BACON|MEAT|EGGS?|OMELETTE?|BHURJI|TURKEY|DUCK|SAUSAGE)\b/;
+    return nonVegRegex.test(d) || nonVegRegex.test(c);
   }
 
   readonly filteredMeals = computed<SsrMealOption[]>(() => {
@@ -174,11 +171,9 @@ export class TboMealSelectionComponent {
     const query = this.searchQuery().trim().toLowerCase();
 
     if (filter === 'VEG') {
-      list = list.filter(m => m.isVeg === true && !this.isSpecialDietMeal(m));
+      list = list.filter(m => m.isVeg);
     } else if (filter === 'NON_VEG') {
-      list = list.filter(m => this.isNonVegMeal(m) && !this.isSpecialDietMeal(m));
-    } else if (filter === 'SPECIAL') {
-      list = list.filter(m => this.isSpecialDietMeal(m));
+      list = list.filter(m => !m.isVeg);
     }
 
     if (query) {
@@ -196,14 +191,11 @@ export class TboMealSelectionComponent {
     const all = this.normalizedMeals();
     let veg = 0;
     let nonVeg = 0;
-    let special = 0;
 
     all.forEach(m => {
-      if (this.isSpecialDietMeal(m)) {
-        special++;
-      } else if (m.isVeg) {
+      if (m.isVeg) {
         veg++;
-      } else if (this.isNonVegMeal(m)) {
+      } else {
         nonVeg++;
       }
     });
@@ -211,8 +203,7 @@ export class TboMealSelectionComponent {
     return {
       all: all.length,
       veg,
-      nonVeg,
-      special
+      nonVeg
     };
   });
 

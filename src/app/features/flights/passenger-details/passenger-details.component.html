@@ -5,54 +5,47 @@
       type="button"
       class="btn-stepper-nav prev"
       (click)="onPrevStep()"
-      [title]="currentStep() === 'seats' ? 'Back to Traveller Details' : 'Back to Add-on Services'"
+      title="Back to Add-on Services"
     >
       <span class="nav-arrow">&larr;</span>
       <span class="nav-text">Prev</span>
     </button>
 
     <div class="mmt-stepper-bar">
+      <!-- Step 1: Flight Selection -->
       <div class="step completed" (click)="backToFlightDetails(false)" title="Step 1: Flight Selection" style="cursor: pointer;">
         <span class="step-num">✓</span>
         <span class="step-label">Flight Selection</span>
       </div>
       <div class="step-divider active"></div>
+
+      <!-- Step 2: Review Itinerary -->
       <div class="step completed" (click)="backToFlightDetails(false)" title="Step 2: Review Itinerary" style="cursor: pointer;">
         <span class="step-num">✓</span>
         <span class="step-label">Review Itinerary</span>
       </div>
       <div class="step-divider active"></div>
+
+      <!-- Step 3: Add-on Services -->
       <div class="step completed" (click)="backToFlightDetails(true)" title="Step 3: Add-on Services" style="cursor: pointer;">
         <span class="step-num">✓</span>
         <span class="step-label">Add-on Services</span>
       </div>
       <div class="step-divider active"></div>
+
+      <!-- Step 4: Seat Selection -->
       <div
-        class="step"
-        [class.active]="currentStep() === 'passengers'"
-        [class.completed]="currentStep() === 'seats'"
-        (click)="currentStep() === 'seats' ? backToPassengers() : null"
-        [style.cursor]="currentStep() === 'seats' ? 'pointer' : 'default'"
-        title="Step 4: Traveller Details"
+        class="step active"
+        title="Step 4: Seat Selection"
       >
-        <span class="step-num">{{ currentStep() === 'seats' ? '✓' : '4' }}</span>
-        <span class="step-label">Traveller Details</span>
-      </div>
-      <div class="step-divider" [class.active]="currentStep() === 'seats'"></div>
-      <div
-        class="step"
-        [class.active]="currentStep() === 'seats'"
-        [class.pending]="currentStep() !== 'seats'"
-        (click)="currentStep() === 'passengers' ? proceedToSeatMap() : null"
-        [style.cursor]="currentStep() === 'passengers' ? 'pointer' : 'default'"
-        title="Step 5: Seat Selection"
-      >
-        <span class="step-num">5</span>
+        <span class="step-num">4</span>
         <span class="step-label">Seat Selection</span>
       </div>
       <div class="step-divider"></div>
-      <div class="step pending" title="Step 6: Payment">
-        <span class="step-num">6</span>
+
+      <!-- Step 5: Payment -->
+      <div class="step pending" title="Step 5: Payment">
+        <span class="step-num">5</span>
         <span class="step-label">Payment</span>
       </div>
     </div>
@@ -62,6 +55,7 @@
       class="btn-stepper-nav next"
       (click)="onNextStep()"
       [disabled]="isSeatMapLoading()"
+      [class.btn-disabled]="currentStep() === 'passengers' && !isPassengerFormValid()"
       [title]="currentStep() === 'passengers' ? 'Proceed to Seat Selection' : 'Proceed to Payment & Booking'"
     >
       <span class="nav-text">Next</span>
@@ -75,7 +69,7 @@
         <h2>Step 4: Enter Traveller Details</h2>
         <p class="subtitle">Enter passenger information as shown on government ID. Once filled, we will call the live Seat Map API with your official booking keys.</p>
       } @else {
-        <h2>Step 5: Select Seats for Confirmed Travellers</h2>
+        <h2>Step 4: Select Seats for Confirmed Travellers</h2>
         <p class="subtitle">Choose seats from the live aircraft layout for each traveller or skip to continue to payment.</p>
       }
     </div>
@@ -117,7 +111,13 @@
                   placeholder="e.g. traveller@example.com"
                 />
                 @if (passengerForm.get('contactEmail')?.touched && passengerForm.get('contactEmail')?.invalid) {
-                  <span class="error-msg">Valid email address is required</span>
+                  <span class="error-msg">
+                    @if (passengerForm.get('contactEmail')?.hasError('required')) {
+                      Email address is required
+                    } @else {
+                      Enter a valid email address (e.g. traveller@example.com)
+                    }
+                  </span>
                 }
               </div>
 
@@ -127,9 +127,16 @@
                   placeholder="10-digit mobile number"
                   [(countryCode)]="primaryCountryCode"
                   [(phoneNumber)]="primaryContactPhone"
+                  [hasError]="passengerForm.get('contactEmail')?.touched && (!primaryContactPhone() || !isPhoneValid(primaryContactPhone()))"
                 />
-                @if (!primaryContactPhone() && passengerForm.get('contactEmail')?.touched) {
-                  <span class="hint-text">Enter primary contact number for flight SMS updates</span>
+                @if (passengerForm.get('contactEmail')?.touched && (!primaryContactPhone() || !isPhoneValid(primaryContactPhone()))) {
+                  <span class="error-msg">
+                    @if (!primaryContactPhone()) {
+                      Enter primary contact number for flight SMS updates
+                    } @else {
+                      Enter a valid 10-digit mobile number (starts with 6-9)
+                    }
+                  </span>
                 }
               </div>
             </div>
@@ -146,7 +153,7 @@
                 </div>
               </div>
               @if (backendPassengerKeys().length > 0) {
-                <span class="strict-pax-badge">🔒 Linked to makePriceRequest ({{ backendPassengerKeys().length }} Key{{ backendPassengerKeys().length > 1 ? 's' : '' }})</span>
+                <span class="strict-pax-badge">👥 {{ backendPassengerKeys().length }} Confirmed Traveller{{ backendPassengerKeys().length > 1 ? 's' : '' }}</span>
               }
             </div>
 
@@ -155,9 +162,6 @@
                 <div class="passenger-item-header">
                   <div class="pax-id-group">
                     <span class="pax-tag">Passenger {{ i + 1 }} ({{ passenger.get('type')?.value || 'Adult' }})</span>
-                    @if (passenger.get('passengerKey')?.value; as pKey) {
-                      <span class="pax-key-pill" [title]="pKey">🔑 Key: {{ pKey.length > 16 ? (pKey | slice:0:10) + '...' : pKey }}</span>
-                    }
                   </div>
                 </div>
 
@@ -165,12 +169,19 @@
                   <!-- Prefix / Title -->
                   <div class="form-group prefix-group">
                     <label>Title <span class="req">*</span></label>
-                    <select formControlName="title">
+                    <select
+                      formControlName="title"
+                      [class.is-invalid]="(passenger.get('title')?.touched || passenger.get('title')?.dirty) && passenger.get('title')?.invalid"
+                    >
+                      <option value="">Select</option>
                       <option value="Mr">Mr</option>
                       <option value="Ms">Ms</option>
                       <option value="Mrs">Mrs</option>
                       <option value="Master">Master</option>
                     </select>
+                    @if ((passenger.get('title')?.touched || passenger.get('title')?.dirty) && passenger.get('title')?.invalid) {
+                      <span class="error-msg">Title is required</span>
+                    }
                   </div>
 
                   <!-- First Name -->
@@ -182,7 +193,15 @@
                       placeholder="First name as on ID"
                     />
                     @if (passenger.get('firstName')?.touched && passenger.get('firstName')?.invalid) {
-                      <span class="error-msg">First name is required (min 2 chars)</span>
+                      <span class="error-msg">
+                        @if (passenger.get('firstName')?.hasError('required')) {
+                          First name is required
+                        } @else if (passenger.get('firstName')?.hasError('minlength')) {
+                          First name must be at least 2 characters
+                        } @else {
+                          Only English letters and spaces allowed
+                        }
+                      </span>
                     }
                   </div>
 
@@ -195,52 +214,239 @@
                       placeholder="Last name as on ID"
                     />
                     @if (passenger.get('lastName')?.touched && passenger.get('lastName')?.invalid) {
-                      <span class="error-msg">Last name is required (min 2 chars)</span>
+                      <span class="error-msg">
+                        @if (passenger.get('lastName')?.hasError('required')) {
+                          Last name is required
+                        } @else if (passenger.get('lastName')?.hasError('minlength')) {
+                          Last name must be at least 2 characters
+                        } @else {
+                          Only English letters and spaces allowed
+                        }
+                      </span>
                     }
                   </div>
 
                   <!-- Gender -->
                   <div class="form-group gender-group">
                     <label>Gender <span class="req">*</span></label>
-                    <select formControlName="gender">
+                    <select
+                      formControlName="gender"
+                      [class.is-invalid]="(passenger.get('gender')?.touched || passenger.get('gender')?.dirty) && passenger.get('gender')?.invalid"
+                    >
+                      <option value="">Select</option>
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
                       <option value="Other">Other</option>
                     </select>
+                    @if ((passenger.get('gender')?.touched || passenger.get('gender')?.dirty) && passenger.get('gender')?.invalid) {
+                      <span class="error-msg">Gender is required</span>
+                    }
                   </div>
 
                   <!-- Date of Birth (DOB) -->
-                  <div class="form-group">
+                  <div class="form-group col-dob">
                     <label>Date of Birth <span class="req">*</span></label>
-                    <input
-                      type="date"
-                      formControlName="dateOfBirth"
-                    />
+                    <div class="custom-dob-container" appClickOutside (clickOutside)="closeSelectIfOpen('dob-' + i)">
+                      <div
+                        class="custom-dob-trigger"
+                        [class.is-open]="openSelectKey() === 'dob-' + i"
+                        [class.has-value]="!!passenger.get('dateOfBirth')?.value"
+                        [class.is-invalid]="passenger.get('dateOfBirth')?.touched && passenger.get('dateOfBirth')?.invalid"
+                        (click)="openDobCalendar(i, passenger.get('dateOfBirth')?.value, $event)"
+                        tabindex="0"
+                        role="button"
+                        aria-label="Select Date of Birth"
+                      >
+                        <div class="cal-icon-wrapper">
+                          <svg class="cal-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                          </svg>
+                        </div>
+                        <div class="dob-value-wrap">
+                          <span class="dob-display-text" [class.placeholder]="!passenger.get('dateOfBirth')?.value">
+                            {{ formatDobDisplay(passenger.get('dateOfBirth')?.value) }}
+                          </span>
+                          @if (getDobAge(passenger.get('dateOfBirth')?.value); as age) {
+                            <span class="dob-age-pill">{{ age }}</span>
+                          }
+                        </div>
+                        <div class="trigger-actions">
+                          @if (passenger.get('dateOfBirth')?.value) {
+                            <button type="button" class="btn-clear-dob" (click)="clearDob(i, $event)" title="Clear date">×</button>
+                          }
+                          <svg class="dob-chevron" [class.chevron-open]="openSelectKey() === 'dob-' + i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                          </svg>
+                        </div>
+                      </div>
+
+                      @if (openSelectKey() === 'dob-' + i) {
+                        <div class="dob-calendar-dropdown" (click)="$event.stopPropagation()">
+                          <!-- View 1: DAYS VIEW -->
+                          @if (dobViewMode() === 'days') {
+                            <!-- DOB Calendar Header with View Switchers -->
+                            <div class="dob-header">
+                              <button type="button" class="dob-nav-btn" (click)="prevDobMonth($event)" title="Previous Month">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                  <polyline points="15 18 9 12 15 6"></polyline>
+                                </svg>
+                              </button>
+
+                              <div class="dob-view-switchers">
+                                <button type="button" class="dob-pill-btn" (click)="setDobViewMode('months', $event)" title="Select month">
+                                  <span>{{ dobMonths[dobViewMonth()] }}</span>
+                                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                  </svg>
+                                </button>
+                                <button type="button" class="dob-pill-btn" (click)="setDobViewMode('years', $event)" title="Select year">
+                                  <span>{{ dobViewYear() }}</span>
+                                  <span class="dob-pill-age">({{ getYearAge(dobViewYear()) }})</span>
+                                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                  </svg>
+                                </button>
+                              </div>
+
+                              <button type="button" class="dob-nav-btn" [disabled]="!canDobGoNext()" (click)="nextDobMonth($event)" title="Next Month">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                  <polyline points="9 18 15 12 9 6"></polyline>
+                                </svg>
+                              </button>
+                            </div>
+
+                            <!-- Quick Decade Jump Chips -->
+                            <div class="dob-decades-strip">
+                              @for (dec of dobDecades; track dec) {
+                                <button
+                                  type="button"
+                                  class="decade-chip"
+                                  [class.active]="dobViewYear() >= dec && dobViewYear() < dec + 10"
+                                  (click)="jumpDobDecade(dec, $event)"
+                                  [title]="dec + 's: ' + getDecadeAgeRange(dec)"
+                                >
+                                  <span class="dec-txt">{{ dec }}s</span>
+                                  <span class="dec-age">({{ getDecadeAgeRange(dec) }})</span>
+                                </button>
+                              }
+                            </div>
+
+                            <!-- Weekdays Header -->
+                            <div class="dob-weekdays">
+                              @for (dayName of ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']; track dayName; let dIdx = $index) {
+                                <span class="dob-weekday" [class.weekend]="dIdx === 0 || dIdx === 6">{{ dayName }}</span>
+                              }
+                            </div>
+
+                            <!-- Days Grid -->
+                            <div class="dob-days-grid">
+                              @for (cell of dobDaysCells(); track $index) {
+                                @if (cell.dayNumber === null) {
+                                  <span class="dob-day-cell empty"></span>
+                                } @else {
+                                  <button
+                                    type="button"
+                                    class="dob-day-cell"
+                                    [class.selected]="isDobSelected(i, cell.fullDateString)"
+                                    [class.today]="cell.isToday"
+                                    [class.disabled]="cell.isDisabled"
+                                    [disabled]="cell.isDisabled"
+                                    (click)="selectDobDate(i, cell.fullDateString)"
+                                  >
+                                    {{ cell.dayNumber }}
+                                  </button>
+                                }
+                              }
+                            </div>
+                          }
+
+                          <!-- View 2: MONTHS GRID VIEW -->
+                          @if (dobViewMode() === 'months') {
+                            <div class="dob-mode-header">
+                              <button type="button" class="btn-mode-back" (click)="setDobViewMode('days', $event)">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                  <polyline points="15 18 9 12 15 6"></polyline>
+                                </svg>
+                                <span>Days</span>
+                              </button>
+                              <span class="mode-title">Select Month &bull; {{ dobViewYear() }}</span>
+                            </div>
+                            <div class="dob-months-grid">
+                              @for (m of dobMonths; track $index; let mIdx = $index) {
+                                <button
+                                  type="button"
+                                  class="month-cell-btn"
+                                  [class.active]="dobViewMonth() === mIdx"
+                                  (click)="pickDobMonth(mIdx, $event)"
+                                >
+                                  {{ m.slice(0, 3) }}
+                                </button>
+                              }
+                            </div>
+                          }
+
+                          <!-- View 3: YEARS GRID VIEW -->
+                          @if (dobViewMode() === 'years') {
+                            <div class="dob-mode-header">
+                              <button type="button" class="btn-mode-back" (click)="setDobViewMode('days', $event)">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                  <polyline points="15 18 9 12 15 6"></polyline>
+                                </svg>
+                                <span>Days</span>
+                              </button>
+                              <span class="mode-title">Select Birth Year</span>
+                            </div>
+                            <div class="dob-years-scroll">
+                              <div class="dob-years-grid">
+                                @for (y of dobYears; track y) {
+                                  <button
+                                    type="button"
+                                    class="year-cell-btn"
+                                    [class.active]="dobViewYear() === y"
+                                    (click)="pickDobYear(y, $event)"
+                                    [title]="y + ' (' + getYearAge(y) + ')'"
+                                  >
+                                    <span class="y-num">{{ y }}</span>
+                                    <span class="y-age">{{ getYearAge(y) }}</span>
+                                  </button>
+                                }
+                              </div>
+                            </div>
+                          }
+
+                          <!-- DOB Calendar Footer -->
+                          <div class="dob-footer">
+                            <div class="dob-footer-info">
+                              @if (passenger.get('dateOfBirth')?.value; as dobVal) {
+                                <span class="dob-footer-selected">
+                                  <strong>{{ formatDobDisplay(dobVal) }}</strong>
+                                  @if (getDobAge(dobVal); as age) {
+                                    <span class="dob-footer-age">({{ age }})</span>
+                                  }
+                                </span>
+                              } @else {
+                                <span class="dob-footer-hint">Viewing: <strong>{{ dobMonths[dobViewMonth()].slice(0, 3) }} {{ dobViewYear() }}</strong> <span class="view-age">({{ getYearAge(dobViewYear()) }})</span></span>
+                              }
+                            </div>
+                            <div class="dob-footer-actions">
+                              @if (passenger.get('dateOfBirth')?.value) {
+                                <button type="button" class="btn-dob-clear" (click)="clearDob(i, $event)">Clear</button>
+                              }
+                              <button type="button" class="btn-dob-apply" (click)="closeSelects()">Done</button>
+                            </div>
+                          </div>
+                        </div>
+                      }
+                    </div>
                     @if (passenger.get('dateOfBirth')?.touched && passenger.get('dateOfBirth')?.invalid) {
                       <span class="error-msg">DOB is required</span>
                     }
                   </div>
 
-                  <!-- Email (Optional per pax) -->
-                  <div class="form-group">
-                    <label>Email Address</label>
-                    <input
-                      type="email"
-                      formControlName="email"
-                      placeholder="Passenger email (optional)"
-                    />
                   </div>
-
-                  <!-- Contact No (Optional per pax) -->
-                  <div class="form-group">
-                    <label>Contact Number</label>
-                    <input
-                      type="tel"
-                      formControlName="contactNo"
-                      placeholder="10-digit mobile number"
-                    />
-                  </div>
-                </div>
               </div>
             }
 
@@ -259,6 +465,7 @@
                 class="btn-proceed-seats"
                 (click)="proceedToSeatMap()"
                 [disabled]="isSeatMapLoading()"
+                [class.btn-disabled]="currentStep() === 'passengers' && !isPassengerFormValid()"
               >
                 @if (isSeatMapLoading()) {
                   <span class="seat-spinner-small"></span> Loading Seat Map...
@@ -272,40 +479,6 @@
           <!-- ============================================================ -->
           <!-- STEP 5 VIEW: SEAT SELECTION (LIVE SEAT MAP)                  -->
           <!-- ============================================================ -->
-
-          <!-- Confirmed Travellers Summary Banner with Edit Button -->
-          <div class="card confirmed-travellers-card">
-            <div class="confirmed-header">
-              <div class="header-left">
-                <span class="card-icon">👥</span>
-                <div>
-                  <h4>Confirmed Travellers ({{ passengersArray.length }})</h4>
-                  <span class="sub">Traveller details verified &bull; Assigned seats shown below</span>
-                </div>
-              </div>
-              <button type="button" class="btn-edit-travellers" (click)="backToPassengers()" title="Edit Traveller Details">
-                ✏️ Edit Traveller Details
-              </button>
-            </div>
-
-            <div class="travellers-pill-list">
-              @for (ctrl of passengersArray.controls; track $index; let idx = $index) {
-                @let p = ctrl.value;
-                <div class="pax-pill">
-                  <span class="pax-idx">{{ idx + 1 }}</span>
-                  <div class="pax-details">
-                    <strong>{{ p.title }} {{ p.firstName }} {{ p.lastName }}</strong>
-                    <small>{{ p.gender }} &bull; {{ p.dateOfBirth }}</small>
-                  </div>
-                  @if (assignedSeats()[idx]; as s) {
-                    <span class="seat-tag assigned">💺 Seat {{ s.Code }} ({{ s.Price > 0 ? (s.Price | currencyFormat) : 'FREE' }})</span>
-                  } @else {
-                    <span class="seat-tag unassigned">No seat selected</span>
-                  }
-                </div>
-              }
-            </div>
-          </div>
 
           <!-- Interactive Aircraft Seat Map Card -->
           <div id="seat-map-section" class="card seat-map-card">
@@ -355,12 +528,12 @@
 
             <!-- Bottom Navigation Bar inside Seat Map Step -->
             <div class="seatmap-step-actions">
-              <button type="button" class="btn-back-to-pax" (click)="backToPassengers()" title="Back to Traveller Details">
-                &larr; Back to Traveller Details
+              <button type="button" class="btn-back-to-pax" (click)="backToFlightDetails(true)" title="Back to Additional Services">
+                &larr; Back to Add-on Services
               </button>
               <div class="step-indicator-pill">
                 <span class="pill-dot"></span>
-                <span class="pill-text">Step 5 of 6 &bull; Seat Selection</span>
+                <span class="pill-text">Step 4 of 5 &bull; Seat Selection</span>
               </div>
               <div class="right-btn-group">
                 @if (hasSeatsAvailable()) {
@@ -454,11 +627,13 @@
 
             <div class="seats-assigned-list">
               @for (p of passengersForSeatMap(); track $index; let idx = $index) {
-                @if (assignedSeats()[idx]; as s) {
-                  <div class="assigned-pax-seat">
-                    <span>{{ p.First || 'Pax ' + (idx + 1) }}: Seat {{ s.Code }}</span>
-                    <span>{{ s.Price > 0 ? (s.Price | currencyFormat) : 'FREE' }}</span>
-                  </div>
+                @for (item of getPassengerSeatsSummary(idx); track item.segIdx) {
+                  @if (item.seat; as s) {
+                    <div class="assigned-pax-seat">
+                      <span>{{ p.First || 'Pax ' + (idx + 1) }} ({{ item.sector }}): Seat {{ s.Code }}</span>
+                      <span>{{ s.Price > 0 ? (s.Price | currencyFormat) : 'FREE' }}</span>
+                    </div>
+                  }
                 }
               }
             </div>
@@ -481,7 +656,7 @@
               type="button"
               class="btn-sidebar-prev"
               (click)="onPrevStep()"
-              [title]="currentStep() === 'seats' ? 'Back to Traveller Details' : 'Back to Review Itinerary'"
+              title="Back to Additional Services"
             >
               &larr; Prev
             </button>
@@ -491,6 +666,7 @@
                 class="btn-sidebar-next"
                 (click)="proceedToSeatMap()"
                 [disabled]="isSeatMapLoading()"
+                [class.btn-disabled]="currentStep() === 'passengers' && !isPassengerFormValid()"
                 title="Proceed to Seat Selection"
               >
                 @if (isSeatMapLoading()) {

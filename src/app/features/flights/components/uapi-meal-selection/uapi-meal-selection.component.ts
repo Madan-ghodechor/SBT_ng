@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CurrencyFormatPipe } from '../../../../shared/pipes/currency-format.pipe';
 import { MealSelectionPassenger } from '../../models/flight.model';
 
-export type UapiDietFilter = 'ALL' | 'VEG' | 'NON_VEG' | 'SPECIAL_FREE';
+export type UapiDietFilter = 'ALL' | 'VEG' | 'NON_VEG';
 
 export interface UapiPassengerItem {
   index: number;
@@ -41,8 +41,8 @@ export interface UapiMealOption {
   SupplierCode?: string;
   isVeg: boolean;
   isNonVeg: boolean;
-  isFruitOrSpecial: boolean;
-  isBeverage: boolean;
+  isFruitOrSpecial?: boolean;
+  isBeverage?: boolean;
   isFree: boolean;
   MediaUrl?: string;
   Quantity?: string | number;
@@ -537,39 +537,8 @@ export class UapiMealSelectionComponent {
       const upperDisplay = displayText.toUpperCase();
       const upperDesc = description.toUpperCase();
 
-      const isNonVeg = upperDisplay.includes('NON-VEG') ||
-        upperDisplay.includes('NON VEG') ||
-        upperDesc.includes('NON-VEG') ||
-        upperDesc.includes('CHICKEN') ||
-        upperDesc.includes('MUTTON') ||
-        upperDesc.includes('FISH') ||
-        upperDesc.includes('MEAT') ||
-        upperDesc.includes('EGG') ||
-        pdt.includes('NV') ||
-        pdt === 'NVML';
-
-      const isFruitOrSpecial = pdt.includes('FR') ||
-        pdt === 'FPML' ||
-        pdt === 'CPML' ||
-        upperDisplay.includes('FRUIT') ||
-        upperDesc.includes('FRUIT') ||
-        isFree;
-
-      const isBeverage = upperDisplay.includes('BEVERAGE') ||
-        upperDisplay.includes('COOKIE') ||
-        upperDisplay.includes('JUICE') ||
-        upperDisplay.includes('DRINK') ||
-        upperDisplay.includes('COFFEE') ||
-        upperDisplay.includes('TEA') ||
-        pdt.includes('BV') ||
-        pdt.includes('SN');
-
-      const isVeg = !isNonVeg && !isBeverage && !isFruitOrSpecial && (
-        upperDisplay.includes('VEG') ||
-        upperDesc.includes('VEG') ||
-        pdt.includes('VG') ||
-        ['AVML', 'VJML', 'VGML', 'VLML'].includes(pdt)
-      );
+      const isNonVeg = this.isNonVegRaw(pdt, `${displayText} ${description}`);
+      const isVeg = !isNonVeg;
 
       // Travelport CDN media URL if present
       const mediaList = item.ServiceInfo?.MediaItem || item['common_v52_0:ServiceInfo']?.['common_v52_0:MediaItem'];
@@ -594,8 +563,8 @@ export class UapiMealSelectionComponent {
         SupplierCode: item.SupplierCode || currentSeg.supplierCode || this.flightMeta().airlineName || '',
         isVeg,
         isNonVeg,
-        isFruitOrSpecial,
-        isBeverage,
+        isFruitOrSpecial: false,
+        isBeverage: false,
         isFree,
         MediaUrl: mediaUrl,
         Quantity: item.Quantity || 1,
@@ -608,6 +577,28 @@ export class UapiMealSelectionComponent {
 
     return parsed;
   });
+
+  private isNonVegRaw(code?: string, desc?: string): boolean {
+    const c = (code || '').toUpperCase().trim();
+    const d = (desc || '').toUpperCase();
+
+    // Standard IATA / Airline Non-Veg Codes (NVML = Non-Veg, HNML = Hindu Non-Veg Meal, OMML/SFML = Seafood)
+    if (['NVML', 'HNML', 'OMML', 'SFML'].includes(c) || c.includes('NV')) {
+      return true;
+    }
+
+    // Explicit Non-Veg keywords with word boundaries to avoid false positives (e.g. EGGPLANT)
+    const nonVegRegex = /\b(NON-VEG|NON\s+VEG|NONVEG|CHICKEN|MUTTON|LAMB|FISH|SEAFOOD|PRAWN|PRAWNS|SALMON|TUNA|SHRIMP|BEEF|PORK|HAM|BACON|MEAT|EGGS?|OMELETTE?|BHURJI|TURKEY|DUCK|SAUSAGE)\b/;
+    return nonVegRegex.test(d) || nonVegRegex.test(c);
+  }
+
+  isNonVegMeal(meal: UapiMealOption): boolean {
+    return meal.isNonVeg;
+  }
+
+  isVegMeal(meal: UapiMealOption): boolean {
+    return meal.isVeg;
+  }
 
   /**
    * Filtered meals based on diet tab and search query
@@ -623,8 +614,6 @@ export class UapiMealSelectionComponent {
       list = list.filter(m => m.isVeg);
     } else if (filter === 'NON_VEG') {
       list = list.filter(m => m.isNonVeg);
-    } else if (filter === 'SPECIAL_FREE') {
-      list = list.filter(m => m.isFruitOrSpecial || m.isFree);
     }
 
     if (query) {
@@ -643,23 +632,19 @@ export class UapiMealSelectionComponent {
     const all = this.normalizedMeals();
     let veg = 0;
     let nonVeg = 0;
-    let specialFree = 0;
 
     all.forEach(m => {
-      if (m.isFruitOrSpecial || m.isFree) {
-        specialFree++;
-      } else if (m.isVeg) {
-        veg++;
-      } else if (m.isNonVeg) {
+      if (m.isNonVeg) {
         nonVeg++;
+      } else {
+        veg++;
       }
     });
 
     return {
       all: all.length,
       veg,
-      nonVeg,
-      specialFree
+      nonVeg
     };
   });
 

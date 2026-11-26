@@ -133,8 +133,8 @@ export class SeatMapComponent {
     destination?: string;
   }>({});
 
-  // Two-way binding for seat assignments: passengerIndex -> Full raw seat object
-  readonly assignedSeats = model<Record<number, any | null>>({});
+  // Two-way binding for seat assignments: passengerIndex or `${segIdx}_${paxIdx}` -> Full raw seat object
+  readonly assignedSeats = model<Record<string | number, any | null>>({});
 
   // Active Passenger Index (first passenger selected by default)
   readonly activePassengerIndex = signal<number>(0);
@@ -149,7 +149,7 @@ export class SeatMapComponent {
   readonly seatSelectionChanged = output<{
     passengerIndex: number;
     seat: any | null;
-    allSeats: Record<number, any | null>;
+    allSeats: Record<string | number, any | null>;
     totalSeatPrice: number;
   }>();
 
@@ -271,7 +271,23 @@ export class SeatMapComponent {
    */
   readonly segmentsList = computed<SegmentMeta[]>(() => {
     const dynamicList = this.extractedSeatDynamic();
-    if (!Array.isArray(dynamicList) || dynamicList.length === 0) return [];
+    const flightSegments: any[] = (this.flightMeta() as any)?.segments || [];
+
+    if (!Array.isArray(dynamicList) || dynamicList.length === 0) {
+      if (flightSegments.length > 0) {
+        return flightSegments.map((s, idx) => ({
+          index: idx,
+          origin: s.departureAirport?.code || 'DEL',
+          destination: s.arrivalAirport?.code || 'BOM',
+          originAirportName: s.departureAirport?.name || s.departureAirport?.city || 'Origin Airport',
+          destinationAirportName: s.arrivalAirport?.name || s.arrivalAirport?.city || 'Destination Airport',
+          flightNumber: `${s.airlineCode || ''} ${s.flightNumber || ''}`.trim(),
+          airlineCode: s.airlineCode || '6E',
+          craftType: s.aircraft || 'Airbus A320'
+        }));
+      }
+      return [];
+    }
 
     const allSegments: any[] = [];
     dynamicList.forEach((item: any) => {
@@ -284,18 +300,35 @@ export class SeatMapComponent {
       }
     });
 
+    if (flightSegments.length > allSegments.length && allSegments.length > 0) {
+      const baseSeg = allSegments[0];
+      while (allSegments.length < flightSegments.length) {
+        const nextIdx = allSegments.length;
+        const flightSeg = flightSegments[nextIdx];
+        allSegments.push({
+          ...baseSeg,
+          OriginAirport: { code: flightSeg?.departureAirport?.code, airport_iata_code: flightSeg?.departureAirport?.code, name: flightSeg?.departureAirport?.name },
+          DestinationAirport: { code: flightSeg?.arrivalAirport?.code, airport_iata_code: flightSeg?.arrivalAirport?.code, name: flightSeg?.arrivalAirport?.name },
+          Carrier: flightSeg?.airlineCode,
+          FlightNumber: flightSeg?.flightNumber,
+          Equipment: flightSeg?.aircraft
+        });
+      }
+    }
+
     return allSegments.map((segSeat: any, idx: number) => {
+      const flightSeg = flightSegments[idx];
       const originAirport = segSeat?.OriginAirport;
       const destAirport = segSeat?.DestinationAirport;
       const firstRow = segSeat?.RowSeats?.[1]?.Seats?.[0] || segSeat?.RowSeats?.[0]?.Seats?.[0];
 
-      const origin = originAirport?.airport_iata_code || originAirport?.code || firstRow?.Origin || this.flightMeta().origin || 'DEL';
-      const destination = destAirport?.airport_iata_code || destAirport?.code || firstRow?.Destination || this.flightMeta().destination || 'BOM';
-      const originAirportName = originAirport?.airport_name || originAirport?.name || 'Origin Airport';
-      const destinationAirportName = destAirport?.airport_name || destAirport?.name || 'Destination Airport';
-      const airlineCode = segSeat?.Carrier || firstRow?.Carrier || firstRow?.SupplierCode || firstRow?.AirlineCode || this.flightMeta().airlineName || '6E';
-      const flightNumber = segSeat?.FlightNumber || firstRow?.FlightNumber ? `${airlineCode} ${segSeat?.FlightNumber || firstRow?.FlightNumber}`.trim() : (this.flightMeta().flightNumber || '6E 123');
-      const craftType = segSeat?.Equipment ? `Airbus A320 (${segSeat.Equipment})` : (firstRow?.CraftType ? `Boeing 737 MAX 8 (${firstRow.CraftType})` : (this.flightMeta().aircraft || 'Airbus A320'));
+      const origin = originAirport?.airport_iata_code || originAirport?.code || flightSeg?.departureAirport?.code || firstRow?.Origin || this.flightMeta().origin || 'DEL';
+      const destination = destAirport?.airport_iata_code || destAirport?.code || flightSeg?.arrivalAirport?.code || firstRow?.Destination || this.flightMeta().destination || 'BOM';
+      const originAirportName = originAirport?.airport_name || originAirport?.name || flightSeg?.departureAirport?.name || originAirport?.city || flightSeg?.departureAirport?.city || 'Origin Airport';
+      const destinationAirportName = destAirport?.airport_name || destAirport?.name || flightSeg?.arrivalAirport?.name || destAirport?.city || flightSeg?.arrivalAirport?.city || 'Destination Airport';
+      const airlineCode = segSeat?.Carrier || flightSeg?.airlineCode || firstRow?.Carrier || firstRow?.SupplierCode || firstRow?.AirlineCode || this.flightMeta().airlineName || '6E';
+      const flightNumber = segSeat?.FlightNumber || flightSeg?.flightNumber || firstRow?.FlightNumber ? `${airlineCode} ${segSeat?.FlightNumber || flightSeg?.flightNumber || firstRow?.FlightNumber}`.trim() : (this.flightMeta().flightNumber || '6E 123');
+      const craftType = segSeat?.Equipment ? `Airbus A320 (${segSeat.Equipment})` : (flightSeg?.aircraft || firstRow?.CraftType ? `${flightSeg?.aircraft || firstRow?.CraftType}` : (this.flightMeta().aircraft || 'Airbus A320'));
 
       return {
         index: idx,
@@ -338,6 +371,14 @@ export class SeatMapComponent {
         allSegments.push(item);
       }
     });
+
+    const flightSegments: any[] = (this.flightMeta() as any)?.segments || [];
+    if (flightSegments.length > allSegments.length && allSegments.length > 0) {
+      const baseSeg = allSegments[0];
+      while (allSegments.length < flightSegments.length) {
+        allSegments.push({ ...baseSeg });
+      }
+    }
 
     const currentSeg = allSegments[segIdx] || allSegments[0];
     const rawRows = currentSeg?.RowSeats;
@@ -540,16 +581,79 @@ export class SeatMapComponent {
     return processedRows;
   });
 
+  // --- Per-Segment Seat Helpers ---
+  getAssignedSeat(segIdx: number, paxIdx: number): any | null {
+    const seats = this.assignedSeats();
+    return seats[`${segIdx}_${paxIdx}`] || (segIdx === 0 ? seats[paxIdx] : null) || null;
+  }
+
+  setAssignedSeat(segIdx: number, paxIdx: number, seat: any | null): void {
+    const updated = { ...this.assignedSeats() };
+    const key = `${segIdx}_${paxIdx}`;
+    if (seat) {
+      updated[key] = seat;
+      if (segIdx === 0) {
+        updated[paxIdx] = seat;
+      }
+    } else {
+      delete updated[key];
+      if (segIdx === 0) {
+        delete updated[paxIdx];
+      }
+    }
+    this.assignedSeats.set(updated);
+  }
+
+  getSegmentSelectedCount(segIdx: number): number {
+    let count = 0;
+    const paxCount = this.passengers().length;
+    for (let p = 0; p < paxCount; p++) {
+      if (this.getAssignedSeat(segIdx, p)) count++;
+    }
+    return count;
+  }
+
+  isSegmentComplete(segIdx: number): boolean {
+    const totalPax = this.passengers().length;
+    if (totalPax === 0) return false;
+    return this.getSegmentSelectedCount(segIdx) === totalPax;
+  }
+
+  areAllSegmentsComplete(): boolean {
+    const segs = this.segmentsList();
+    if (segs.length === 0) return true;
+    return segs.every((_, idx) => this.isSegmentComplete(idx));
+  }
+
   /**
-   * Total seat charges computed from all assigned seats
+   * Total seat charges computed from all assigned seats across all segments
    */
   readonly totalSeatPrice = computed<number>(() => {
     const seats = this.assignedSeats();
-    return Object.values(seats).reduce((sum, s) => {
-      if (!s) return sum;
-      const { price } = parseSeatPrice(s);
-      return sum + price;
-    }, 0);
+    const segCount = this.segmentsList().length || 1;
+    const paxCount = this.passengers().length;
+
+    let total = 0;
+    if (segCount > 1) {
+      for (let s = 0; s < segCount; s++) {
+        for (let p = 0; p < paxCount; p++) {
+          const seat = seats[`${s}_${p}`];
+          if (seat) {
+            const { price } = parseSeatPrice(seat);
+            total += price;
+          }
+        }
+      }
+    } else {
+      for (let p = 0; p < paxCount; p++) {
+        const seat = seats[`0_${p}`] || seats[p];
+        if (seat) {
+          const { price } = parseSeatPrice(seat);
+          total += price;
+        }
+      }
+    }
+    return total;
   });
 
   /**
@@ -579,7 +683,7 @@ export class SeatMapComponent {
     return { total, free, standard, extraLegroom, reserved, blocked };
   });
 
-  // --- Passenger Navigation ---
+  // --- Passenger & Segment Navigation ---
   setActivePassenger(index: number): void {
     if (index >= 0 && index < this.passengers().length) {
       this.activePassengerIndex.set(index);
@@ -587,37 +691,49 @@ export class SeatMapComponent {
   }
 
   setActiveSegment(index: number): void {
-    this.activeSegmentIndex.set(index);
+    if (index >= 0 && index < this.segmentsList().length) {
+      this.activeSegmentIndex.set(index);
+      // Auto-set active passenger to first one without a seat on this segment
+      const paxCount = this.passengers().length;
+      for (let p = 0; p < paxCount; p++) {
+        if (!this.getAssignedSeat(index, p)) {
+          this.activePassengerIndex.set(p);
+          break;
+        }
+      }
+    }
   }
 
   setFilter(filter: 'ALL' | 'FREE' | 'WINDOW' | 'AISLE' | 'EXTRA_LEGROOM'): void {
     this.activeFilter.set(filter);
   }
 
-  // --- Seat Assignment Helpers ---
+  // --- Seat Assignment Helpers (Strictly Per Segment) ---
   isSeatAssignedToAny(code: string): { assigned: boolean; passengerIndex: number; passengerName: string } {
-    const seats = this.assignedSeats();
     const paxList = this.passengers();
     const normTarget = String(code || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    const segIdx = this.activeSegmentIndex();
 
-    for (const [idxStr, seat] of Object.entries(seats)) {
+    for (let pIdx = 0; pIdx < paxList.length; pIdx++) {
+      const seat = this.getAssignedSeat(segIdx, pIdx);
       if (!seat) continue;
       const s = seat as any;
       const seatCode = String(s.Code || s.SeatCode || s.seatCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
       if (seatCode && seatCode === normTarget) {
-        const idx = Number(idxStr);
-        const p = paxList[idx];
+        const p = paxList[pIdx];
         const name = p
-          ? `${p.title || p.Prefix || 'Mr'} ${p.firstName || p.First || 'Passenger ' + (idx + 1)} ${p.lastName || p.Last || ''}`.trim()
-          : `Passenger ${idx + 1}`;
-        return { assigned: true, passengerIndex: idx, passengerName: name };
+          ? `${p.title || p.Prefix || 'Mr'} ${p.firstName || p.First || 'Passenger ' + (pIdx + 1)} ${p.lastName || p.Last || ''}`.trim()
+          : `Passenger ${pIdx + 1}`;
+        return { assigned: true, passengerIndex: pIdx, passengerName: name };
       }
     }
     return { assigned: false, passengerIndex: -1, passengerName: '' };
   }
 
   isSeatSelectedByActive(code: string): boolean {
-    const currentSeat = this.assignedSeats()[this.activePassengerIndex()] as any;
+    const segIdx = this.activeSegmentIndex();
+    const activeIdx = this.activePassengerIndex();
+    const currentSeat = this.getAssignedSeat(segIdx, activeIdx) as any;
     if (!currentSeat) return false;
     const normTarget = String(code || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
     const seatCode = String(currentSeat.Code || currentSeat.SeatCode || currentSeat.seatCode || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
@@ -629,65 +745,67 @@ export class SeatMapComponent {
 
     const seat = slot.fullSeat || slot.rawSeat;
     const activeIdx = this.activePassengerIndex();
-    const currentAssignments = { ...this.assignedSeats() };
+    const segIdx = this.activeSegmentIndex();
     const check = this.isSeatAssignedToAny(slot.code);
 
     if (check.assigned && check.passengerIndex === activeIdx) {
-      // Toggle off: remove seat from active passenger
-      currentAssignments[activeIdx] = null;
+      // Toggle off: remove seat from active passenger on this segment
+      this.clearSeatForPassenger(activeIdx, segIdx);
     } else {
-      // If already assigned to another passenger, remove it from them first
+      // If already assigned to another passenger on this segment, remove it from them first
       if (check.assigned) {
-        currentAssignments[check.passengerIndex] = null;
+        this.clearSeatForPassenger(check.passengerIndex, segIdx);
       }
-      // Assign to active passenger
-      currentAssignments[activeIdx] = seat;
+      // Assign to active passenger on this segment
+      this.setAssignedSeat(segIdx, activeIdx, seat);
 
-      // Auto-advance to the next passenger without a seat
+      // Auto-advance to the next passenger without a seat in THIS segment
       const totalPax = this.passengers().length;
       for (let i = 0; i < totalPax; i++) {
-        if (!currentAssignments[i]) {
+        if (!this.getAssignedSeat(segIdx, i)) {
           this.activePassengerIndex.set(i);
           break;
         }
       }
     }
 
-    this.assignedSeats.set(currentAssignments);
-
     this.seatSelectionChanged.emit({
       passengerIndex: activeIdx,
-      seat: currentAssignments[activeIdx] || null,
-      allSeats: currentAssignments,
+      seat: this.getAssignedSeat(segIdx, activeIdx),
+      allSeats: this.assignedSeats(),
       totalSeatPrice: this.totalSeatPrice()
     });
   }
 
-  clearSeatForPassenger(index: number): void {
-    const currentAssignments = { ...this.assignedSeats() };
-    currentAssignments[index] = null;
-    this.assignedSeats.set(currentAssignments);
+  clearSeatForPassenger(index: number, segmentIndex?: number): void {
+    const segIdx = segmentIndex !== undefined ? segmentIndex : this.activeSegmentIndex();
+    this.setAssignedSeat(segIdx, index, null);
 
     this.seatSelectionChanged.emit({
       passengerIndex: index,
       seat: null,
-      allSeats: currentAssignments,
+      allSeats: this.assignedSeats(),
       totalSeatPrice: this.totalSeatPrice()
     });
   }
 
   clearAllSeats(): void {
-    const currentAssignments: Record<number, SsrSeatItem | null> = {};
-    const totalPax = this.passengers().length;
-    for (let i = 0; i < totalPax; i++) {
-      currentAssignments[i] = null;
+    const updated = { ...this.assignedSeats() };
+    const segCount = this.segmentsList().length || 1;
+    const paxCount = this.passengers().length;
+
+    for (let s = 0; s < segCount; s++) {
+      for (let p = 0; p < paxCount; p++) {
+        delete updated[`${s}_${p}`];
+        if (s === 0) delete updated[p];
+      }
     }
-    this.assignedSeats.set(currentAssignments);
+    this.assignedSeats.set(updated);
 
     this.seatSelectionChanged.emit({
       passengerIndex: this.activePassengerIndex(),
       seat: null,
-      allSeats: currentAssignments,
+      allSeats: updated,
       totalSeatPrice: 0
     });
   }

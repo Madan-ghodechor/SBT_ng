@@ -16,6 +16,7 @@ export const API_ENDPOINTS = {
     VIEW_PRICES: '/searchPrices',
     MAKE_PRICE_REQUEST: '/makePriceRequest',
     MAKE_FINAL_PRICE_REQUEST: '/makeFinalPriceRequest',
+    GET_TICKET_DATA: '/getTicketData',
     SEAT_MAP_REQUEST: '/seatMapRequest',
     GENERATE_KEYS: '/generateKeys',
     CANCELLATIONS_POLICIES: '/cancellationsPolicies',
