@@ -20,6 +20,10 @@ import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
 import { PhoneInputComponent } from '../../../shared/components/phone-input/phone-input.component';
+import {
+  FareSummarySidebarComponent,
+  FareAddonSegmentGroup
+} from '../../../shared/components/fare-summary-sidebar/fare-summary-sidebar.component';
 import { AppValidators } from '../../../shared/utils/validation.utils';
 import { ClickOutsideDirective } from '../../../shared/directives/click-outside.directive';
 import { TboBaggageSelectionComponent } from '../components/tbo-baggage-selection/tbo-baggage-selection.component';
@@ -34,7 +38,7 @@ export interface ProcessedSeatRow {
   rightSeats: SsrSeatItem[];
 }
 
-export type AddonTab = 'baggage' | 'meals' | 'services' | 'rules';
+export type AddonTab = 'baggage' | 'meals' | 'rules';
 
 @Component({
   selector: 'app-flight-details',
@@ -47,6 +51,7 @@ export type AddonTab = 'baggage' | 'meals' | 'services' | 'rules';
     DurationPipe,
     LoadingSpinnerComponent,
     PhoneInputComponent,
+    FareSummarySidebarComponent,
     ClickOutsideDirective,
     TboBaggageSelectionComponent,
     UapiBaggageSelectionComponent,
@@ -749,6 +754,23 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   readonly priceRequestResponse = this.flightService.makePriceRequestResponse;
   readonly showPriceResponseJson = signal<boolean>(false);
 
+  // 5-Minute Fare Lock Countdown Timer
+  readonly priceLockRemainingSeconds = signal<number>(0);
+  readonly isPriceTimerActive = computed(() => this.flightService.makePriceCacheExpiresAt() !== null);
+  readonly isPriceTimerExpired = computed(
+    () => this.isPriceTimerActive() && this.priceLockRemainingSeconds() <= 0
+  );
+  readonly isPriceTimerUrgent = computed(
+    () => this.priceLockRemainingSeconds() > 0 && this.priceLockRemainingSeconds() <= 60
+  );
+  readonly formattedPriceLockTime = computed(() => {
+    const total = Math.max(0, this.priceLockRemainingSeconds());
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  });
+  private priceTimerInterval: ReturnType<typeof setInterval> | null = null;
+
   // Fare verification failure / Session Expired Modal
   readonly showFareFailedModal = signal<boolean>(false);
   readonly fareFailedErrorMessage = signal<string>('');
@@ -759,24 +781,23 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
   readonly activeMainStep = signal<'review' | 'addons'>('review');
 
   // MakeMyTrip Add-ons Navigation Tab (Mandatory to review before proceeding to passenger details)
-  readonly ADDON_TABS: readonly AddonTab[] = ['baggage', 'meals', 'services', 'rules'];
+  readonly ADDON_TABS: readonly AddonTab[] = ['baggage', 'meals', 'rules'];
   readonly activeTab = signal<AddonTab>('baggage');
   readonly visitedTabs = signal<Record<AddonTab, boolean>>({
     baggage: true,
     meals: false,
-    services: false,
     rules: false
   });
   readonly tabValidationMessage = signal<string | null>(null);
 
   readonly visitedTabCount = computed(() => {
     const v = this.visitedTabs();
-    return (v.baggage ? 1 : 0) + (v.meals ? 1 : 0) + (v.services ? 1 : 0) + (v.rules ? 1 : 0);
+    return (v.baggage ? 1 : 0) + (v.meals ? 1 : 0) + (v.rules ? 1 : 0);
   });
 
   readonly allAddonTabsVisited = computed(() => {
     const v = this.visitedTabs();
-    return v.baggage && v.meals && v.services && v.rules;
+    return v.baggage && v.meals && v.rules;
   });
 
   readonly firstUnvisitedTab = computed<AddonTab | null>(() => {
@@ -1250,6 +1271,65 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
     return this.baggagePrice() + this.mealPrice() + this.servicesPrice();
   });
 
+  readonly addonSegmentsList = computed<FareAddonSegmentGroup[]>(() => {
+    const segMap = new Map<string, FareAddonSegmentGroup>();
+    const flightSegs = this.flight()?.segments || [];
+    const defaultSector = flightSegs.length > 0
+      ? `${flightSegs[0].departureAirport?.code || 'ORIG'} → ${flightSegs[flightSegs.length - 1].arrivalAirport?.code || 'DEST'}`
+      : 'Flight Sector';
+
+    const pushItem = (
+      sector: string,
+      category: 'Baggage' | 'Meal' | 'Seat' | 'Service',
+      label: string,
+      price: number
+    ) => {
+      if (!segMap.has(sector)) {
+        segMap.set(sector, { sector, items: [], subtotal: 0 });
+      }
+      const group = segMap.get(sector)!;
+      group.items.push({ category, label, price });
+      group.subtotal += price;
+    };
+
+    const resolveSector = (item: any, fallback?: string): string => {
+      if (item?.Origin && item?.Destination) {
+        return `${item.Origin} → ${item.Destination}`;
+      }
+      return fallback || defaultSector;
+    };
+
+    Object.entries(this.selectedBaggageMap()).forEach(([paxIdx, b]: [string, any]) => {
+      if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
+      const weightOrDesc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+      pushItem(resolveSector(b), 'Baggage', `Pax ${Number(paxIdx) + 1} · ${weightOrDesc}`, Number(b.Price || 0));
+    });
+
+    Object.entries(this.selectedReturnBaggageMap()).forEach(([paxIdx, b]: [string, any]) => {
+      if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
+      const weightOrDesc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+      pushItem(resolveSector(b, 'Return Sector'), 'Baggage', `Pax ${Number(paxIdx) + 1} · ${weightOrDesc}`, Number(b.Price || 0));
+    });
+
+    Object.entries(this.selectedMealMap()).forEach(([paxIdx, m]: [string, any]) => {
+      if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
+      const mealName = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+      pushItem(resolveSector(m), 'Meal', `Pax ${Number(paxIdx) + 1} · ${mealName}`, Number(m.Price || 0));
+    });
+
+    Object.entries(this.selectedReturnMealMap()).forEach(([paxIdx, m]: [string, any]) => {
+      if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
+      const mealName = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+      pushItem(resolveSector(m, 'Return Sector'), 'Meal', `Pax ${Number(paxIdx) + 1} · ${mealName}`, Number(m.Price || 0));
+    });
+
+    this.selectedSpecialServices().forEach((srv: any) => {
+      pushItem(resolveSector(srv), 'Service', srv.Text || srv.Code || 'Special Service', Number(srv.Price || 0));
+    });
+
+    return Array.from(segMap.values());
+  });
+
   readonly grandTotal = computed(() => {
     const gross = this.baseFare() + this.taxes() + this.totalAddons();
     return Math.max(0, gross - this.couponDiscount());
@@ -1278,7 +1358,7 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       } else {
         this.activeTab.set('rules');
       }
-      this.visitedTabs.set({ baggage: true, meals: true, services: true, rules: true });
+      this.visitedTabs.set({ baggage: true, meals: true, rules: true });
     }
 
     // 1. Retrieve and persist Seat, Meal & Baggage (SSR) payload and carried keys from results page
@@ -1374,8 +1454,26 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       this.primaryCountryCode.set(history.state.contactCountryCode);
     }
 
-    // GST Details auto-fill disabled: Keep form clean and empty by default
-    // Users can manually enter GST details when required.
+    // Hydrate GST details when returning to Add-on Services / Review from a later step
+    const carriedGst =
+      history.state?.gstDetails ||
+      ((history.state?.openAddons || qStep === 'addons') ? this.flightService.getGstDetails() : null);
+    if (carriedGst) {
+      const gstNum = (carriedGst.contactNumber || '').trim();
+      this.gstForm.patchValue({
+        gstin: (carriedGst.gstin || '').toUpperCase(),
+        companyName: carriedGst.companyName || '',
+        companyAddress: carriedGst.companyAddress || '',
+        contactNumber: gstNum
+      });
+      if (gstNum) {
+        this.gstContactPhone.set(gstNum);
+      }
+      if (carriedGst.countryCode) {
+        this.gstContactCountryCode.set(carriedGst.countryCode);
+      }
+    }
+    this.formValidityTick.update((v) => v + 1);
 
     const returnId = this.route.snapshot.queryParamMap.get('returnFlightId');
     if (returnId) {
@@ -1397,6 +1495,14 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
 
   executeMakePriceRequest(payload: FlightSsrPayload): void {
     if (!payload?.onwardKeys) {
+      return;
+    }
+
+    const cacheKey = this.getMakePriceCacheKey(payload);
+    const cached = this.flightService.getValidMakePriceCache(cacheKey);
+    if (cached) {
+      this.applyMakePriceSuccessResponse(cached.response);
+      this.startPriceLockTimer(cached.expiresAt);
       return;
     }
 
@@ -1464,6 +1570,8 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const cacheKey = this.getMakePriceCacheKey(payload);
+
     this.flightService.makePriceRequest(payload).subscribe({
       next: (response) => {
         // Detect if API returned failure or onward is null (e.g. {"data": {"onward": null}})
@@ -1475,6 +1583,8 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
           (response && 'onward' in response && (response.onward === null || (response.onward === undefined && !response.FareQuote_Response)));
 
         if (isFailed) {
+          this.flightService.clearMakePriceCache();
+          this.stopPriceLockTimer();
           const rawMsg = response?.message;
           const msg = (!rawMsg || rawMsg.toLowerCase().includes('data fetched') || rawMsg.toLowerCase().includes('success'))
             ? 'Session expired. Search again.'
@@ -1483,81 +1593,121 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
           return;
         }
 
-        const officialKeys = this.flightService.extractMakePriceKeys(response);
-        if (officialKeys?.traceId) {
-          this.flightService.setMakePriceKeys(officialKeys);
-          const currentGen = this.generatedKeys() || {};
-          const uapiPaxKeys = officialKeys.passengerKeys || [];
-
-          const updatedKeys = {
-            ...currentGen,
-            traceId: officialKeys.traceId,
-            onwardKey: officialKeys.key !== undefined ? officialKeys.key : currentGen.onwardKey,
-            bookingKey: officialKeys.key || officialKeys.traceId || currentGen.bookingKey,
-            isLCC: officialKeys.isLCC,
-            passengerKeys: uapiPaxKeys.length > 0 ? uapiPaxKeys : currentGen.passengerKeys
-          };
-          this.generatedKeys.set(updatedKeys);
-
-          if (uapiPaxKeys.length > 0) {
-            this.passengersArray.controls.forEach((ctrl, idx) => {
-              if (uapiPaxKeys[idx]) {
-                ctrl.patchValue({ passengerKey: uapiPaxKeys[idx] });
-              }
-            });
-            this.updateSsrPayloadWithCurrentPassengers();
-          }
-
-          const currentPayload = this.ssrPayload();
-          if (currentPayload && currentPayload.onwardKeys) {
-            const updatedPayload: FlightSsrPayload = {
-              ...currentPayload,
-              onwardKeys: {
-                ...currentPayload.onwardKeys,
-                traceId: officialKeys.traceId,
-                key: officialKeys.key !== undefined ? officialKeys.key : currentPayload.onwardKeys.key,
-                isLCC: officialKeys.isLCC,
-                source_type: this.isOnwardUapi() ? 'Uapi' : 'Tbo'
-              }
-            };
-            this.ssrPayload.set(updatedPayload);
-            this.flightService.setSsrPayload(updatedPayload);
-          }
-        }
-        const onward = response?.onward || response?.data?.onward || response;
-        const fq = onward?.FareQuote_Response || response?.FareQuote_Response;
-        const segList = fq?.Results?.Segments?.[0];
-        const firstSeg = Array.isArray(segList) ? segList[0] : null;
-        const lastSeg = Array.isArray(segList) && segList.length > 0 ? segList[segList.length - 1] : firstSeg;
-        const currentFlight = this.flight();
-
-        if (currentFlight && firstSeg) {
-          const responseOrigin = firstSeg?.Origin?.Airport?.AirportCode;
-          const responseDest = lastSeg?.Destination?.Airport?.AirportCode;
-          const currentOrigin = currentFlight?.segments[0]?.departureAirport?.code;
-          const currentDest = currentFlight?.segments[currentFlight.segments.length - 1]?.arrivalAirport?.code;
-
-          const isMatchingRoute = !responseOrigin || !currentOrigin ||
-            (responseOrigin.toUpperCase() === currentOrigin.toUpperCase() &&
-             responseDest?.toUpperCase() === currentDest?.toUpperCase());
-
-          if (isMatchingRoute) {
-            if (firstSeg.Airline?.AirlineName) currentFlight.segments[0].airlineName = firstSeg.Airline.AirlineName;
-            if (firstSeg.Airline?.FlightNumber) {
-              const code = firstSeg.Airline.AirlineCode || '';
-              currentFlight.segments[0].flightNumber = `${code} ${firstSeg.Airline.FlightNumber}`.trim();
-            }
-            if (firstSeg.Craft) currentFlight.segments[0].aircraft = `Airbus A${firstSeg.Craft}`;
-            if (firstSeg.Baggage) currentFlight.baggageAllowance.checkIn = firstSeg.Baggage;
-            if (firstSeg.CabinBaggage) currentFlight.baggageAllowance.cabin = firstSeg.CabinBaggage;
-            this.flight.set({ ...currentFlight });
-          }
-        }
+        const expiresAt = this.flightService.saveMakePriceCache(cacheKey, response);
+        this.applyMakePriceSuccessResponse(response);
+        this.startPriceLockTimer(expiresAt);
       },
       error: () => {
+        this.flightService.clearMakePriceCache();
+        this.stopPriceLockTimer();
         this.triggerFareFailedModal('Session expired. Search again.');
       }
     });
+  }
+
+  private getMakePriceCacheKey(payload: FlightSsrPayload): string {
+    const qParams = this.route.snapshot.queryParamMap;
+    return this.flightService.buildMakePriceCacheKey(
+      payload,
+      this.flightId(),
+      qParams.get('returnFlightId') || undefined,
+      qParams.get('fareClass') || undefined
+    );
+  }
+
+  private startPriceLockTimer(expiresAt: number): void {
+    this.stopPriceLockTimer();
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      this.priceLockRemainingSeconds.set(remaining);
+      if (remaining <= 0) {
+        this.flightService.clearMakePriceCache();
+        this.stopPriceLockTimer();
+      }
+    };
+
+    updateRemaining();
+    this.priceTimerInterval = setInterval(updateRemaining, 1000);
+  }
+
+  private stopPriceLockTimer(): void {
+    if (this.priceTimerInterval) {
+      clearInterval(this.priceTimerInterval);
+      this.priceTimerInterval = null;
+    }
+  }
+
+  private applyMakePriceSuccessResponse(response: any): void {
+    const officialKeys = this.flightService.extractMakePriceKeys(response);
+    if (officialKeys?.traceId) {
+      this.flightService.setMakePriceKeys(officialKeys);
+      const currentGen = this.generatedKeys() || {};
+      const uapiPaxKeys = officialKeys.passengerKeys || [];
+
+      const updatedKeys = {
+        ...currentGen,
+        traceId: officialKeys.traceId,
+        onwardKey: officialKeys.key !== undefined ? officialKeys.key : currentGen.onwardKey,
+        bookingKey: officialKeys.key || officialKeys.traceId || currentGen.bookingKey,
+        isLCC: officialKeys.isLCC,
+        passengerKeys: uapiPaxKeys.length > 0 ? uapiPaxKeys : currentGen.passengerKeys
+      };
+      this.generatedKeys.set(updatedKeys);
+
+      if (uapiPaxKeys.length > 0) {
+        this.passengersArray.controls.forEach((ctrl, idx) => {
+          if (uapiPaxKeys[idx]) {
+            ctrl.patchValue({ passengerKey: uapiPaxKeys[idx] });
+          }
+        });
+        this.updateSsrPayloadWithCurrentPassengers();
+      }
+
+      const currentPayload = this.ssrPayload();
+      if (currentPayload && currentPayload.onwardKeys) {
+        const updatedPayload: FlightSsrPayload = {
+          ...currentPayload,
+          onwardKeys: {
+            ...currentPayload.onwardKeys,
+            traceId: officialKeys.traceId,
+            key: officialKeys.key !== undefined ? officialKeys.key : currentPayload.onwardKeys.key,
+            isLCC: officialKeys.isLCC,
+            source_type: this.isOnwardUapi() ? 'Uapi' : 'Tbo'
+          }
+        };
+        this.ssrPayload.set(updatedPayload);
+        this.flightService.setSsrPayload(updatedPayload);
+      }
+    }
+    const onward = response?.onward || response?.data?.onward || response;
+    const fq = onward?.FareQuote_Response || response?.FareQuote_Response;
+    const segList = fq?.Results?.Segments?.[0];
+    const firstSeg = Array.isArray(segList) ? segList[0] : null;
+    const lastSeg = Array.isArray(segList) && segList.length > 0 ? segList[segList.length - 1] : firstSeg;
+    const currentFlight = this.flight();
+
+    if (currentFlight && firstSeg) {
+      const responseOrigin = firstSeg?.Origin?.Airport?.AirportCode;
+      const responseDest = lastSeg?.Destination?.Airport?.AirportCode;
+      const currentOrigin = currentFlight?.segments[0]?.departureAirport?.code;
+      const currentDest = currentFlight?.segments[currentFlight.segments.length - 1]?.arrivalAirport?.code;
+
+      const isMatchingRoute = !responseOrigin || !currentOrigin ||
+        (responseOrigin.toUpperCase() === currentOrigin.toUpperCase() &&
+         responseDest?.toUpperCase() === currentDest?.toUpperCase());
+
+      if (isMatchingRoute) {
+        if (firstSeg.Airline?.AirlineName) currentFlight.segments[0].airlineName = firstSeg.Airline.AirlineName;
+        if (firstSeg.Airline?.FlightNumber) {
+          const code = firstSeg.Airline.AirlineCode || '';
+          currentFlight.segments[0].flightNumber = `${code} ${firstSeg.Airline.FlightNumber}`.trim();
+        }
+        if (firstSeg.Craft) currentFlight.segments[0].aircraft = `Airbus A${firstSeg.Craft}`;
+        if (firstSeg.Baggage) currentFlight.baggageAllowance.checkIn = firstSeg.Baggage;
+        if (firstSeg.CabinBaggage) currentFlight.baggageAllowance.cabin = firstSeg.CabinBaggage;
+        this.flight.set({ ...currentFlight });
+      }
+    }
   }
 
   triggerFareFailedModal(message?: string): void {
@@ -1591,22 +1741,8 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       this.redirectTimer = null;
     }
     this.showFareFailedModal.set(false);
-
-    const qParams = this.route.snapshot.queryParamMap;
-    const origin = qParams.get('origin') || this.flight()?.segments[0]?.departureAirport?.code || 'DEL';
-    const dest = qParams.get('dest') || this.flight()?.segments[this.flight()!.segments.length - 1]?.arrivalAirport?.code || 'BOM';
-    const depDate = qParams.get('depDate') || '2026-11-10';
-
     this.router.navigate(['/flights/results'], {
-      queryParams: {
-        origin,
-        dest,
-        depDate,
-        trip: qParams.get('trip') || 'ONE_WAY',
-        adults: qParams.get('adults') || 1,
-        cabin: qParams.get('cabin') || 'ECONOMY',
-        fare: qParams.get('fare') || 'REGULAR'
-      }
+      queryParams: this.getCurrentSearchQueryParams()
     });
   }
 
@@ -1616,10 +1752,58 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       this.redirectTimer = null;
     }
     this.showFareFailedModal.set(false);
-    this.router.navigate(['/flights/search']);
+    this.router.navigate(['/flights/search'], {
+      queryParams: this.getCurrentSearchQueryParams()
+    });
+  }
+
+  private getCurrentSearchQueryParams(): Record<string, string | number | undefined> {
+    const qParams = this.route.snapshot.queryParamMap;
+    const ssr = this.ssrPayload() || this.flightService.getSsrPayload();
+    const fl = this.flight();
+    const todayIso = new Date().toISOString().split('T')[0];
+
+    const origin =
+      qParams.get('origin') ||
+      ssr?.onwardKeys?.origin ||
+      fl?.segments?.[0]?.departureAirport?.code ||
+      'DEL';
+    const dest =
+      qParams.get('dest') ||
+      ssr?.onwardKeys?.destination ||
+      fl?.segments?.[fl.segments.length - 1]?.arrivalAirport?.code ||
+      'BOM';
+    const depDate = qParams.get('depDate') || fl?.segments?.[0]?.departureTime?.split('T')?.[0] || todayIso;
+    const retDate =
+      qParams.get('retDate') ||
+      this.returnFlight()?.segments?.[0]?.departureTime?.split('T')?.[0] ||
+      undefined;
+    const trip = qParams.get('trip') || (retDate || this.returnFlight() ? 'ROUND_TRIP' : 'ONE_WAY');
+
+    const paxList = this.passengersList();
+    const adultsCount = qParams.get('adults')
+      || (paxList.length > 0 ? paxList.filter(p => p.type === 'ADULT').length || 1 : 1);
+    const childrenCount = qParams.get('children')
+      || (paxList.filter(p => p.type === 'CHILD').length || undefined);
+    const infantsCount = qParams.get('infants')
+      || (paxList.filter(p => p.type === 'INFANT').length || undefined);
+
+    return {
+      origin,
+      dest,
+      depDate,
+      retDate: trip === 'ROUND_TRIP' && retDate ? retDate : undefined,
+      trip,
+      adults: adultsCount,
+      children: childrenCount,
+      infants: infantsCount,
+      cabin: qParams.get('cabin') || 'Economy',
+      fare: (qParams.get('fare') || 'regular').toLowerCase()
+    };
   }
 
   ngOnDestroy(): void {
+    this.stopPriceLockTimer();
     if (this.redirectTimer) {
       clearInterval(this.redirectTimer);
       this.redirectTimer = null;
@@ -2058,12 +2242,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       case 'meals':
         this.goToNextAddonTab('baggage');
         break;
-      case 'services':
-        this.goToNextAddonTab('meals');
-        break;
       case 'rules':
       default:
-        this.goToNextAddonTab('services');
+        this.goToNextAddonTab('meals');
         break;
     }
   }
@@ -2084,9 +2265,6 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         this.goToNextAddonTab('meals');
         break;
       case 'meals':
-        this.goToNextAddonTab('services');
-        break;
-      case 'services':
         this.goToNextAddonTab('rules');
         break;
       case 'rules':
@@ -2104,8 +2282,6 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       case 'baggage':
         return 'Continue to Meals';
       case 'meals':
-        return 'Continue to Priority Services';
-      case 'services':
         return 'Continue to Fare Rules';
       case 'rules':
       default:
@@ -2121,8 +2297,6 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       case 'baggage':
         return 'NEXT: MEALS';
       case 'meals':
-        return 'NEXT: SERVICES';
-      case 'services':
         return 'NEXT: FARE RULES';
       case 'rules':
       default:
@@ -2140,8 +2314,6 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       case 'baggage':
         return 'Proceed to In-flight Dining (Meals)';
       case 'meals':
-        return 'Proceed to Priority Services';
-      case 'services':
         return 'Proceed to Airline Fare Rules';
       case 'rules':
       default:
@@ -2158,11 +2330,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         return 'Back to Review Itinerary';
       case 'meals':
         return 'Back to Excess Baggage';
-      case 'services':
-        return 'Back to In-flight Meals';
       case 'rules':
       default:
-        return 'Back to Priority Services';
+        return 'Back to In-flight Meals';
     }
   }
 
@@ -2175,11 +2345,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         return 'Itinerary';
       case 'meals':
         return 'Baggage';
-      case 'services':
-        return 'Meals';
       case 'rules':
       default:
-        return 'Services';
+        return 'Meals';
     }
   }
 
@@ -2192,11 +2360,9 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         return 'Back to Review Itinerary & Travellers';
       case 'meals':
         return 'Back to Excess Baggage';
-      case 'services':
-        return 'Back to In-flight Meals';
       case 'rules':
       default:
-        return 'Back to Priority Services';
+        return 'Back to In-flight Meals';
     }
   }
 
@@ -2206,8 +2372,6 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
         return 'Step 3 of 5 • Add-ons (Baggage)';
       case 'meals':
         return 'Step 3 of 5 • Add-ons (Meals)';
-      case 'services':
-        return 'Step 3 of 5 • Add-ons (Services)';
       case 'rules':
       default:
         return 'Step 3 of 5 • Add-ons (Fare Rules)';

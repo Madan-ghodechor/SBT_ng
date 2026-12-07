@@ -46,24 +46,29 @@ export class BookingFinalComponent implements OnInit {
   readonly pnr = computed(() => {
     const raw = this.rawData();
     const nested = this.nestedData();
-    return raw?.PNR || raw?.universallocatorCode || nested?.PNR || raw?.locatorCode?.UniversalLocatorCode || 'F42L7Y';
+    return raw?.PNR || raw?.universallocatorCode || nested?.PNR || raw?.locatorCode?.UniversalLocatorCode || '';
   });
 
   readonly bookingId = computed(() => {
     const raw = this.rawData();
     const nested = this.nestedData();
-    return nested?.BookingId || raw?.BookingId || raw?.bookingId || 2231807;
+    return nested?.BookingId || raw?.BookingId || raw?.bookingId || '';
   });
 
   readonly reservationStatus = computed(() => {
     const raw = this.rawData();
     const nested = this.nestedData();
-    return raw?.reservationStatus || nested?.Status === 5 ? 'Confirmed' : (nested?.Status || 'Confirmed');
+    if (raw?.reservationStatus) return raw.reservationStatus;
+    if (nested?.Status === 5) return 'Confirmed';
+    return nested?.Status || 'Confirmed';
   });
 
   readonly portalUsed = computed(() => {
     const raw = this.rawData();
-    return raw?.portal_used || (raw?.source_type ? raw.source_type : 'TBO');
+    const val = String(raw?.portal_used || raw?.source_type || '').trim();
+    if (!val || val.toUpperCase() === 'TB' || val.toUpperCase() === 'TBO') return 'TBO';
+    if (val.toUpperCase() === 'UAPI') return 'UAPI';
+    return val;
   });
 
   readonly flightDetailsList = computed(() => {
@@ -73,22 +78,30 @@ export class BookingFinalComponent implements OnInit {
     }
     const segments = this.nestedData()?.Segments;
     if (Array.isArray(segments) && segments.length > 0) {
-      return segments.map((s: any) => ({
-        flight: s?.Airline?.AirlineName || 'Airline',
-        flight_no: `${s?.Airline?.AirlineCode || ''} ${s?.Airline?.FlightNumber || ''}`.trim(),
-        carrier: s?.Airline?.AirlineCode || 'SG',
-        from_city: `${s?.Origin?.Airport?.CityName || s?.Origin?.Airport?.AirportCode} (${s?.Origin?.Airport?.AirportCode}) Terminal ${s?.Origin?.Airport?.Terminal || ''}`,
-        to_city: `${s?.Destination?.Airport?.CityName || s?.Destination?.Airport?.AirportCode} (${s?.Destination?.Airport?.AirportCode}) Terminal ${s?.Destination?.Airport?.Terminal || ''}`,
-        departure_datetime: s?.Origin?.DepTime,
-        arrival_datetime: s?.Destination?.ArrTime,
-        FlightTime: String(s?.Duration || 140),
-        TravelTime: String(s?.Duration || 140),
-        CabinClass: s?.CabinClass === 2 ? 'Economy' : 'Economy',
-        checked_bg: s?.Baggage || '15 KG',
-        cabin_bg: s?.CabinBaggage || '7 KG',
-        seat_type: 'Economy',
-        Passengers: []
-      }));
+      return segments.map((s: any) => {
+        const origCode = s?.Origin?.Airport?.AirportCode || '';
+        const origCity = s?.Origin?.Airport?.CityName || origCode;
+        const origTerm = s?.Origin?.Airport?.Terminal ? ` · T${s.Origin.Airport.Terminal}` : '';
+        const destCode = s?.Destination?.Airport?.AirportCode || '';
+        const destCity = s?.Destination?.Airport?.CityName || destCode;
+        const destTerm = s?.Destination?.Airport?.Terminal ? ` · T${s.Destination.Airport.Terminal}` : '';
+        return {
+          flight: s?.Airline?.AirlineName || 'Airline',
+          flight_no: `${s?.Airline?.AirlineCode || ''} ${s?.Airline?.FlightNumber || ''}`.trim(),
+          carrier: s?.Airline?.AirlineCode || 'SG',
+          from_city: `${origCity} (${origCode})${origTerm}`,
+          to_city: `${destCity} (${destCode})${destTerm}`,
+          departure_datetime: s?.Origin?.DepTime,
+          arrival_datetime: s?.Destination?.ArrTime,
+          FlightTime: String(s?.Duration || 140),
+          TravelTime: String(s?.Duration || 140),
+          CabinClass: s?.CabinClass === 2 ? 'Economy' : 'Economy',
+          checked_bg: s?.Baggage || '15 KG',
+          cabin_bg: s?.CabinBaggage || '7 KG',
+          seat_type: 'Economy',
+          Passengers: []
+        };
+      });
     }
     return [];
   });
@@ -129,13 +142,19 @@ export class BookingFinalComponent implements OnInit {
     const nested = this.nestedData();
     const fare = nested?.Fare || raw?.fareDetails || {};
 
-    const baseFare = fare?.BaseFare || raw?.fareDetails?.total_ex_tax_fees || 3257;
-    const tax = fare?.Tax || raw?.fareDetails?.tax_and_fees || 1015;
-    const extraBaggage = fare?.TotalBaggageCharges || raw?.extra_baggage_charges || 0;
-    const mealCharges = fare?.TotalMealCharges || raw?.meal_charges || 0;
-    const seatCharges = fare?.TotalSeatCharges || raw?.seat_charges || 0;
-    const otherCharges = fare?.OtherCharges || raw?.fareDetails?.OtherCharges || 1.77;
-    const publishedFare = fare?.PublishedFare || nested?.InvoiceAmount || raw?.fareDetails?.total || (baseFare + tax + extraBaggage + mealCharges + seatCharges + otherCharges);
+    const baseFare = Number(fare?.BaseFare ?? raw?.fareDetails?.total_ex_tax_fees ?? 0);
+    const tax = Number(fare?.Tax ?? raw?.fareDetails?.tax_and_fees ?? 0);
+    const extraBaggage = Number(fare?.TotalBaggageCharges ?? raw?.extra_baggage_charges ?? 0);
+    const mealCharges = Number(fare?.TotalMealCharges ?? raw?.meal_charges ?? 0);
+    const seatCharges = Number(fare?.TotalSeatCharges ?? raw?.seat_charges ?? 0);
+    const otherCharges = Number(fare?.OtherCharges ?? raw?.fareDetails?.OtherCharges ?? 0);
+    const discount = Number(fare?.Discount ?? raw?.discount ?? 0);
+    const publishedFare = Number(
+      fare?.PublishedFare ?? nested?.InvoiceAmount ?? raw?.fareDetails?.total ?? (baseFare + tax + extraBaggage + mealCharges + seatCharges + otherCharges - discount)
+    );
+    const taxBreakup: { key: string; value: number }[] = Array.isArray(fare?.TaxBreakup)
+      ? fare.TaxBreakup.filter((t: any) => t?.key && String(t.key).toLowerCase() !== 'totaltax')
+      : [];
 
     return {
       baseFare,
@@ -144,9 +163,23 @@ export class BookingFinalComponent implements OnInit {
       mealCharges,
       seatCharges,
       otherCharges,
+      discount,
       publishedFare,
+      taxBreakup,
       currency: fare?.Currency || 'INR'
     };
+  });
+
+  readonly fareRulesList = computed<{ origin: string; destination: string; detail: string }[]>(() => {
+    const rules = this.nestedData()?.FareRules;
+    if (!Array.isArray(rules)) return [];
+    return rules
+      .filter((r: any) => r?.FareRuleDetail)
+      .map((r: any) => ({
+        origin: r.Origin || '',
+        destination: r.Destination || '',
+        detail: String(r.FareRuleDetail).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+      }));
   });
 
   readonly invoiceData = computed(() => {
@@ -297,6 +330,57 @@ export class BookingFinalComponent implements OnInit {
     if (typeof window !== 'undefined') {
       window.print();
     }
+  }
+
+  formatDuration(mins: string | number): string {
+    const total = Number(mins) || 0;
+    if (total <= 0) return '—';
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+  }
+
+  getPaxSeatSummary(pax: any): { text: string; price: number; assigned: boolean } {
+    const seats: any[] = Array.isArray(pax?.SeatDynamic) && pax.SeatDynamic.length > 0
+      ? pax.SeatDynamic
+      : (Array.isArray(pax?.OptionalServices)
+        ? pax.OptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('seat'))
+        : []);
+    const valid = seats.filter(s => (s?.Code || s?.Seat || s?.SeatCode) && !String(s?.Code || '').toLowerCase().includes('noseat'));
+    if (valid.length === 0) {
+      const segSeat = pax?.SegmentAdditionalInfo?.[0]?.Seat;
+      if (segSeat) return { text: segSeat, price: 0, assigned: true };
+      return { text: 'Auto-Allocated', price: 0, assigned: false };
+    }
+    const codes = valid.map(s => s.Code || s.Seat || s.SeatCode).join(', ');
+    const price = valid.reduce((sum, s) => sum + (Number(s?.Price || 0) || 0), 0);
+    return { text: codes, price, assigned: true };
+  }
+
+  getPaxBaggageSummary(pax: any): { text: string; price: number; assigned: boolean } {
+    const bags: any[] = Array.isArray(pax?.Baggage) && pax.Baggage.length > 0
+      ? pax.Baggage
+      : (Array.isArray(pax?.OptionalServices)
+        ? pax.OptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('bag'))
+        : []);
+    const valid = bags.filter(b => Number(b?.Weight || 0) > 0);
+    if (valid.length === 0) return { text: 'Standard Included', price: 0, assigned: false };
+    const text = valid.map(b => `${b.Weight} kg (${b.Code})`).join(', ');
+    const price = valid.reduce((sum, b) => sum + (Number(b?.Price || 0) || 0), 0);
+    return { text, price, assigned: true };
+  }
+
+  getPaxMealSummary(pax: any): { text: string; price: number; assigned: boolean } {
+    const meals: any[] = Array.isArray(pax?.MealDynamic) && pax.MealDynamic.length > 0
+      ? pax.MealDynamic
+      : (Array.isArray(pax?.OptionalServices)
+        ? pax.OptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('meal'))
+        : []);
+    const valid = meals.filter(m => m?.Code && String(m.Code).toLowerCase() !== 'nomeal');
+    if (valid.length === 0) return { text: 'No Meal Selected', price: 0, assigned: false };
+    const text = valid.map(m => m.AirlineDescription || m.Description || m.Code).join(', ');
+    const price = valid.reduce((sum, m) => sum + (Number(m?.Price || 0) || 0), 0);
+    return { text, price, assigned: true };
   }
 
   goToSearch(): void {

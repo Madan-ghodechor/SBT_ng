@@ -41,13 +41,19 @@ export interface UapiSegmentMeta {
 
 export function parseUapiPrice(seat: any): { price: number; currency: string } {
   if (!seat) return { price: 0, currency: 'INR' };
-  if (typeof seat.Price === 'number' && !isNaN(seat.Price)) return { price: seat.Price, currency: seat.Currency || 'INR' };
-  if (typeof seat.price === 'number' && !isNaN(seat.price)) return { price: seat.price, currency: seat.currency || seat.Currency || 'INR' };
+  if (typeof seat.Price === 'number' && !isNaN(seat.Price) && seat.Price > 0) {
+    return { price: seat.Price, currency: seat.Currency || 'INR' };
+  }
+  if (typeof seat.price === 'number' && !isNaN(seat.price) && seat.price > 0) {
+    return { price: seat.price, currency: seat.currency || seat.Currency || 'INR' };
+  }
 
-  const rawStr = String(seat.TotalPrice || seat.BasePrice || seat.price || seat.Price || '0').trim();
+  const rawStr = String(
+    seat.TotalPrice || seat.ApproximateTotalPrice || seat.BasePrice || seat.Amount || seat.SeatPrice || seat.seatPrice || seat.price || seat.Price || '0'
+  ).replace(/,/g, '').trim();
   const match = rawStr.match(/([A-Za-z]+)?\s*([0-9]+(?:\.[0-9]+)?)/);
   if (match) {
-    const currency = match[1] || 'INR';
+    const currency = match[1] || seat.Currency || seat.currency || 'INR';
     const price = parseFloat(match[2]) || 0;
     return { price, currency };
   }
@@ -115,16 +121,43 @@ export class UapiSeatMapComponent {
   });
 
   /**
+   * Resolves the traveller-specific entry from UAPI `data.Rows[]` for a given passenger index.
+   * Each entry in `data.Rows` corresponds to a passenger (matched by key/ref or index).
+   */
+  private getTravellerRowEntry(rawRows: any[], paxIdx: number): any | null {
+    if (!Array.isArray(rawRows) || rawRows.length === 0) return null;
+
+    const pax = this.passengers()[paxIdx];
+    const paxKey = pax?.key || pax?.BookingTravelerRef || pax?.Key || '';
+    if (paxKey) {
+      const matched = rawRows.find(
+        (r: any) =>
+          (r?.Key === paxKey || r?.BookingTravelerRef === paxKey || r?.TravellerRef === paxKey) &&
+          Array.isArray(r?.Segments) &&
+          r.Segments.length > 0
+      );
+      if (matched) return matched;
+    }
+
+    const byIndex = rawRows[paxIdx];
+    if (byIndex && Array.isArray(byIndex.Segments) && byIndex.Segments.length > 0) {
+      return byIndex;
+    }
+
+    return rawRows.find((r: any) => Array.isArray(r?.Segments) && r.Segments.length > 0) || null;
+  }
+
+  /**
    * Multi-sector Flight Segments list extracted from:
-   * data?.onwards?.seatsData?.Rows[]?.Segments[]
+   * data?.onwards?.seatsData?.Rows[activePassengerIndex]?.Segments[]
    */
   readonly segmentsList = computed<UapiSegmentMeta[]>(() => {
     const data = this.uapiSeatsData();
     if (!data) return [];
 
     const rawRows = Array.isArray(data.Rows) ? data.Rows : (data.Rows ? [data.Rows] : []);
-    const firstTravellerWithSegs = rawRows.find((r: any) => Array.isArray(r?.Segments) && r.Segments.length > 0);
-    const segs: any[] = firstTravellerWithSegs?.Segments
+    const travellerEntry = this.getTravellerRowEntry(rawRows, this.activePassengerIndex());
+    const segs: any[] = travellerEntry?.Segments
       || (Array.isArray(data.Segments) ? data.Segments : []);
 
     const flightSegments: any[] = (this.flightMeta() as any)?.segments || [];
@@ -214,8 +247,8 @@ export class UapiSeatMapComponent {
 
     const segIdx = this.activeSegmentIndex();
     const rawRows = Array.isArray(data.Rows) ? data.Rows : (data.Rows ? [data.Rows] : []);
-    const firstTravellerWithSegs = rawRows.find((r: any) => Array.isArray(r?.Segments) && r.Segments.length > 0);
-    const segs: any[] = firstTravellerWithSegs?.Segments
+    const travellerEntry = this.getTravellerRowEntry(rawRows, this.activePassengerIndex());
+    const segs: any[] = travellerEntry?.Segments
       || (Array.isArray(data.Segments) ? data.Segments : []);
 
     const targetSegment = segs[segIdx] || segs[0];
@@ -281,8 +314,8 @@ export class UapiSeatMapComponent {
 
     const segIdx = this.activeSegmentIndex();
     const rawRows = Array.isArray(data.Rows) ? data.Rows : (data.Rows ? [data.Rows] : []);
-    const firstTravellerWithSegs = rawRows.find((r: any) => Array.isArray(r?.Segments) && r.Segments.length > 0);
-    const segs: any[] = firstTravellerWithSegs?.Segments
+    const travellerEntry = this.getTravellerRowEntry(rawRows, this.activePassengerIndex());
+    const segs: any[] = travellerEntry?.Segments
       || (Array.isArray(data.Segments) ? data.Segments : []);
 
     const targetSegment = segs[segIdx] || segs[0] || null;
@@ -448,6 +481,14 @@ export class UapiSeatMapComponent {
   setActiveSegment(index: number): void {
     if (index >= 0 && index < this.segmentsList().length) {
       this.activeSegmentIndex.set(index);
+      // Auto-focus first passenger without a seat on this segment (matches TBO)
+      const paxCount = this.passengers().length;
+      for (let p = 0; p < paxCount; p++) {
+        if (!this.getPassengerSeat(p, index)) {
+          this.activePassengerIndex.set(p);
+          break;
+        }
+      }
     }
   }
 
@@ -545,8 +586,26 @@ export class UapiSeatMapComponent {
     return !!seatCode && seatCode === normTarget;
   }
 
+  isSeatSelectedByOther(code: string): boolean {
+    const check = this.isSeatAssignedToAny(code, this.activeSegmentIndex());
+    return check.assigned && check.passengerIndex !== this.activePassengerIndex();
+  }
+
+  readonly hasActivePaxSelectedOnSegment = computed<boolean>(() => {
+    return !!this.getPassengerSeat(this.activePassengerIndex(), this.activeSegmentIndex());
+  });
+
+  isSeatDisabledForActivePax(slot: ProcessedUapiSlot | null): boolean {
+    if (!slot || !slot.isAvailable || slot.isOccupied || slot.isBlocked) return true;
+    if (this.isSeatSelectedByOther(slot.code)) return true;
+    if (this.hasActivePaxSelectedOnSegment() && !this.isSeatSelectedByActive(slot.code)) {
+      return true;
+    }
+    return false;
+  }
+
   selectSeat(slot: ProcessedUapiSlot | null): void {
-    if (!slot || !slot.isAvailable || slot.isOccupied || slot.isBlocked) return;
+    if (!slot || this.isSeatDisabledForActivePax(slot)) return;
 
     const sIdx = this.activeSegmentIndex();
     const pIdx = this.activePassengerIndex();
@@ -560,27 +619,21 @@ export class UapiSeatMapComponent {
       // Deselect if already selected by this passenger on this segment
       currentAssignments[compositeKey] = null;
       if (sIdx === 0) currentAssignments[pIdx] = null;
+      this.assignedSeats.set(currentAssignments);
     } else {
-      if (check.assigned) {
-        // Remove from the other passenger on this segment
-        currentAssignments[`${sIdx}_${check.passengerIndex}`] = null;
-        if (sIdx === 0) currentAssignments[check.passengerIndex] = null;
-      }
       currentAssignments[compositeKey] = seat;
       if (sIdx === 0) currentAssignments[pIdx] = seat;
+      this.assignedSeats.set(currentAssignments);
 
-      // Auto-advance to next passenger without a seat on this segment
+      // Auto-advance focus to the next passenger without a seat on this segment (matches TBO)
       const totalPax = this.passengers().length;
       for (let i = 0; i < totalPax; i++) {
-        const nextSeat = currentAssignments[`${sIdx}_${i}`] || (sIdx === 0 ? currentAssignments[i] : null);
-        if (!nextSeat) {
+        if (!this.getPassengerSeat(i, sIdx)) {
           this.activePassengerIndex.set(i);
           break;
         }
       }
     }
-
-    this.assignedSeats.set(currentAssignments);
 
     this.seatSelectionChanged.emit({
       passengerIndex: pIdx,
@@ -655,13 +708,18 @@ export class UapiSeatMapComponent {
   getSeatTooltip(slot: ProcessedUapiSlot): string {
     const check = this.isSeatAssignedToAny(slot.code, this.activeSegmentIndex());
     if (check.assigned) {
-      return `Seat ${slot.code} - Assigned to ${check.passengerName}`;
+      return check.passengerIndex === this.activePassengerIndex()
+        ? `Seat ${slot.code} - Assigned to ${check.passengerName} (Click to deselect)`
+        : `Seat ${slot.code} - Already selected by ${check.passengerName} (Blocked)`;
     }
     if (slot.isBlocked) {
       return `Seat ${slot.code} - Blocked by Airline (Not Available)`;
     }
     if (slot.isOccupied || !slot.isAvailable) {
       return `Seat ${slot.code} - Occupied / Unavailable`;
+    }
+    if (this.hasActivePaxSelectedOnSegment()) {
+      return `Seat ${slot.code} - Deselect your current seat on this sector to select another`;
     }
     return `Seat ${slot.code} - ${slot.price > 0 ? (slot.currency || '₹') + ' ' + slot.price : 'FREE'} (Available)`;
   }

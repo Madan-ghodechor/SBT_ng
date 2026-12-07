@@ -1,449 +1,588 @@
 <div class="payments-container">
-  <!-- 5-Step Stepper -->
-  <div class="booking-stepper">
-    <div class="step-item completed">
-      <span class="step-number">✓</span>
-      <span class="step-label">1. Flight Selection</span>
-    </div>
-    <div class="step-divider completed"></div>
-    <div class="step-item completed">
-      <span class="step-number">✓</span>
-      <span class="step-label">2. Review Itinerary</span>
-    </div>
-    <div class="step-divider completed"></div>
-    <div class="step-item completed">
-      <span class="step-number">✓</span>
-      <span class="step-label">3. Add-on Services</span>
-    </div>
-    <div class="step-divider completed"></div>
-    <div class="step-item completed">
-      <span class="step-number">✓</span>
-      <span class="step-label">4. Seat Selection</span>
-    </div>
-    <div class="step-divider active"></div>
-    <div class="step-item active">
-      <span class="step-number">5</span>
-      <span class="step-label">5. Payment</span>
+  <!-- 5-Step Stepper with Prev Button -->
+  <div class="mmt-stepper-wrapper">
+    <button
+      type="button"
+      class="btn-stepper-nav prev"
+      (click)="goBackToSeatSelection()"
+      title="Back to Seat Selection"
+    >
+      <span class="nav-arrow">&larr;</span>
+      <span class="nav-text">Prev</span>
+    </button>
+
+    <div class="booking-stepper">
+      <div class="step-item completed">
+        <span class="step-number">✓</span>
+        <span class="step-label">1. Flight Selection</span>
+      </div>
+      <div class="step-divider completed"></div>
+      <div class="step-item completed">
+        <span class="step-number">✓</span>
+        <span class="step-label">2. Review Itinerary</span>
+      </div>
+      <div class="step-divider completed"></div>
+      <div class="step-item completed">
+        <span class="step-number">✓</span>
+        <span class="step-label">3. Add-on Services</span>
+      </div>
+      <div class="step-divider completed"></div>
+      <div class="step-item completed">
+        <span class="step-number">✓</span>
+        <span class="step-label">4. Seat Selection</span>
+      </div>
+      <div class="step-divider active"></div>
+      <div class="step-item active">
+        <span class="step-number">5</span>
+        <span class="step-label">5. Payment</span>
+      </div>
     </div>
   </div>
 
-  <!-- Top Action & Navigation Bar -->
-  <div class="payments-header">
-    <div class="header-left">
-      <button type="button" class="btn-back" (click)="goBackToSeatSelection()">
-        ← Back to Seat Selection
+  <!-- Main Consumer Checkout Grid: Payment Methods + Booking Summary -->
+  <div class="payment-checkout-grid">
+    <!-- Left: Payment Methods Box -->
+    <div class="payment-box">
+      <div class="payment-heading-bar">
+        <h3 class="payment-heading">Select Payment Option</h3>
+        <span class="payment-sub-note">Instant confirmation upon payment</span>
+      </div>
+
+      <div class="payment-layout">
+        <div class="payment-tabs-column">
+          <button
+            type="button"
+            class="mode-btn"
+            [class.active]="selectedPaymentMode() === 'UPI'"
+            (click)="selectMode('UPI')"
+          >
+            <svg class="mode-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+              <line x1="12" y1="18" x2="12.01" y2="18"></line>
+            </svg>
+            <div class="mode-text">
+              <strong>UPI</strong>
+              <small>GPay, PhonePe, Paytm</small>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="mode-btn"
+            [class.active]="selectedPaymentMode() === 'CARD'"
+            (click)="selectMode('CARD')"
+          >
+            <svg class="mode-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+              <line x1="1" y1="10" x2="23" y2="10"></line>
+            </svg>
+            <div class="mode-text">
+              <strong>Credit / Debit Cards</strong>
+              <small>Visa, Mastercard, RuPay</small>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            class="mode-btn"
+            [class.active]="selectedPaymentMode() === 'NET_BANKING'"
+            (click)="selectMode('NET_BANKING')"
+          >
+            <svg class="mode-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="22" x2="21" y2="22"></line>
+              <line x1="6" y1="18" x2="6" y2="11"></line>
+              <line x1="10" y1="18" x2="10" y2="11"></line>
+              <line x1="14" y1="18" x2="14" y2="11"></line>
+              <line x1="18" y1="18" x2="18" y2="11"></line>
+              <polygon points="12 2 20 7 4 7"></polygon>
+            </svg>
+            <div class="mode-text">
+              <strong>Net Banking</strong>
+              <small>All major Indian banks</small>
+            </div>
+          </button>
+        </div>
+
+        <div class="payment-form-column">
+          @if (paymentError(); as err) {
+            <div class="payment-error-banner" role="alert">
+              <span>{{ err }}</span>
+            </div>
+          }
+          @if (selectedPaymentMode() === 'UPI') {
+            <div class="form-panel">
+              <h4>Pay via Virtual Payment Address (UPI ID)</h4>
+              <p class="panel-hint">Enter your UPI ID and approve the collect request in your UPI app.</p>
+              <form [formGroup]="upiForm" (ngSubmit)="processPayment()">
+                <div class="form-group">
+                  <label for="upiId">Enter UPI ID</label>
+                  <input id="upiId" type="text" formControlName="upiId" placeholder="e.g. username@okhdfcbank" />
+                </div>
+                <button type="submit" class="btn-pay" [disabled]="upiForm.invalid || isApiCalling()">
+                  @if (isApiCalling()) {
+                    <span class="spinner-small"></span> Processing Booking...
+                  } @else {
+                    PAY {{ totalPayable() | currencyFormat }} &amp; BOOK FLIGHT
+                  }
+                </button>
+              </form>
+            </div>
+          } @else if (selectedPaymentMode() === 'CARD') {
+            <div class="form-panel">
+              <h4>Enter Card Details</h4>
+              <p class="panel-hint">Your card details are encrypted and processed securely.</p>
+              <form [formGroup]="cardForm" (ngSubmit)="processPayment()">
+                <div class="form-group">
+                  <label for="cardNumber">Card Number</label>
+                  <input id="cardNumber" type="text" formControlName="cardNumber" placeholder="16 digit card number" />
+                </div>
+                <div class="form-group">
+                  <label for="cardHolder">Name on Card</label>
+                  <input id="cardHolder" type="text" formControlName="cardHolder" placeholder="Cardholder Name" />
+                </div>
+                <div class="row">
+                  <div class="form-group">
+                    <label for="expiry">Expiry (MM/YY)</label>
+                    <input id="expiry" type="text" formControlName="expiry" placeholder="MM/YY" />
+                  </div>
+                  <div class="form-group">
+                    <label for="cvv">CVV</label>
+                    <input id="cvv" type="password" formControlName="cvv" placeholder="3 digits" />
+                  </div>
+                </div>
+                <button type="submit" class="btn-pay" [disabled]="cardForm.invalid || isApiCalling()">
+                  @if (isApiCalling()) {
+                    <span class="spinner-small"></span> Processing Booking...
+                  } @else {
+                    PAY {{ totalPayable() | currencyFormat }} &amp; BOOK FLIGHT
+                  }
+                </button>
+              </form>
+            </div>
+          } @else {
+            <div class="form-panel">
+              <h4>Select Your Bank</h4>
+              <p class="panel-hint">You will be redirected to your bank's secure portal to complete payment.</p>
+              <div class="banks-grid">
+                @for (bank of ['HDFC Bank', 'ICICI Bank', 'SBI', 'Axis Bank']; track bank) {
+                  <button
+                    type="button"
+                    class="bank-pill"
+                    [class.active]="selectedBank() === bank"
+                    (click)="selectBank(bank)"
+                  >
+                    {{ bank }}
+                  </button>
+                }
+              </div>
+              <button type="button" (click)="processPayment()" class="btn-pay" [disabled]="isApiCalling()">
+                @if (isApiCalling()) {
+                  <span class="spinner-small"></span> Processing Booking...
+                } @else {
+                  PAY {{ totalPayable() | currencyFormat }} &amp; BOOK FLIGHT
+                }
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Shared Booking & Fare Summary Card with Timer -->
+    <div class="payment-sidebar-stack">
+      <app-fare-summary-sidebar
+        title="Booking Summary"
+        [badgeText]="paymentBadgeText()"
+        [flightInfo]="paymentFlightInfo()"
+        [travellersSummary]="paymentTravellersSummary()"
+        [addonSegments]="paymentAddonSegments()"
+        [showFareBreakdown]="false"
+        totalLabel="Total Amount Payable"
+        totalSub="Includes all taxes, fees & selected add-ons"
+        [grandTotal]="totalPayable()"
+      />
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- DEVELOPER MODE TOGGLE & API INSPECTOR (COLLAPSED BY DEFAULT) -->
+  <!-- ============================================================ -->
+  <div class="dev-mode-wrapper">
+    <div class="dev-mode-toggle-bar">
+      <div class="dev-toggle-info">
+        <span class="dev-pill">DEV</span>
+        <span>Developer Mode &bull; API Payloads &amp; Dispatch Inspector</span>
+      </div>
+      <button type="button" class="btn-toggle-dev" (click)="toggleDevMode()">
+        {{ showDevMode() ? 'Hide Dev Mode ▲' : 'Show Dev Mode ▼' }}
       </button>
-      <h2>Complete Payment & Finalize Booking</h2>
-    </div>
-    <div class="header-right">
-      <span class="status-badge ready">
-        <span class="pulse-dot"></span>
-        Payload Ready for Booking API
-      </span>
-    </div>
-  </div>
-
-  <!-- Collected Payload Inspection Card -->
-  <div class="payload-inspection-card">
-    <div class="payload-header">
-      <div class="payload-title-group">
-        <span class="payload-icon">✈️</span>
-        <div>
-          <h3>Collected Flight Booking Payload (API Submission Data)</h3>
-          <p class="payload-subtitle">
-            This payload has been generated from your itinerary, passenger details, baggage/meal add-on selections, and assigned seats.
-          </p>
-        </div>
-      </div>
-      <div class="payload-actions">
-        <button
-          type="button"
-          class="btn-copy"
-          (click)="copyPayloadToClipboard()"
-          [title]="'Copy payload JSON to clipboard'">
-          @if (copiedToClipboard()) {
-            <span class="copied-badge">✓ Copied to Clipboard!</span>
-          } @else {
-            <span>📋 Copy JSON</span>
-          }
-        </button>
-        <button
-          type="button"
-          class="btn-toggle-json"
-          (click)="togglePayloadJson()">
-          {{ showPayloadJson() ? 'Hide Raw JSON' : 'View Raw JSON' }}
-        </button>
-      </div>
     </div>
 
-    @if (bookingPayload()) {
-      <!-- Summary Highlights Grid -->
-      <div class="summary-chips-grid">
-        <div class="summary-chip">
-          <span class="chip-label">Trace ID / Key</span>
-          <span class="chip-val mono">
-            {{ bookingPayload().traceId || bookingPayload().onwardKeys?.TraceId || bookingPayload().key || bookingPayload().onwardKeys?.ResultIndex?.substring(0, 32) || bookingPayload().bookingKey || 'ONWARD' }}
-          </span>
-        </div>
-
-        <div class="summary-chip">
-          <span class="chip-label">Source & Flight</span>
-          <span class="chip-val">
-            @if (bookingPayload().source_type === 'Uapi') {
-              <span>UAPI (Travelport)</span>
-              @if (bookingPayload().Seats_services?.[0]; as firstSeat) {
-                • Seat: {{ firstSeat.Code }}
-              }
-            } @else {
-              @let firstSeat = bookingPayload().onwardKeys?.Passengers?.[0]?.SeatDynamic?.[0];
-              @if (firstSeat) {
-                {{ firstSeat.AirlineCode }} {{ firstSeat.FlightNumber }} ({{ firstSeat.Origin }} → {{ firstSeat.Destination }})
-              } @else {
-                {{ bookingPayload().flightSummary?.airlineCode || 'TBO' }} {{ bookingPayload().flightSummary?.flightNumber || 'Flight' }}
-              }
-            }
-          </span>
-        </div>
-
-        <div class="summary-chip">
-          <span class="chip-label">Passengers ({{ bookingPayload().passengerDetails?.length || bookingPayload().passengers?.length || 0 }})</span>
-          <span class="chip-val">
-            @if (bookingPayload().passengerDetails) {
-              @for (p of bookingPayload().passengerDetails; track p.Key || $index) {
-                <span class="passenger-pill">
-                  {{ p.Prefix }} {{ p.First }} {{ p.Last }}
-                  @let tboSeat = bookingPayload().onwardKeys?.Passengers?.[$index]?.SeatDynamic?.[0]?.Code;
-                  @let uapiSeat = bookingPayload().Seats_services?.[$index]?.Code;
-                  @let seatCode = uapiSeat || tboSeat;
-                  @if (seatCode) {
-                    <strong class="seat-tag">Seat: {{ seatCode }}</strong>
-                  }
-                </span>
-              }
-            } @else {
-              @for (p of bookingPayload().passengers; track p.passengerKey || $index) {
-                <span class="passenger-pill">
-                  {{ p.title }} {{ p.firstName }} {{ p.lastName }}
-                  @if (p.seatNumber) {
-                    <strong class="seat-tag">Seat: {{ p.seatNumber }}</strong>
-                  }
-                </span>
-              }
-            }
-          </span>
-        </div>
-
-        <div class="summary-chip">
-          <span class="chip-label">Selected Add-ons</span>
-          <span class="chip-val">
-            @if (bookingPayload().source_type === 'Uapi') {
-              @if (bookingPayload().Optional_services?.length > 0) {
-                <span class="addon-badge">{{ bookingPayload().Optional_services.length }} UAPI Ancillaries</span>
-              }
-              @if (bookingPayload().Seats_services?.length > 0) {
-                <span class="addon-badge">{{ bookingPayload().Seats_services.length }} Seats Selected</span>
-              }
-              @if (!bookingPayload().Optional_services?.length && !bookingPayload().Seats_services?.length) {
-                <span class="addon-badge">No Add-ons</span>
-              }
-            } @else {
-              @let onwardPax = bookingPayload().onwardKeys?.Passengers;
-              @if (onwardPax) {
-                <span class="addon-badge">TBO Dynamic Add-ons</span>
-              } @else {
-                @let ssr = bookingPayload().ssrSelections;
-                @let bagStatus = (ssr?.baggages | json) !== '{}' ? 'Baggage Assigned' : 'No Baggage';
-                @let mealStatus = (ssr?.meals | json) !== '{}' ? 'Meal Selected' : 'No Meals';
-                <span class="addon-badge">{{ bagStatus }}</span>
-                <span class="addon-badge">{{ mealStatus }}</span>
-              }
-            }
-          </span>
-        </div>
-
-        <div class="summary-chip highlight">
-          <span class="chip-label">Total Amount Payable</span>
-          <span class="chip-val price">{{ totalPayable() | currencyFormat }}</span>
-        </div>
-      </div>
-
-      <!-- Raw JSON Viewer -->
-      @if (showPayloadJson()) {
-        <div class="json-code-wrapper">
-          <div class="json-bar">
-            <span class="json-lang">payload.json</span>
-            <span class="json-hint">Printed to Browser Console (F12)</span>
-          </div>
-          <pre class="json-code"><code>{{ bookingPayloadJson() }}</code></pre>
-        </div>
-      }
-    } @else {
-      <div class="no-payload-notice">
-        <p>⚠️ No booking payload detected in current session. Initializing with default booking draft.</p>
-      </div>
-    }
-  </div>
-
-  <!-- API Booking Action Section (makeFinalPriceRequest) -->
-  <div class="api-booking-section">
-    <div class="api-action-bar">
-      <div class="action-info">
-        <div class="action-title-row">
-          <span class="action-badge">API Dispatch</span>
-          <h4>Execute Booking API Call</h4>
-        </div>
-        <p class="action-desc">
-          Click the button below to open the confirmation modal showing the API Base URL, verify booking details, and dispatch <code>makeFinalPriceRequest</code>.
-        </p>
-        <div class="endpoint-pill">
-          <span class="method-tag">POST</span>
-          <span class="url-text">{{ fullTargetUrl() }}</span>
-        </div>
-      </div>
-
-      <div class="action-buttons">
-        <button
-          type="button"
-          class="btn-trigger-api"
-          (click)="openBookingModal()"
-          [disabled]="!bookingPayload() || isApiCalling()">
-          @if (isApiCalling()) {
-            <span class="spinner-small"></span>
-            <span>Calling makeFinalPriceRequest...</span>
-          } @else {
-            <span>⚡ Call Booking API (makeFinalPriceRequest)</span>
-          }
-        </button>
-      </div>
-    </div>
-
-    <!-- API Response Displayed Below Button -->
-    @if (apiCallStatus() === 'LOADING') {
-      <div class="api-response-loading">
-        <span class="spinner-large"></span>
-        <div class="loading-text">
-          <h5>Dispatching to makeFinalPriceRequest...</h5>
-          <p>Sending booking payload to {{ fullTargetUrl() }}. Waiting for server response...</p>
-        </div>
-      </div>
-    } @else if (apiCallStatus() === 'SUCCESS' || apiCallStatus() === 'ERROR') {
-      <div class="api-response-card" [class.success]="apiCallStatus() === 'SUCCESS'" [class.error]="apiCallStatus() === 'ERROR'">
-        <div class="response-header">
-          <div class="response-title-group">
-            <span class="response-icon">{{ apiCallStatus() === 'SUCCESS' ? '✅' : '❌' }}</span>
-            <div>
-              <h5>
-                API Response: makeFinalPriceRequest
-                <span class="status-code-badge" [class.status-200]="apiCallStatus() === 'SUCCESS'" [class.status-err]="apiCallStatus() === 'ERROR'">
-                  Status {{ apiResponseStatus() || (apiCallStatus() === 'SUCCESS' ? 200 : 500) }}
-                </span>
-              </h5>
-              @if (apiResponseTime()) {
-                <span class="response-timestamp">Executed at {{ apiResponseTime() }}</span>
-              }
+    @if (showDevMode()) {
+      <div class="dev-mode-content">
+        <!-- Collected Payload Inspection Card -->
+        <div class="payload-inspection-card">
+          <div class="payload-header">
+            <div class="payload-title-group">
+              <span class="payload-icon">✈️</span>
+              <div>
+                <h3>Collected Flight Booking Payload (API Submission Data)</h3>
+                <p class="payload-subtitle">
+                  This payload has been generated from your itinerary, passenger details, baggage/meal add-on selections, and assigned seats.
+                </p>
+              </div>
             </div>
-          </div>
-
-          <div class="response-actions">
-            @if (apiCallStatus() === 'SUCCESS') {
+            <div class="payload-actions">
               <button
                 type="button"
-                class="btn-go-final-nav"
-                (click)="goToBookingFinal()">
-                🚀 View Final Booking Page &rarr;
+                class="btn-copy"
+                (click)="copyPayloadToClipboard()"
+                [title]="'Copy payload JSON to clipboard'">
+                @if (copiedToClipboard()) {
+                  <span class="copied-badge">✓ Copied to Clipboard!</span>
+                } @else {
+                  <span>📋 Copy JSON</span>
+                }
               </button>
-            }
-            <button
-              type="button"
-              class="btn-copy-resp"
-              (click)="copyResponseToClipboard()">
-              @if (copiedResponse()) {
-                <span class="copied-pill">✓ Copied!</span>
-              } @else {
-                <span>📋 Copy Response</span>
-              }
-            </button>
-            <button
-              type="button"
-              class="btn-clear-resp"
-              (click)="clearApiResponse()">
-              ✕ Clear
-            </button>
-          </div>
-        </div>
-
-        @if (apiResponseMessage()) {
-          <div class="response-message-banner" [class.success]="apiCallStatus() === 'SUCCESS'" [class.error]="apiCallStatus() === 'ERROR'">
-            <strong>{{ apiCallStatus() === 'SUCCESS' ? 'Success:' : 'Notice / Error:' }}</strong>
-            <span>{{ apiResponseMessage() }}</span>
-          </div>
-        }
-
-        <div class="response-json-wrapper">
-          <div class="response-bar">
-            <span class="response-bar-title">Server Response JSON</span>
-            <span class="response-bar-url">{{ fullTargetUrl() }}</span>
-          </div>
-          <pre class="response-json-code"><code>{{ apiResponseJson() }}</code></pre>
-        </div>
-      </div>
-    }
-  </div>
-
-  <!-- ============================================================ -->
-  <!-- TICKET DATA SECTION (/getTicketData API CALL & RESULTS)       -->
-  <!-- ============================================================ -->
-  <div class="ticket-booking-section">
-    <div class="ticket-action-bar">
-      <div class="ticket-info">
-        <div class="ticket-title-row">
-          <span class="ticket-badge">Step 2: Ticket API</span>
-          <h4>Booking Data &amp; E-Ticket Status (/getTicketData)</h4>
-        </div>
-        <p class="ticket-desc">
-          Called at the end of <code>makeFinalPriceRequest</code> with <code>traceId</code> to fetch and display the official booking &amp; ticket data.
-        </p>
-
-        <div class="ticket-endpoint-row">
-          <div class="endpoint-pill">
-            <span class="method-tag">POST</span>
-            <span class="url-text">{{ fullTicketTargetUrl() }}</span>
-          </div>
-
-          <!-- Trace ID Input & Preset Toolbar -->
-          <div class="trace-input-group">
-            <label for="traceIdInput" class="trace-label">Trace ID:</label>
-            <input
-              id="traceIdInput"
-              type="text"
-              class="trace-input"
-              [ngModel]="traceIdInput()"
-              (ngModelChange)="setTraceIdInput($event)"
-              placeholder="Enter traceId (e.g. d4bcecce-98f1-4f1a-b288-b479167e493f)" />
-
-            <button
-              type="button"
-              class="btn-preset-trace"
-              (click)="fetchTicketData('d4bcecce-98f1-4f1a-b288-b479167e493f')"
-              title="Use sample traceId from API specifications">
-              Sample TraceId
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="ticket-buttons">
-        <button
-          type="button"
-          class="btn-trigger-ticket"
-          (click)="fetchTicketData()"
-          [disabled]="isTicketApiCalling() || !traceIdInput()">
-          @if (isTicketApiCalling()) {
-            <span class="spinner-small"></span>
-            <span>Fetching Ticket Data...</span>
-          } @else {
-            <span>🎫 Call /getTicketData</span>
-          }
-        </button>
-      </div>
-    </div>
-
-    <!-- Ticket API Loading State -->
-    @if (ticketApiCallStatus() === 'LOADING') {
-      <div class="ticket-response-loading">
-        <span class="spinner-large"></span>
-        <div class="loading-text">
-          <h5>Querying /getTicketData...</h5>
-          <p>Fetching real-time ticket confirmation for traceId: <code>{{ ticketPayload()?.traceId || traceIdInput() }}</code></p>
-        </div>
-      </div>
-    }
-
-    <!-- Ticket API Results Display -->
-    @if (ticketApiCallStatus() === 'SUCCESS' || ticketApiCallStatus() === 'ERROR') {
-      <div class="ticket-response-card" [class.success]="ticketApiCallStatus() === 'SUCCESS'" [class.error]="ticketApiCallStatus() === 'ERROR'">
-        <div class="response-header">
-          <div class="response-title-group">
-            <span class="response-icon">{{ ticketApiCallStatus() === 'SUCCESS' ? '🎫' : '❌' }}</span>
-            <div>
-              <h5>
-                Booking Ticket Result: /getTicketData
-                <span class="status-code-badge" [class.status-200]="ticketApiCallStatus() === 'SUCCESS'" [class.status-err]="ticketApiCallStatus() === 'ERROR'">
-                  Status {{ ticketResponseStatus() || (ticketApiCallStatus() === 'SUCCESS' ? 200 : 500) }}
-                </span>
-              </h5>
-              @if (ticketResponseTime()) {
-                <span class="response-timestamp">Fetched at {{ ticketResponseTime() }}</span>
-              }
-            </div>
-          </div>
-
-          <div class="response-actions">
-            @if (ticketApiCallStatus() === 'SUCCESS') {
               <button
                 type="button"
-                class="btn-go-final-nav success-btn"
-                (click)="goToBookingFinal()">
-                🚀 View Full Booking Final Page &rarr;
+                class="btn-toggle-json"
+                (click)="togglePayloadJson()">
+                {{ showPayloadJson() ? 'Hide Raw JSON' : 'View Raw JSON' }}
               </button>
-            }
-            <button
-              type="button"
-              class="btn-copy-resp"
-              (click)="copyTicketResponseToClipboard()">
-              @if (copiedTicketResponse()) {
-                <span class="copied-pill">✓ Copied!</span>
-              } @else {
-                <span>📋 Copy Ticket JSON</span>
-              }
-            </button>
-            <button
-              type="button"
-              class="btn-clear-resp"
-              (click)="clearTicketResponse()">
-              ✕ Clear
-            </button>
+            </div>
           </div>
-        </div>
 
-        @if (ticketResponseMessage()) {
-          <div class="response-message-banner" [class.success]="ticketApiCallStatus() === 'SUCCESS'" [class.error]="ticketApiCallStatus() === 'ERROR'">
-            <strong>{{ ticketApiCallStatus() === 'SUCCESS' ? 'Ticket Status:' : 'Error / Notice:' }}</strong>
-            <span>{{ ticketResponseMessage() }}</span>
-          </div>
-        }
+          @if (bookingPayload()) {
+            <!-- Summary Highlights Grid -->
+            <div class="summary-chips-grid">
+              <div class="summary-chip">
+                <span class="chip-label">Trace ID / Key</span>
+                <span class="chip-val mono">
+                  {{ bookingPayload().traceId || bookingPayload().onwardKeys?.TraceId || bookingPayload().key || bookingPayload().onwardKeys?.ResultIndex?.substring(0, 32) || bookingPayload().bookingKey || 'ONWARD' }}
+                </span>
+              </div>
 
-        <!-- Highlights Grid when ticket response is available -->
-        @if (ticketApiCallStatus() === 'SUCCESS' && ticketSummary(); as summary) {
-          <div class="ticket-summary-banner">
-            <div class="ticket-summary-chip">
-              <span class="chip-label">PNR / Booking Reference</span>
-              <span class="chip-val highlight-pnr">{{ summary.pnr }}</span>
+              <div class="summary-chip">
+                <span class="chip-label">Source &amp; Flight</span>
+                <span class="chip-val">
+                  @if (bookingPayload().source_type === 'Uapi') {
+                    <span>UAPI (Travelport)</span>
+                    @if (bookingPayload().Seats_services?.[0]; as firstSeat) {
+                      • Seat: {{ firstSeat.Code }}
+                    }
+                  } @else {
+                    @let firstSeat = bookingPayload().onwardKeys?.Passengers?.[0]?.SeatDynamic?.[0];
+                    @if (firstSeat) {
+                      {{ firstSeat.AirlineCode }} {{ firstSeat.FlightNumber }} ({{ firstSeat.Origin }} → {{ firstSeat.Destination }})
+                    } @else {
+                      {{ bookingPayload().flightSummary?.airlineCode || 'TBO' }} {{ bookingPayload().flightSummary?.flightNumber || 'Flight' }}
+                    }
+                  }
+                </span>
+              </div>
+
+              <div class="summary-chip">
+                <span class="chip-label">Selected Add-ons</span>
+                <span class="chip-val">
+                  @if (bookingPayload().source_type === 'Uapi') {
+                    @if (bookingPayload().Optional_services?.length > 0) {
+                      <span class="addon-badge">{{ bookingPayload().Optional_services.length }} UAPI Ancillaries</span>
+                    }
+                    @if (bookingPayload().Seats_services?.length > 0) {
+                      <span class="addon-badge">{{ bookingPayload().Seats_services.length }} Seats Selected</span>
+                    }
+                    @if (!bookingPayload().Optional_services?.length && !bookingPayload().Seats_services?.length) {
+                      <span class="addon-badge">No Add-ons</span>
+                    }
+                  } @else {
+                    @let onwardPax = bookingPayload().onwardKeys?.Passengers;
+                    @if (onwardPax) {
+                      <span class="addon-badge">TBO Dynamic Add-ons</span>
+                    } @else {
+                      @let ssr = bookingPayload().ssrSelections;
+                      @let bagStatus = (ssr?.baggages | json) !== '{}' ? 'Baggage Assigned' : 'No Baggage';
+                      @let mealStatus = (ssr?.meals | json) !== '{}' ? 'Meal Selected' : 'No Meals';
+                      <span class="addon-badge">{{ bagStatus }}</span>
+                      <span class="addon-badge">{{ mealStatus }}</span>
+                    }
+                  }
+                </span>
+              </div>
             </div>
-            <div class="ticket-summary-chip">
-              <span class="chip-label">Ticket Status</span>
-              <span class="chip-val status-pill">{{ summary.status }}</span>
-            </div>
-            <div class="ticket-summary-chip">
-              <span class="chip-label">Trace ID</span>
-              <span class="chip-val mono">{{ summary.traceId }}</span>
-            </div>
-            @if (summary.ticketNo) {
-              <div class="ticket-summary-chip">
-                <span class="chip-label">Ticket Number</span>
-                <span class="chip-val mono">{{ summary.ticketNo }}</span>
+
+            <!-- Raw JSON Viewer -->
+            @if (showPayloadJson()) {
+              <div class="json-code-wrapper">
+                <div class="json-bar">
+                  <span class="json-lang">payload.json</span>
+                  <span class="json-hint">Printed to Browser Console (F12)</span>
+                </div>
+                <pre class="json-code"><code>{{ bookingPayloadJson() }}</code></pre>
               </div>
             }
-          </div>
-        }
+          } @else {
+            <div class="no-payload-notice">
+              <p>⚠️ No booking payload detected in current session. Initializing with default booking draft.</p>
+            </div>
+          }
+        </div>
 
-        <!-- Formatted Ticket JSON Output -->
-        <div class="response-json-wrapper">
-          <div class="response-bar">
-            <span class="response-bar-title">Ticket Response JSON (/getTicketData)</span>
-            <span class="response-bar-url">{{ fullTicketTargetUrl() }}</span>
+        <!-- API Booking Action Section (makeFinalPriceRequest) -->
+        <div class="api-booking-section">
+          <div class="api-action-bar">
+            <div class="action-info">
+              <div class="action-title-row">
+                <span class="action-badge">API Dispatch</span>
+                <h4>Execute Booking API Call</h4>
+              </div>
+              <p class="action-desc">
+                Click the button below to open the confirmation modal showing the API Base URL, verify booking details, and dispatch <code>makeFinalPriceRequest</code>.
+              </p>
+              <div class="endpoint-pill">
+                <span class="method-tag">POST</span>
+                <span class="url-text">{{ fullTargetUrl() }}</span>
+              </div>
+            </div>
+
+            <div class="action-buttons">
+              <button
+                type="button"
+                class="btn-trigger-api"
+                (click)="openBookingModal()"
+                [disabled]="!bookingPayload() || isApiCalling()">
+                @if (isApiCalling()) {
+                  <span class="spinner-small"></span>
+                  <span>Calling makeFinalPriceRequest...</span>
+                } @else {
+                  <span>⚡ Call Booking API (makeFinalPriceRequest)</span>
+                }
+              </button>
+            </div>
           </div>
-          <pre class="response-json-code"><code>{{ ticketResponseJson() }}</code></pre>
+
+          @if (apiCallStatus() === 'LOADING') {
+            <div class="api-response-loading">
+              <span class="spinner-large"></span>
+              <div class="loading-text">
+                <h5>Dispatching to makeFinalPriceRequest...</h5>
+                <p>Sending booking payload to {{ fullTargetUrl() }}. Waiting for server response...</p>
+              </div>
+            </div>
+          } @else if (apiCallStatus() === 'SUCCESS' || apiCallStatus() === 'ERROR') {
+            <div class="api-response-card" [class.success]="apiCallStatus() === 'SUCCESS'" [class.error]="apiCallStatus() === 'ERROR'">
+              <div class="response-header">
+                <div class="response-title-group">
+                  <span class="response-icon">{{ apiCallStatus() === 'SUCCESS' ? '✅' : '❌' }}</span>
+                  <div>
+                    <h5>
+                      API Response: makeFinalPriceRequest
+                      <span class="status-code-badge" [class.status-200]="apiCallStatus() === 'SUCCESS'" [class.status-err]="apiCallStatus() === 'ERROR'">
+                        Status {{ apiResponseStatus() || (apiCallStatus() === 'SUCCESS' ? 200 : 500) }}
+                      </span>
+                    </h5>
+                    @if (apiResponseTime()) {
+                      <span class="response-timestamp">Executed at {{ apiResponseTime() }}</span>
+                    }
+                  </div>
+                </div>
+
+                <div class="response-actions">
+                  @if (apiCallStatus() === 'SUCCESS') {
+                    <button
+                      type="button"
+                      class="btn-go-final-nav"
+                      (click)="goToBookingFinal()">
+                      🚀 View Final Booking Page &rarr;
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="btn-copy-resp"
+                    (click)="copyResponseToClipboard()">
+                    @if (copiedResponse()) {
+                      <span class="copied-pill">✓ Copied!</span>
+                    } @else {
+                      <span>📋 Copy Response</span>
+                    }
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-clear-resp"
+                    (click)="clearApiResponse()">
+                    ✕ Clear
+                  </button>
+                </div>
+              </div>
+
+              @if (apiResponseMessage()) {
+                <div class="response-message-banner" [class.success]="apiCallStatus() === 'SUCCESS'" [class.error]="apiCallStatus() === 'ERROR'">
+                  <strong>{{ apiCallStatus() === 'SUCCESS' ? 'Success:' : 'Notice / Error:' }}</strong>
+                  <span>{{ apiResponseMessage() }}</span>
+                </div>
+              }
+
+              <div class="response-json-wrapper">
+                <div class="response-bar">
+                  <span class="response-bar-title">Server Response JSON</span>
+                  <span class="response-bar-url">{{ fullTargetUrl() }}</span>
+                </div>
+                <pre class="response-json-code"><code>{{ apiResponseJson() }}</code></pre>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- TICKET DATA SECTION (/getTicketData API CALL & RESULTS) -->
+        <div class="ticket-booking-section">
+          <div class="ticket-action-bar">
+            <div class="ticket-info">
+              <div class="ticket-title-row">
+                <span class="ticket-badge">Step 2: Ticket API</span>
+                <h4>Booking Data &amp; E-Ticket Status (/getTicketData)</h4>
+              </div>
+              <p class="ticket-desc">
+                Called at the end of <code>makeFinalPriceRequest</code> with <code>traceId</code> to fetch and display the official booking &amp; ticket data.
+              </p>
+
+              <div class="ticket-endpoint-row">
+                <div class="endpoint-pill">
+                  <span class="method-tag">POST</span>
+                  <span class="url-text">{{ fullTicketTargetUrl() }}</span>
+                </div>
+
+                <div class="trace-input-group">
+                  <label for="traceIdInput" class="trace-label">Trace ID:</label>
+                  <input
+                    id="traceIdInput"
+                    type="text"
+                    class="trace-input"
+                    [ngModel]="traceIdInput()"
+                    (ngModelChange)="setTraceIdInput($event)"
+                    placeholder="Enter traceId (e.g. d4bcecce-98f1-4f1a-b288-b479167e493f)" />
+
+                  <button
+                    type="button"
+                    class="btn-preset-trace"
+                    (click)="fetchTicketData('d4bcecce-98f1-4f1a-b288-b479167e493f')"
+                    title="Use sample traceId from API specifications">
+                    Sample TraceId
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ticket-buttons">
+              <button
+                type="button"
+                class="btn-trigger-ticket"
+                (click)="fetchTicketData()"
+                [disabled]="isTicketApiCalling() || !traceIdInput()">
+                @if (isTicketApiCalling()) {
+                  <span class="spinner-small"></span>
+                  <span>Fetching Ticket Data...</span>
+                } @else {
+                  <span>🎫 Call /getTicketData</span>
+                }
+              </button>
+            </div>
+          </div>
+
+          @if (ticketApiCallStatus() === 'LOADING') {
+            <div class="ticket-response-loading">
+              <span class="spinner-large"></span>
+              <div class="loading-text">
+                <h5>Querying /getTicketData...</h5>
+                <p>Fetching real-time ticket confirmation for traceId: <code>{{ ticketPayload()?.traceId || traceIdInput() }}</code></p>
+              </div>
+            </div>
+          }
+
+          @if (ticketApiCallStatus() === 'SUCCESS' || ticketApiCallStatus() === 'ERROR') {
+            <div class="ticket-response-card" [class.success]="ticketApiCallStatus() === 'SUCCESS'" [class.error]="ticketApiCallStatus() === 'ERROR'">
+              <div class="response-header">
+                <div class="response-title-group">
+                  <span class="response-icon">{{ ticketApiCallStatus() === 'SUCCESS' ? '🎫' : '❌' }}</span>
+                  <div>
+                    <h5>
+                      Booking Ticket Result: /getTicketData
+                      <span class="status-code-badge" [class.status-200]="ticketApiCallStatus() === 'SUCCESS'" [class.status-err]="ticketApiCallStatus() === 'ERROR'">
+                        Status {{ ticketResponseStatus() || (ticketApiCallStatus() === 'SUCCESS' ? 200 : 500) }}
+                      </span>
+                    </h5>
+                    @if (ticketResponseTime()) {
+                      <span class="response-timestamp">Fetched at {{ ticketResponseTime() }}</span>
+                    }
+                  </div>
+                </div>
+
+                <div class="response-actions">
+                  @if (ticketApiCallStatus() === 'SUCCESS') {
+                    <button
+                      type="button"
+                      class="btn-go-final-nav success-btn"
+                      (click)="goToBookingFinal()">
+                      🚀 View Full Booking Final Page &rarr;
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="btn-copy-resp"
+                    (click)="copyTicketResponseToClipboard()">
+                    @if (copiedTicketResponse()) {
+                      <span class="copied-pill">✓ Copied!</span>
+                    } @else {
+                      <span>📋 Copy Ticket JSON</span>
+                    }
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-clear-resp"
+                    (click)="clearTicketResponse()">
+                    ✕ Clear
+                  </button>
+                </div>
+              </div>
+
+              @if (ticketResponseMessage()) {
+                <div class="response-message-banner" [class.success]="ticketApiCallStatus() === 'SUCCESS'" [class.error]="ticketApiCallStatus() === 'ERROR'">
+                  <strong>{{ ticketApiCallStatus() === 'SUCCESS' ? 'Ticket Status:' : 'Error / Notice:' }}</strong>
+                  <span>{{ ticketResponseMessage() }}</span>
+                </div>
+              }
+
+              @if (ticketApiCallStatus() === 'SUCCESS' && ticketSummary(); as summary) {
+                <div class="ticket-summary-banner">
+                  <div class="ticket-summary-chip">
+                    <span class="chip-label">PNR / Booking Reference</span>
+                    <span class="chip-val highlight-pnr">{{ summary.pnr }}</span>
+                  </div>
+                  <div class="ticket-summary-chip">
+                    <span class="chip-label">Ticket Status</span>
+                    <span class="chip-val status-pill">{{ summary.status }}</span>
+                  </div>
+                  <div class="ticket-summary-chip">
+                    <span class="chip-label">Trace ID</span>
+                    <span class="chip-val mono">{{ summary.traceId }}</span>
+                  </div>
+                  @if (summary.ticketNo) {
+                    <div class="ticket-summary-chip">
+                      <span class="chip-label">Ticket Number</span>
+                      <span class="chip-val mono">{{ summary.ticketNo }}</span>
+                    </div>
+                  }
+                </div>
+              }
+
+              <div class="response-json-wrapper">
+                <div class="response-bar">
+                  <span class="response-bar-title">Ticket Response JSON (/getTicketData)</span>
+                  <span class="response-bar-url">{{ fullTicketTargetUrl() }}</span>
+                </div>
+                <pre class="response-json-code"><code>{{ ticketResponseJson() }}</code></pre>
+              </div>
+            </div>
+          }
         </div>
       </div>
     }
@@ -458,14 +597,13 @@
             <span class="modal-icon">✈️</span>
             <div>
               <h3>Confirm Flight Booking API Dispatch</h3>
-              <p class="modal-sub">Review Base URL & Endpoint before calling API</p>
+              <p class="modal-sub">Review Base URL &amp; Endpoint before calling API</p>
             </div>
           </div>
           <button type="button" class="btn-close-modal" (click)="closeBookingModal()" title="Close dialog">✕</button>
         </div>
 
         <div class="modal-body">
-          <!-- Base URL Input & Quick Switch -->
           <div class="form-group-modal">
             <label for="baseUrlInput">API Base URL</label>
             <input
@@ -495,7 +633,6 @@
             </div>
           </div>
 
-          <!-- Target URL Preview -->
           <div class="target-endpoint-card">
             <div class="endpoint-row">
               <span class="ep-label">HTTP Method</span>
@@ -511,7 +648,6 @@
             </div>
           </div>
 
-          <!-- Summary Highlights -->
           <div class="modal-payload-summary">
             <h4>Ready to Dispatch</h4>
             <div class="summary-kv-grid">
@@ -546,97 +682,10 @@
             type="button"
             class="btn-modal-confirm"
             (click)="confirmAndDispatchBooking()">
-            ✓ Confirm & Call API
+            ✓ Confirm &amp; Call API
           </button>
         </div>
       </div>
     </div>
   }
-
-  <!-- Payment Methods Layout -->
-  <div class="payment-box">
-    <h3 class="payment-heading">Select Payment Option</h3>
-    <div class="payment-layout">
-      <div class="payment-tabs-column">
-        <button
-          type="button"
-          class="mode-btn"
-          [class.active]="selectedPaymentMode() === 'UPI'"
-          (click)="selectMode('UPI')">
-          📱 UPI (GPay, PhonePe, Paytm)
-        </button>
-        <button
-          type="button"
-          class="mode-btn"
-          [class.active]="selectedPaymentMode() === 'CARD'"
-          (click)="selectMode('CARD')">
-          💳 Credit / Debit Cards
-        </button>
-        <button
-          type="button"
-          class="mode-btn"
-          [class.active]="selectedPaymentMode() === 'NET_BANKING'"
-          (click)="selectMode('NET_BANKING')">
-          🏦 Net Banking
-        </button>
-      </div>
-
-      <div class="payment-form-column">
-        @if (selectedPaymentMode() === 'UPI') {
-          <div class="form-panel">
-            <h4>Pay via Virtual Payment Address (UPI ID)</h4>
-            <form [formGroup]="upiForm" (ngSubmit)="processPayment()">
-              <div class="form-group">
-                <label for="upiId">Enter UPI ID</label>
-                <input id="upiId" type="text" formControlName="upiId" placeholder="e.g. username@okhdfcbank" />
-              </div>
-              <button type="submit" class="btn-pay" [disabled]="upiForm.invalid">
-                PAY {{ totalPayable() | currencyFormat }} & BOOK FLIGHT
-              </button>
-            </form>
-          </div>
-        } @else if (selectedPaymentMode() === 'CARD') {
-          <div class="form-panel">
-            <h4>Enter Card Details</h4>
-            <form [formGroup]="cardForm" (ngSubmit)="processPayment()">
-              <div class="form-group">
-                <label for="cardNumber">Card Number</label>
-                <input id="cardNumber" type="text" formControlName="cardNumber" placeholder="16 digit card number" />
-              </div>
-              <div class="form-group">
-                <label for="cardHolder">Name on Card</label>
-                <input id="cardHolder" type="text" formControlName="cardHolder" placeholder="Cardholder Name" />
-              </div>
-              <div class="row">
-                <div class="form-group">
-                  <label for="expiry">Expiry (MM/YY)</label>
-                  <input id="expiry" type="text" formControlName="expiry" placeholder="MM/YY" />
-                </div>
-                <div class="form-group">
-                  <label for="cvv">CVV</label>
-                  <input id="cvv" type="password" formControlName="cvv" placeholder="3 digits" />
-                </div>
-              </div>
-              <button type="submit" class="btn-pay" [disabled]="cardForm.invalid">
-                PAY {{ totalPayable() | currencyFormat }} & BOOK FLIGHT
-              </button>
-            </form>
-          </div>
-        } @else {
-          <div class="form-panel">
-            <h4>Select Your Bank</h4>
-            <div class="banks-grid">
-              <button type="button" class="bank-pill">HDFC Bank</button>
-              <button type="button" class="bank-pill">ICICI Bank</button>
-              <button type="button" class="bank-pill">SBI</button>
-              <button type="button" class="bank-pill">Axis Bank</button>
-            </div>
-            <button type="button" (click)="processPayment()" class="btn-pay">
-              PAY {{ totalPayable() | currencyFormat }} & BOOK FLIGHT
-            </button>
-          </div>
-        }
-      </div>
-    </div>
-  </div>
 </div>

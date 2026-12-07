@@ -5,11 +5,17 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { CurrencyFormatPipe } from '../../shared/pipes/currency-format.pipe';
 import { FlightService } from '../flights/services/flight.service';
 import { environment } from '../../../environments/environment';
+import {
+  FareSummarySidebarComponent,
+  FareFlightSummaryInfo,
+  FareTravellerSummaryItem,
+  FareAddonSegmentGroup
+} from '../../shared/components/fare-summary-sidebar/fare-summary-sidebar.component';
 
 @Component({
   selector: 'app-payments',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, CurrencyFormatPipe, JsonPipe],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, CurrencyFormatPipe, JsonPipe, FareSummarySidebarComponent],
   templateUrl: './payments.component.html',
   styleUrl: './payments.component.scss'
 })
@@ -22,10 +28,12 @@ export class PaymentsComponent implements OnInit {
   // Payload collected from previous steps (Flight Details, Review Itinerary, Add-on Services, Seat Selection)
   readonly bookingPayload = signal<any | null>(null);
   readonly showPayloadJson = signal<boolean>(true);
+  readonly showDevMode = signal<boolean>(false);
   readonly copiedToClipboard = signal<boolean>(false);
 
   readonly totalPayable = signal<number>(5050);
   readonly selectedPaymentMode = signal<'UPI' | 'CARD' | 'NET_BANKING'>('UPI');
+  readonly selectedBank = signal<string>('HDFC Bank');
 
   // API Call & Modal Management for makeFinalPriceRequest
   readonly isModalOpen = signal<boolean>(false);
@@ -33,6 +41,7 @@ export class PaymentsComponent implements OnInit {
   readonly targetEndpoint = '/makeFinalPriceRequest';
 
   readonly isApiCalling = signal<boolean>(false);
+  readonly paymentError = signal<string | null>(null);
   readonly apiCallStatus = signal<'IDLE' | 'LOADING' | 'SUCCESS' | 'ERROR'>('IDLE');
   readonly apiResponse = signal<any | null>(null);
   readonly apiResponseStatus = signal<number | null>(null);
@@ -57,6 +66,121 @@ export class PaymentsComponent implements OnInit {
   readonly fullTargetUrl = computed(() => {
     const base = this.baseUrl().endsWith('/') ? this.baseUrl().slice(0, -1) : this.baseUrl();
     return `${base}${this.targetEndpoint}`;
+  });
+
+  readonly paymentBadgeText = computed(() => {
+    const p = this.bookingPayload();
+    const count = p?.passengerDetails?.length || p?.passengers?.length || 1;
+    return `${count} Traveller${count > 1 ? 's' : ''}`;
+  });
+
+  readonly paymentFlightInfo = computed<FareFlightSummaryInfo | null>(() => {
+    const payload = this.bookingPayload();
+    if (!payload) return null;
+
+    if (payload.source_type === 'Uapi') {
+      const title = `${payload.flightSummary?.airlineName || 'Airline'} (${payload.flightSummary?.flightNumber || 'UAPI'})`;
+      const subtitle = payload.onwardKeys?.origin && payload.onwardKeys?.destination
+        ? `${payload.onwardKeys.origin} → ${payload.onwardKeys.destination}`
+        : undefined;
+      return { title, subtitle };
+    }
+
+    const firstSeat = payload.onwardKeys?.Passengers?.[0]?.SeatDynamic?.[0];
+    if (firstSeat) {
+      return {
+        title: `${firstSeat.AirlineCode} ${firstSeat.FlightNumber}`,
+        subtitle: `${firstSeat.Origin} → ${firstSeat.Destination}`
+      };
+    }
+
+    const title = `${payload.flightSummary?.airlineCode || 'Flight'} ${payload.flightSummary?.flightNumber || ''}`.trim();
+    const subtitle = payload.flightSummary?.origin && payload.flightSummary?.destination
+      ? `${payload.flightSummary.origin} → ${payload.flightSummary.destination}`
+      : undefined;
+    return { title, subtitle };
+  });
+
+  readonly paymentTravellersSummary = computed<FareTravellerSummaryItem[]>(() => {
+    const payload = this.bookingPayload();
+    if (!payload) return [];
+
+    if (payload.passengerDetails) {
+      return payload.passengerDetails.map((p: any, idx: number) => {
+        const tboSeat = payload.onwardKeys?.Passengers?.[idx]?.SeatDynamic?.[0]?.Code;
+        const uapiSeat = payload.Seats_services?.[idx]?.Code;
+        return {
+          name: `${p.Prefix || ''} ${p.First || ''} ${p.Last || ''}`.trim(),
+          seatCode: uapiSeat || tboSeat || null
+        };
+      });
+    }
+
+    if (payload.passengers) {
+      return payload.passengers.map((p: any) => ({
+        name: `${p.title || ''} ${p.firstName || ''} ${p.lastName || ''}`.trim(),
+        seatCode: p.seatNumber || null
+      }));
+    }
+
+    return [];
+  });
+
+  readonly paymentAddonSegments = computed<FareAddonSegmentGroup[]>(() => {
+    const payload = this.bookingPayload();
+    if (!payload) return [];
+
+    const segMap = new Map<string, FareAddonSegmentGroup>();
+    const defaultSector = payload.flightSummary?.origin && payload.flightSummary?.destination
+      ? `${payload.flightSummary.origin} → ${payload.flightSummary.destination}`
+      : (payload.onwardKeys?.origin && payload.onwardKeys?.destination
+        ? `${payload.onwardKeys.origin} → ${payload.onwardKeys.destination}`
+        : 'Flight Sector');
+
+    const pushItem = (
+      sector: string,
+      category: 'Baggage' | 'Meal' | 'Seat' | 'Service',
+      label: string,
+      price: number
+    ) => {
+      if (!segMap.has(sector)) {
+        segMap.set(sector, { sector, items: [], subtotal: 0 });
+      }
+      const group = segMap.get(sector)!;
+      group.items.push({ category, label, price });
+      group.subtotal += price;
+    };
+
+    const resolveSector = (item: any): string =>
+      item?.Origin && item?.Destination ? `${item.Origin} → ${item.Destination}` : defaultSector;
+
+    const onwardPax: any[] = payload.onwardKeys?.Passengers || [];
+    onwardPax.forEach((pax: any, idx: number) => {
+      const paxName = pax.FirstName || payload.passengerDetails?.[idx]?.First || `Pax ${idx + 1}`;
+      (pax.Baggage || []).forEach((b: any) => {
+        if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        pushItem(resolveSector(b), 'Baggage', `${paxName} · ${desc}`, Number(b.Price || 0));
+      });
+      (pax.MealDynamic || []).forEach((m: any) => {
+        if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
+        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+        pushItem(resolveSector(m), 'Meal', `${paxName} · ${desc}`, Number(m.Price || 0));
+      });
+      (pax.SeatDynamic || []).forEach((s: any) => {
+        if (!s || !s.Code || String(s.Code).toUpperCase().includes('NOSEAT')) return;
+        pushItem(resolveSector(s), 'Seat', `${paxName} · Seat ${s.Code}`, Number(s.Price || 0));
+      });
+    });
+
+    (payload.Seats_services || []).forEach((s: any, idx: number) => {
+      if (!s || !s.Code) return;
+      const paxName = payload.passengerDetails?.[idx]?.First || `Pax ${idx + 1}`;
+      const priceNum = Number(String(s.TotalPrice || s.Price || '0').replace(/[^\d.]/g, '')) || 0;
+      pushItem(resolveSector(s), 'Seat', `${paxName} · Seat ${s.Code}`, priceNum);
+    });
+
+    return Array.from(segMap.values());
   });
 
   readonly fullTicketTargetUrl = computed(() => {
@@ -175,6 +299,14 @@ export class PaymentsComponent implements OnInit {
     this.selectedPaymentMode.set(mode);
   }
 
+  selectBank(bank: string): void {
+    this.selectedBank.set(bank);
+  }
+
+  toggleDevMode(): void {
+    this.showDevMode.update((v) => !v);
+  }
+
   togglePayloadJson(): void {
     this.showPayloadJson.update(v => !v);
   }
@@ -214,14 +346,25 @@ export class PaymentsComponent implements OnInit {
 
   confirmAndDispatchBooking(): void {
     this.isModalOpen.set(false);
+    this.dispatchBookingRequest(false);
+  }
+
+  private dispatchBookingRequest(navigateOnSuccess: boolean): void {
     const payload = this.bookingPayload();
 
     if (!payload) {
+      const msg = 'Cannot dispatch request: Booking payload is empty or not found.';
       this.apiCallStatus.set('ERROR');
-      this.apiResponseMessage.set('Cannot dispatch request: Booking payload is empty or not found.');
+      this.apiResponseMessage.set(msg);
+      this.paymentError.set(msg);
       return;
     }
 
+    if (this.isApiCalling()) {
+      return;
+    }
+
+    this.paymentError.set(null);
     this.isApiCalling.set(true);
     this.apiCallStatus.set('LOADING');
     this.apiResponse.set(null);
@@ -237,17 +380,29 @@ export class PaymentsComponent implements OnInit {
     this.flightService.makeFinalPriceRequest(payload, this.baseUrl()).subscribe({
       next: (response: any) => {
         this.isApiCalling.set(false);
-        this.apiCallStatus.set('SUCCESS');
         this.apiResponse.set(response);
-        this.apiResponseStatus.set(response?.status || response?.statusCode || 200);
-        this.apiResponseMessage.set(response?.message || 'Flight booking / price request processed successfully.');
         this.apiResponseTime.set(new Date().toLocaleTimeString());
+
+        if (this.isApiFailureResponse(response)) {
+          const errMsg = this.extractApiErrorMessage(response);
+          this.apiCallStatus.set('ERROR');
+          this.apiResponseStatus.set(
+            typeof response?.statusCode === 'number' ? response.statusCode : 400
+          );
+          this.apiResponseMessage.set(errMsg);
+          this.paymentError.set(errMsg);
+          console.error('❌ [makeFinalPriceRequest API FAILURE RESPONSE]:', response);
+          return;
+        }
+
+        this.apiCallStatus.set('SUCCESS');
+        this.apiResponseStatus.set(response?.statusCode || (typeof response?.status === 'number' ? response.status : 200));
+        this.apiResponseMessage.set(response?.message || 'Flight booking / price request processed successfully.');
 
         console.log('========================================================================');
         console.log('🎉 [makeFinalPriceRequest SUCCESS RESPONSE]:', response);
         console.log('========================================================================');
 
-        // Automatically call /getTicketData at the end of makeFinalPriceRequest
         const extractedTraceId = this.extractTraceId(response)
           || payload?.traceId
           || payload?.onwardKeys?.TraceId
@@ -256,6 +411,22 @@ export class PaymentsComponent implements OnInit {
           || this.flightService.getMakePriceKeys()?.traceId
           || this.traceIdInput()
           || '';
+
+        if (extractedTraceId) {
+          this.traceIdInput.set(extractedTraceId);
+        }
+
+        if (navigateOnSuccess) {
+          if (!extractedTraceId) {
+            const errMsg = 'Booking succeeded but traceId was not returned by the server.';
+            this.apiCallStatus.set('ERROR');
+            this.apiResponseMessage.set(errMsg);
+            this.paymentError.set(errMsg);
+            return;
+          }
+          this.goToBookingFinal(extractedTraceId);
+          return;
+        }
 
         if (extractedTraceId) {
           console.log(`✈️ [makeFinalPriceRequest] Auto-calling /getTicketData at end of final price request with traceId: ${extractedTraceId}`);
@@ -275,10 +446,10 @@ export class PaymentsComponent implements OnInit {
           message: error?.message || 'Failed to call makeFinalPriceRequest API.'
         };
 
+        const errMsg = errorData?.message || errorData?.error || error?.message || 'Error occurred during makeFinalPriceRequest call.';
         this.apiResponse.set(errorData);
-        this.apiResponseMessage.set(
-          errorData?.message || errorData?.error || error?.message || 'Error occurred during makeFinalPriceRequest call.'
-        );
+        this.apiResponseMessage.set(errMsg);
+        this.paymentError.set(errMsg);
         this.apiResponseTime.set(new Date().toLocaleTimeString());
 
         console.error('========================================================================');
@@ -289,6 +460,33 @@ export class PaymentsComponent implements OnInit {
   }
 
   // --- Ticket Data (/getTicketData) Handlers ---
+
+  private isApiFailureResponse(response: any): boolean {
+    if (!response) return true;
+    if (response.status === false || response.success === false || response.isFailed === true) return true;
+    if (typeof response.statusCode === 'number' && response.statusCode >= 400) return true;
+    if (response.error || (response.Error?.ErrorCode && Number(response.Error.ErrorCode) !== 0)) return true;
+    const raw = response.data || response;
+    if (raw?.Response?.Error?.ErrorCode && Number(raw.Response.Error.ErrorCode) !== 0) return true;
+    if (raw?.BookResult?.Error?.ErrorCode && Number(raw.BookResult.Error.ErrorCode) !== 0) return true;
+    if (raw && typeof raw === 'object' && 'onward' in raw && (raw.onward === null || raw.onward === undefined)) {
+      return true;
+    }
+    return false;
+  }
+
+  private extractApiErrorMessage(response: any): string {
+    const raw = response?.data || response;
+    return (
+      response?.message ||
+      response?.error?.message ||
+      (typeof response?.error === 'string' ? response.error : '') ||
+      response?.Error?.ErrorMessage ||
+      raw?.Response?.Error?.ErrorMessage ||
+      raw?.BookResult?.Error?.ErrorMessage ||
+      'Flight booking API request failed. Please try again.'
+    );
+  }
 
   private extractTraceId(resp: any): string {
     if (!resp) return '';
@@ -439,8 +637,14 @@ export class PaymentsComponent implements OnInit {
   }
 
   goBackToSeatSelection(): void {
-    const flightId = this.bookingPayload()?.flightSummary?.flightId || 'FL-101';
-    this.router.navigate(['/flights/passengers', flightId]);
+    const flightId =
+      this.bookingPayload()?.flightSummary?.flightId ||
+      this.flightService.getSelectedFlight()?.id ||
+      'FL-101';
+    this.router.navigate(['/flights/passenger-details', flightId], {
+      queryParams: { step: 'seats' },
+      state: { openSeatMap: true }
+    });
   }
 
   goToBookingFinal(traceIdToUse?: string): void {
@@ -471,7 +675,7 @@ export class PaymentsComponent implements OnInit {
   }
 
   processPayment(): void {
-    console.log('✅ Payment confirmed with booking payload:', this.bookingPayload());
-    this.goToBookingFinal();
+    console.log('✅ Payment confirmed, calling booking API with payload:', this.bookingPayload());
+    this.dispatchBookingRequest(true);
   }
 }

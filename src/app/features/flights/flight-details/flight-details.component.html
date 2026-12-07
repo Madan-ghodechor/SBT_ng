@@ -19,15 +19,17 @@
 
     <!-- Breadcrumb & Step Navigation with Prev & Next Buttons -->
     <div class="mmt-stepper-wrapper">
-      <button
-        type="button"
-        class="btn-stepper-nav prev"
-        (click)="onPrevStep()"
-        title="Back to Flight Selection (Results)"
-      >
-        <span class="nav-arrow">&larr;</span>
-        <span class="nav-text">Prev</span>
-      </button>
+      @if (activeMainStep() !== 'review') {
+        <button
+          type="button"
+          class="btn-stepper-nav prev"
+          (click)="onPrevStep()"
+          title="Back to Flight Selection (Results)"
+        >
+          <span class="nav-arrow">&larr;</span>
+          <span class="nav-text">Prev</span>
+        </button>
+      }
 
       <div class="mmt-stepper-bar">
         <!-- Step 1: Flight Selection -->
@@ -1168,31 +1170,12 @@
           </form>
         </div>
       } @else if (activeMainStep() === 'addons') {
-        <!-- Back to Review Header Strip -->
-        <div class="addons-step-header-strip">
-          <button type="button" class="btn-back-to-review-link" (click)="goToReviewStep()">
-            &larr; Back to Flight Review &amp; Passenger Details
-          </button>
-          <div class="pax-count-hint">
-            <span>👥 Configuring add-ons for <strong>{{ passengersList().length }} traveller{{ passengersList().length > 1 ? 's' : '' }}</strong></span>
-          </div>
-        </div>
-
         <!-- STEP 3: CUSTOMIZE YOUR FLIGHT (ADD-ON SERVICES) -->
         <div class="card addons-container-card" id="addons-container-card">
           <div class="addons-nav-header">
             <div class="addons-nav-title">
               <h3>Customize Your Flight (Add-on Services)</h3>
               <p>Pre-book baggage, meals &amp; check fare rules before proceeding to Seat Selection</p>
-            </div>
-            <div class="addons-progress-badge" [class.all-done]="allAddonTabsVisited()">
-              <span class="progress-label">
-                @if (allAddonTabsVisited()) {
-                  All 4 Tabs Reviewed &bull; Unlocked
-                } @else {
-                  {{ visitedTabCount() }} of 4 Tabs Visited
-                }
-              </span>
             </div>
           </div>
 
@@ -1251,27 +1234,7 @@
               </div>
             </button>
 
-            <!-- TAB 3: Priority Add-ons -->
-            <button
-              type="button"
-              class="tab-btn"
-              [class.active]="activeTab() === 'services'"
-              (click)="switchAddonTab('services')"
-            >
-              <span class="tab-icon">⚡</span>
-              <div class="tab-text">
-                <strong class="tab-title">Priority Add-ons</strong>
-                <span class="tab-subtext">
-                  @if (selectedSpecialServices().length > 0) {
-                    {{ selectedSpecialServices().length }} Services Added
-                  } @else {
-                    Fast Forward Check-in
-                  }
-                </span>
-              </div>
-            </button>
-
-            <!-- TAB 4: Fare Rules & Policy -->
+            <!-- TAB 3: Fare Rules & Policy -->
             <button
               type="button"
               class="tab-btn"
@@ -1289,13 +1252,6 @@
           <!-- Tab 1: Excess Baggage (Separate Reusable UI for TBO & UAPI) -->
           @if (activeTab() === 'baggage') {
             <div class="tab-content baggage-tab-content">
-              <div class="tab-banner">
-                <div class="banner-text">
-                  <h4>Pre-book Excess Baggage Allowance</h4>
-                  <p>Excess baggage options fetched directly from airline live API</p>
-                </div>
-              </div>
-
               <!-- Round Trip Sector Selector Tabs (when return flight exists) -->
               @if (returnFlight(); as ret) {
                 <div class="sector-tabs-bar">
@@ -1397,7 +1353,7 @@
               <!-- Tab Bottom Navigation -->
               <div class="tab-bottom-nav">
                 <div class="tab-progress-hint">
-                  <span class="hint-dot">●</span> Step 1 of 4: Excess Baggage Reviewed
+                  <span class="hint-dot">●</span> Step 1 of 3: Excess Baggage Reviewed
                 </div>
                 <div class="tab-nav-actions">
                   <button type="button" class="btn-tab-nav next" (click)="goToNextAddonTab('meals')">
@@ -1411,13 +1367,6 @@
           <!-- Tab 2: In-flight Meals (Separate Reusable UI for TBO & UAPI) -->
           @if (activeTab() === 'meals') {
             <div class="tab-content meals-tab-content">
-              <div class="tab-banner">
-                <div class="banner-text">
-                  <h4>In-flight Dining &amp; Refreshments</h4>
-                  <p>Pre-book meals verified from airline live API</p>
-                </div>
-              </div>
-
               <!-- Round Trip Sector Selector Tabs (when return flight exists) -->
               @if (returnFlight(); as ret) {
                 <div class="sector-tabs-bar">
@@ -1518,69 +1467,7 @@
                   &larr; Back to Baggage
                 </button>
                 <div class="tab-progress-hint">
-                  <span class="hint-dot">●</span> Step 2 of 4: In-flight Meals Reviewed
-                </div>
-                <div class="tab-nav-actions">
-                  <button type="button" class="btn-tab-nav next" (click)="goToNextAddonTab('services')">
-                    Continue to Priority Services &rarr;
-                  </button>
-                </div>
-              </div>
-            </div>
-          }
-
-          <!-- Tab 4: Priority Add-ons -->
-          @if (activeTab() === 'services') {
-            <div class="tab-content services-tab-content">
-              <div class="tab-banner">
-                <div class="banner-text">
-                  <h4>Special Airport Services</h4>
-                  <p>Verified SSR airport services from airline for {{ f.segments[0].flightNumber }}</p>
-                </div>
-              </div>
-
-              @if (specialServiceOptions().length > 0) {
-                <div class="services-list">
-                  @for (service of specialServiceOptions(); track service.Code) {
-                    <div
-                      class="service-card"
-                      [class.selected]="isServiceSelected(service.Code)"
-                      (click)="toggleSpecialService(service)"
-                    >
-                      <div class="service-icon-box">⚡</div>
-                      <div class="service-details">
-                        <h4>{{ service.Text }}</h4>
-                        <p>Special service code: {{ service.Code }} &bull; Valid for route {{ service.Origin }} &rarr; {{ service.Destination }}</p>
-                        <div class="service-perks">
-                          <span>✓ Dedicated Priority Counter</span>
-                          <span>✓ Priority Baggage Delivery</span>
-                          <span>✓ Faster Boarding Gate Access</span>
-                        </div>
-                      </div>
-                      <div class="service-pricing">
-                        <span class="service-amount">{{ service.Price | currencyFormat: service.Currency }}</span>
-                        <button type="button" class="btn-service-add" [class.added]="isServiceSelected(service.Code)">
-                          {{ isServiceSelected(service.Code) ? '✓ Added' : '+ Add Service' }}
-                        </button>
-                      </div>
-                    </div>
-                  }
-                </div>
-              } @else {
-                <div class="no-addons-placeholder">
-                  <span class="placeholder-icon">⚡</span>
-                  <h4>No Special Services Available</h4>
-                  <p>Standard airport check-in and boarding procedures apply for this flight.</p>
-                </div>
-              }
-
-              <!-- Tab Bottom Navigation -->
-              <div class="tab-bottom-nav">
-                <button type="button" class="btn-tab-nav prev" (click)="goToNextAddonTab('meals')">
-                  &larr; Back to Meals
-                </button>
-                <div class="tab-progress-hint">
-                  <span class="hint-dot">●</span> Step 3 of 4: Priority Services Reviewed
+                  <span class="hint-dot">●</span> Step 2 of 3: In-flight Meals Reviewed
                 </div>
                 <div class="tab-nav-actions">
                   <button type="button" class="btn-tab-nav next" (click)="goToNextAddonTab('rules')">
@@ -1591,7 +1478,7 @@
             </div>
           }
 
-          <!-- Tab 5: Fare Rules & Policies -->
+          <!-- Tab 3: Fare Rules & Policies -->
           @if (activeTab() === 'rules') {
             <div class="tab-content rules-tab-content">
               <div class="tab-banner">
@@ -1668,11 +1555,11 @@
 
               <!-- Tab Bottom Navigation -->
               <div class="tab-bottom-nav">
-                <button type="button" class="btn-tab-nav prev" (click)="goToNextAddonTab('services')">
-                  &larr; Back to Services
+                <button type="button" class="btn-tab-nav prev" (click)="goToNextAddonTab('meals')">
+                  &larr; Back to Meals
                 </button>
                 <div class="tab-progress-hint">
-                  <span class="hint-dot">●</span> Step 4 of 4: Fare Policies Reviewed
+                  <span class="hint-dot">●</span> Step 3 of 3: Fare Policies Reviewed
                 </div>
                 <div class="tab-nav-actions">
                   <button
@@ -1692,117 +1579,31 @@
       }
       </div>
 
-      <!-- Right Column: MakeMyTrip Dynamic Fare Summary Sidebar -->
+      <!-- Right Column: Shared Fare Summary & Timer Sidebar -->
       <div class="sidebar-column">
-        <div class="card mmt-fare-summary-card">
-          <div class="fare-header">
-            <h3>Fare Summary</h3>
-            <span class="pax-tag">1 Adult</span>
-          </div>
-
-          <div class="fare-rows-group">
-            <div class="fare-line">
-              <span class="line-label">Base Fare (1 Adult)</span>
-              <span class="line-value">{{ baseFare() | currencyFormat }}</span>
-            </div>
-
-            <div class="fare-line">
-              <div class="tax-toggle" (click)="toggleTaxBreakup()">
-                <span class="line-label">Taxes &amp; Surcharges</span>
-                <span class="tax-arrow">{{ showTaxBreakup() ? '▲' : '▼' }}</span>
-              </div>
-              <span class="line-value">{{ taxes() | currencyFormat }}</span>
-            </div>
-
-            @if (showTaxBreakup()) {
-              <div class="tax-breakdown-box">
-                @for (item of taxBreakup(); track item.key) {
-                  <div class="tax-sub-line">
-                    <span>{{ item.key }}</span>
-                    <span>{{ item.value | currencyFormat }}</span>
-                  </div>
-                }
-              </div>
-            }
-
-            <!-- Dynamic Add-ons in Fare Summary -->
-            @if (totalAddons() > 0) {
-              <div class="addons-summary-block">
-                <span class="block-title">Selected Add-on Services</span>
-
-                @if (baggagePrice() > 0) {
-                  <div class="addon-line">
-                    <span>Excess Baggage ({{ selectedBaggageCount() }} traveller{{ selectedBaggageCount() > 1 ? 's' : '' }})</span>
-                    <span>{{ baggagePrice() | currencyFormat }}</span>
-                  </div>
-                }
-
-                @if (mealPrice() > 0) {
-                  <div class="addon-line">
-                    <span>In-flight Dining ({{ selectedMealCount() }} meal{{ selectedMealCount() > 1 ? 's' : '' }})</span>
-                    <span>{{ mealPrice() | currencyFormat }}</span>
-                  </div>
-                }
-
-                @for (srv of selectedSpecialServices(); track srv.Code) {
-                  <div class="addon-line">
-                    <span>{{ srv.Text }}</span>
-                    <span>{{ srv.Price | currencyFormat }}</span>
-                  </div>
-                }
-              </div>
-            }
-
-            @if (appliedCoupon()) {
-              <div class="fare-line discount-line">
-                <div class="discount-label">
-                  <span>Promo ({{ appliedCoupon() }})</span>
-                  <button type="button" class="btn-remove-coupon" (click)="removeCoupon()">✕</button>
-                </div>
-                <span class="line-value discount">- {{ couponDiscount() | currencyFormat }}</span>
-              </div>
-            }
-          </div>
-
-          <div class="fare-divider"></div>
-
-          <!-- Total Amount -->
-          <div class="grand-total-row">
-            <div class="total-label-box">
-              <span class="total-title">Total Amount</span>
-              <small class="total-sub">Includes all taxes &amp; fees</small>
-            </div>
-            <span class="total-amount">{{ grandTotal() | currencyFormat }}</span>
-          </div>
-
-          <!-- Promo Code Card -->
-          <div class="coupon-section">
-            <div class="coupon-input-group">
-              <input
-                type="text"
-                placeholder="Enter Promo Code"
-                [(ngModel)]="couponInput"
-                (keyup.enter)="applyCoupon()"
-              />
-              <button type="button" class="btn-apply-coupon" (click)="applyCoupon()">APPLY</button>
-            </div>
-
-            @if (couponMessage()) {
-              <div class="coupon-msg" [class.success]="appliedCoupon()" [class.error]="!appliedCoupon()">
-                {{ couponMessage() }}
-              </div>
-            }
-
-            @if (!appliedCoupon()) {
-              <div class="promo-suggestion" (click)="applyCoupon('MMTFLY')">
-                <span class="promo-badge">MMTFLY</span>
-                <span class="promo-desc">Get flat ₹350 off. Click to apply!</span>
-              </div>
-            }
-          </div>
-
+        <app-fare-summary-sidebar
+          title="Fare Summary"
+          badgeText="1 Adult"
+          baseFareLabel="Base Fare (1 Adult)"
+          [baseFare]="baseFare()"
+          [taxes]="taxes()"
+          [taxBreakup]="taxBreakup()"
+          [baggagePrice]="baggagePrice()"
+          [selectedBaggageCount]="selectedBaggageCount()"
+          [mealPrice]="mealPrice()"
+          [selectedMealCount]="selectedMealCount()"
+          [specialServices]="selectedSpecialServices()"
+          [addonSegments]="addonSegmentsList()"
+          [showCoupon]="true"
+          [appliedCoupon]="appliedCoupon()"
+          [couponDiscount]="couponDiscount()"
+          [couponMessage]="couponMessage()"
+          [grandTotal]="grandTotal()"
+          (applyCouponRequest)="applyCoupon($event)"
+          (removeCouponRequest)="removeCoupon()"
+        >
           <!-- Proceed Box with Stepper Controls -->
-          <div class="proceed-box">
+          <div class="proceed-box" fare-actions>
             @if (tabValidationMessage(); as msg) {
               <div class="sidebar-warning-note">
                 <span>⚠️ {{ msg }}</span>
@@ -1817,27 +1618,42 @@
                   [class.btn-disabled]="!isReviewFormValid()"
                   [title]="!isReviewFormValid() ? 'Please fill all required traveller and GST details to proceed' : 'Continue to Add-on Services'"
                 >
-                  CONTINUE TO ADD-ONS &rarr;
+                  <span>CONTINUE TO ADD-ONS</span>
+                  <svg class="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                  </svg>
                 </button>
               </div>
             } @else {
               <div class="sidebar-stepper-controls">
-                <button
-                  type="button"
-                  class="btn-sidebar-prev"
-                  (click)="onPrevStep()"
-                  [title]="getPrevStepTitle()"
-                >
-                  &larr; {{ getPrevStepShortLabel() }}
-                </button>
+                @if (activeMainStep() !== 'review') {
+                  <button
+                    type="button"
+                    class="btn-sidebar-prev"
+                    (click)="onPrevStep()"
+                    [title]="getPrevStepTitle()"
+                  >
+                    <svg class="btn-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="19" y1="12" x2="5" y2="12"></line>
+                      <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                    <span>{{ getPrevStepShortLabel() }}</span>
+                  </button>
+                }
                 <button
                   type="button"
                   class="btn-sidebar-next"
                   (click)="onNextStep()"
                   [disabled]="!isReviewFormValid()"
+                  [class.unlocked]="activeTab() === 'rules' && allAddonTabsVisited()"
                   [title]="getNextStepTitle()"
                 >
-                  {{ getSidebarNextLabel() }} &rarr;
+                  <span>{{ getSidebarNextLabel() }}</span>
+                  <svg class="btn-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                  </svg>
                 </button>
               </div>
             }
@@ -1847,7 +1663,7 @@
               <span class="reassurance-tag">🔒 100% Safe &amp; Secure 256-bit SSL Checkout</span>
             }
           </div>
-        </div>
+        </app-fare-summary-sidebar>
       </div>
     </div>
   }

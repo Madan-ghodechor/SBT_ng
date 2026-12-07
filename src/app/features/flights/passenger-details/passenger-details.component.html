@@ -63,24 +63,21 @@
     </button>
   </div>
 
-  <div class="page-header-row">
-    <div class="header-titles">
-      @if (currentStep() === 'passengers') {
+  @if (currentStep() === 'passengers') {
+    <div class="page-header-row">
+      <div class="header-titles">
         <h2>Step 4: Enter Traveller Details</h2>
         <p class="subtitle">Enter passenger information as shown on government ID. Once filled, we will call the live Seat Map API with your official booking keys.</p>
-      } @else {
-        <h2>Step 4: Select Seats for Confirmed Travellers</h2>
-        <p class="subtitle">Choose seats from the live aircraft layout for each traveller or skip to continue to payment.</p>
+      </div>
+      @if (selectedFlight(); as f) {
+        <div class="flight-route-pill">
+          ✈️ {{ f.segments[0].departureAirport.city }} ({{ f.segments[0].departureAirport.code }}) &rarr;
+          {{ f.segments[f.segments.length - 1].arrivalAirport.city }} ({{ f.segments[f.segments.length - 1].arrivalAirport.code }}) &bull;
+          {{ f.segments[0].airlineName }} ({{ f.segments[0].flightNumber }})
+        </div>
       }
     </div>
-    @if (selectedFlight(); as f) {
-      <div class="flight-route-pill">
-        ✈️ {{ f.segments[0].departureAirport.city }} ({{ f.segments[0].departureAirport.code }}) &rarr;
-        {{ f.segments[f.segments.length - 1].arrivalAirport.city }} ({{ f.segments[f.segments.length - 1].arrivalAirport.code }}) &bull;
-        {{ f.segments[0].airlineName }} ({{ f.segments[0].flightNumber }})
-      </div>
-    }
-  </div>
+  }
 
   <div class="details-two-col-layout">
     <!-- Left Column: Form & Seat Map -->
@@ -482,23 +479,14 @@
 
           <!-- Interactive Aircraft Seat Map Card -->
           <div id="seat-map-section" class="card seat-map-card">
-            <div class="seat-map-section-header">
-              <div class="title-group">
-                @if (hasSeatsAvailable()) {
-                  <h3>Interactive Aircraft Seat Selection</h3>
-                  <p>Click on any seat to assign it to the selected passenger. You can select different seats for each traveller.</p>
-                } @else {
+            @if (!hasSeatsAvailable()) {
+              <div class="seat-map-section-header">
+                <div class="title-group">
                   <h3>Seat Selection Status</h3>
                   <p>Review seat allocation policy for this flight sector before proceeding to payment.</p>
-                }
-              </div>
-
-              @if (totalSeatCharges() > 0) {
-                <div class="seat-charges-badge">
-                  <span>Total Seat Cost: <strong>{{ totalSeatCharges() | currencyFormat }}</strong></span>
                 </div>
-              }
-            </div>
+              </div>
+            }
 
             @if (isSeatMapLoading()) {
               <div class="seat-map-loading-box">
@@ -528,27 +516,17 @@
 
             <!-- Bottom Navigation Bar inside Seat Map Step -->
             <div class="seatmap-step-actions">
-              <button type="button" class="btn-back-to-pax" (click)="backToFlightDetails(true)" title="Back to Additional Services">
-                &larr; Back to Add-on Services
-              </button>
               <div class="step-indicator-pill">
                 <span class="pill-dot"></span>
                 <span class="pill-text">Step 4 of 5 &bull; Seat Selection</span>
               </div>
-              <div class="right-btn-group">
-                @if (hasSeatsAvailable()) {
-                  <button type="button" class="btn-skip-seats" (click)="proceedToBooking()" title="Skip seats and proceed">
-                    Skip Seats (Auto-Assign)
-                  </button>
-                  <button type="button" class="btn-confirm-seats" (click)="proceedToBooking()" title="Proceed to Payment">
-                    CONFIRM SEATS &amp; PROCEED &rarr;
-                  </button>
-                } @else {
+              @if (!hasSeatsAvailable()) {
+                <div class="right-btn-group">
                   <button type="button" class="btn-confirm-seats" (click)="proceedToBooking()" title="Proceed to Payment">
                     CONTINUE TO PAYMENT &rarr;
                   </button>
-                }
-              </div>
+                </div>
+              }
             </div>
           </div>
 
@@ -591,66 +569,23 @@
       </form>
     </div>
 
-    <!-- Right Column: Fare Summary & Booking Action -->
+    <!-- Right Column: Shared Fare Summary & Timer Sidebar -->
     <div class="sidebar-col">
-      <div class="card fare-summary-sidebar">
-        <div class="fare-header">
-          <h3>Fare Summary</h3>
-          <span class="pax-count-badge">{{ passengersArray.length }} Traveller(s)</span>
-        </div>
-
-        <div class="fare-rows">
-          <div class="fare-row">
-            <span>Base Fare</span>
-            <span>{{ baseFare() | currencyFormat }}</span>
-          </div>
-
-          <div class="fare-row">
-            <span>Taxes &amp; Surcharges</span>
-            <span>{{ taxes() | currencyFormat }}</span>
-          </div>
-
-          @if (otherAddons() > 0) {
-            <div class="fare-row">
-              <span>Baggage &amp; Meal Addons</span>
-              <span>{{ otherAddons() | currencyFormat }}</span>
-            </div>
-          }
-
-          @if (totalSeatCharges() > 0) {
-            <div class="fare-row seat-charge-row">
-              <span class="seat-label">
-                💺 Seat Charges ({{ passengersArray.length }} pax)
-              </span>
-              <span class="seat-price">{{ totalSeatCharges() | currencyFormat }}</span>
-            </div>
-
-            <div class="seats-assigned-list">
-              @for (p of passengersForSeatMap(); track $index; let idx = $index) {
-                @for (item of getPassengerSeatsSummary(idx); track item.segIdx) {
-                  @if (item.seat; as s) {
-                    <div class="assigned-pax-seat">
-                      <span>{{ p.First || 'Pax ' + (idx + 1) }} ({{ item.sector }}): Seat {{ s.Code }}</span>
-                      <span>{{ s.Price > 0 ? (s.Price | currencyFormat) : 'FREE' }}</span>
-                    </div>
-                  }
-                }
-              }
-            </div>
-          }
-
-          <div class="divider"></div>
-
-          <div class="fare-row grand-total-row">
-            <div>
-              <strong>Grand Total</strong>
-              <small>All taxes &amp; fees included</small>
-            </div>
-            <strong class="total-val">{{ grandTotal() | currencyFormat }}</strong>
-          </div>
-        </div>
-
-        <div class="proceed-action-box">
+      <app-fare-summary-sidebar
+        title="Fare Summary"
+        [badgeText]="passengersArray.length + ' Traveller(s)'"
+        [baseFare]="baseFare()"
+        [taxes]="taxes()"
+        [otherAddons]="otherAddons()"
+        [seatCharges]="totalSeatCharges()"
+        [seatPaxCount]="passengersArray.length"
+        [assignedSeatsSummary]="assignedSeatsSummaryList()"
+        [addonSegments]="addonSegmentsList()"
+        totalLabel="Grand Total"
+        totalSub="All taxes & fees included"
+        [grandTotal]="grandTotal()"
+      >
+        <div class="proceed-action-box" fare-actions>
           <div class="sidebar-stepper-controls">
             <button
               type="button"
@@ -688,7 +623,7 @@
           </div>
           <span class="ssl-guarantee">🔒 100% Safe &amp; Secure 256-Bit SSL Checkout</span>
         </div>
-      </div>
+      </app-fare-summary-sidebar>
     </div>
   </div>
 </div>

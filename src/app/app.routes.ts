@@ -51,6 +51,11 @@ export const routes: Routes = [
         path: 'offers',
         loadChildren: () =>
           import('./features/offers/offers.routes').then((m) => m.OFFERS_ROUTES)
+      },
+      {
+        path: 'test',
+        loadComponent: () =>
+          import('./features/test/test.component').then((m) => m.TestComponent)
       }
     ]
   },

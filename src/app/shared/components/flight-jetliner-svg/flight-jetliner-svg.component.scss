@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 410px;
+
+  --loader-plane-fuselage: #ffffff;
+  --loader-plane-belly: color-mix(in srgb, var(--color-primary-light, #eaf5ff) 82%, var(--color-primary, #0084ff) 18%);
+  --loader-plane-wing: color-mix(in srgb, var(--color-primary-dark, #0066cc) 76%, var(--text-title, #0f172a) 24%);
+  --loader-plane-wing-highlight: color-mix(in srgb, var(--color-primary-light, #eaf5ff) 70%, #ffffff 30%);
+  --loader-plane-tail: var(--color-primary, #0084ff);
+  --loader-plane-tail-highlight: color-mix(in srgb, var(--color-primary, #0084ff) 62%, #ffffff 38%);
+  --loader-plane-engine: var(--color-primary, #0084ff);
+  --loader-plane-engine-rim: color-mix(in srgb, var(--color-primary, #0084ff) 32%, #ffffff 68%);
+  --loader-plane-intake: var(--bg-hero-end, #0b2239);
+  --loader-plane-window: var(--bg-hero-start, #051423);
+}
+
+:host-context([data-theme='dark']) {
+  --loader-plane-fuselage: #f1f5f9;
+  --loader-plane-belly: color-mix(in srgb, var(--color-primary, #38bdf8) 28%, #e2e8f0);
+  --loader-plane-wing: color-mix(in srgb, var(--color-primary-dark, #0284c7) 72%, #334155 28%);
+  --loader-plane-wing-highlight: #e2e8f0;
+  --loader-plane-tail: var(--color-primary, #38bdf8);
+  --loader-plane-tail-highlight: color-mix(in srgb, var(--color-primary, #38bdf8) 55%, #ffffff 45%);
+  --loader-plane-engine: var(--color-primary, #38bdf8);
+  --loader-plane-engine-rim: color-mix(in srgb, var(--color-primary, #38bdf8) 40%, #ffffff 60%);
+  --loader-plane-intake: #0f172a;
+  --loader-plane-window: #0f172a;
+}
+
+.jetliner-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: rotateZ(-10deg);
+  transform-origin: center center;
+  filter: drop-shadow(0 16px 24px rgba(15, 23, 42, 0.14));
+}

@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { FlightService, POPULAR_AIRPORTS_FALLBACK } from '../services/flight.service';
 import { FlightSearchParams, TripType, AirportOption } from '../models/flight.model';
 import { AppValidators } from '../../../shared/utils/validation.utils';
@@ -48,6 +48,7 @@ export interface PopularDestination {
 export class FlightSearchComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly flightService = inject(FlightService);
 
   readonly popularAirports = POPULAR_AIRPORTS_FALLBACK;
@@ -167,7 +168,79 @@ export class FlightSearchComponent implements OnInit {
   readonly isLoadingAirports = this.flightService.isLoadingAirports;
 
   ngOnInit(): void {
-    this.flightService.ensureAirportsLoaded();
+    const params = this.route.snapshot.queryParamMap;
+    const oCode = params.get('origin');
+    const dCode = params.get('dest');
+    const depDate = params.get('depDate');
+    const retDate = params.get('retDate');
+    const trip = params.get('trip') as TripType | null;
+    const adultsParam = params.get('adults');
+    const childrenParam = params.get('children');
+    const infantsParam = params.get('infants');
+    const cabinParam = params.get('cabin');
+    const fareParam = params.get('fare');
+
+    if (depDate) this.departureDate.set(depDate);
+    if (retDate) this.returnDate.set(retDate);
+    if (trip) {
+      this.tripType.set(trip);
+    } else if (retDate) {
+      this.tripType.set('ROUND_TRIP');
+    }
+    if (adultsParam) this.adults.set(Math.max(1, Number(adultsParam) || 1));
+    if (childrenParam) this.children.set(Math.max(0, Number(childrenParam) || 0));
+    if (infantsParam) this.infants.set(Math.max(0, Number(infantsParam) || 0));
+    if (cabinParam) this.cabinClass.set(this.formatCabinClass(cabinParam));
+    if (fareParam) {
+      const upperFare = fareParam.toUpperCase() as SpecialFareType;
+      const allowed: SpecialFareType[] = ['REGULAR', 'ARMED_FORCES', 'STUDENT', 'SENIOR_CITIZEN', 'DOCTOR_NURSE'];
+      if (allowed.includes(upperFare)) {
+        this.selectedFare.set(upperFare);
+      }
+    }
+
+    if (oCode) this.applyAirportByCode(oCode, 'origin');
+    if (dCode) this.applyAirportByCode(dCode, 'dest');
+
+    this.flightService.ensureAirportsLoaded().subscribe(() => {
+      if (oCode) this.applyAirportByCode(oCode, 'origin');
+      if (dCode) this.applyAirportByCode(dCode, 'dest');
+    });
+  }
+
+  private applyAirportByCode(code: string, target: 'origin' | 'dest'): void {
+    const clean = code.trim().toUpperCase();
+    const list = this.airports();
+    const match =
+      list.find((a) => a.code.toUpperCase() === clean) ||
+      POPULAR_AIRPORTS_FALLBACK.find((a) => a.code.toUpperCase() === clean);
+    if (match) {
+      if (target === 'origin') {
+        this.origin.set({ ...match });
+      } else {
+        this.destination.set({ ...match });
+      }
+    } else {
+      const fallback: AirportOption = {
+        code: clean,
+        city: clean,
+        airport: `${clean} Airport`,
+        country: ''
+      };
+      if (target === 'origin') {
+        this.origin.set(fallback);
+      } else {
+        this.destination.set(fallback);
+      }
+    }
+  }
+
+  private formatCabinClass(val: string): 'Economy' | 'Premium Economy' | 'Business' | 'First Class' {
+    const clean = val.toLowerCase().replace(/[_\s]+/g, '');
+    if (clean.includes('premium')) return 'Premium Economy';
+    if (clean.includes('business')) return 'Business';
+    if (clean.includes('first')) return 'First Class';
+    return 'Economy';
   }
 
   readonly filteredOriginAirports = computed(() => {
@@ -436,6 +509,8 @@ export class FlightSearchComponent implements OnInit {
         retDate: this.tripType() === 'ROUND_TRIP' ? this.returnDate() : undefined,
         trip: this.tripType(),
         adults: this.adults(),
+        children: this.children() || undefined,
+        infants: this.infants() || undefined,
         cabin: this.cabinClass().toUpperCase().replace(/\s+/g, '_'),
         fare: this.selectedFare()
       }

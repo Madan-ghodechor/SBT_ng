@@ -1,4 +1,11 @@
 <div class="mmt-results-page" [class.has-round-trip-bar]="isRoundTrip() && (activeSelectedOnward() || activeSelectedReturn())">
+  <app-fullscreen-flight-loader
+    [visible]="isLoading() && !isCachedSearch()"
+    [maxDuration]="45000"
+    message="Searching Flights"
+    [subMessages]="loaderSubMessages()"
+  />
+
   <!-- ------------------------------------------------------------- -->
   <!-- 1. SEARCH MODIFICATION BAR (MakeMyTrip Signature Input Forms) -->
   <!-- ------------------------------------------------------------- -->
@@ -312,24 +319,6 @@
           </button>
         </div>
       </div>
-
-      <!-- Special Fares Selection Strip -->
-      <div class="special-fares-row">
-        <span class="fares-label">Special Fares (Optional):</span>
-        <div class="fare-chips">
-          @for (f of specialFares; track f.id) {
-            <button
-              type="button"
-              class="fare-chip"
-              [class.selected]="selectedFare() === f.id"
-              (click)="selectSpecialFare(f.id)"
-            >
-              <span class="fare-dot"></span>
-              <span class="fare-text">{{ f.label }}</span>
-            </button>
-          }
-        </div>
-      </div>
     </div>
   </section>
 
@@ -341,49 +330,79 @@
       <!-- ----------------------------------------------------------- -->
       <!-- LEFT COLUMN: COMPREHENSIVE FILTERS SIDEBAR                   -->
       <!-- ----------------------------------------------------------- -->
-      <aside class="filters-sidebar">
-        <!-- Sidebar Header -->
-        <div class="sidebar-header">
-          <h3 class="filter-title">Filters</h3>
-          <button type="button" class="btn-clear-all" (click)="clearAllFilters()">
-            CLEAR ALL
-          </button>
-        </div>
+      <aside class="filters-sidebar" [class.is-skeleton]="isLoading()">
+        @if (isLoading()) {
+          <div class="filters-skeleton" aria-hidden="true">
+            <div class="sidebar-header">
+              <span class="skeleton-line sk-filter-title"></span>
+              <span class="skeleton-line sk-clear-btn"></span>
+            </div>
 
-        <!-- Popular Filters Box -->
-        <div class="filter-box">
-          <h4 class="box-title">Popular Filters</h4>
-          <div class="checkbox-group">
-            <label class="custom-checkbox">
-              <input
-                type="checkbox"
-                [checked]="selectedStops().includes(0)"
-                (change)="toggleStopFilter(0)"
-              />
-              <span class="checkmark"></span>
-              <span class="box-label">Non Stop Flights</span>
-              <span class="count-badge">from {{ minFlightPrice() | currencyFormat }}</span>
-            </label>
-            <label class="custom-checkbox">
-              <input
-                type="checkbox"
-                [checked]="refundableOnly()"
-                (change)="refundableOnly.set(!refundableOnly())"
-              />
-              <span class="checkmark"></span>
-              <span class="box-label">Refundable Fares</span>
-            </label>
-            <label class="custom-checkbox">
-              <input
-                type="checkbox"
-                [checked]="selectedDepTimes().includes('6amTo12pm')"
-                (change)="toggleDepTimeFilter('6amTo12pm')"
-              />
-              <span class="checkmark"></span>
-              <span class="box-label">Morning Departures (6AM - 12PM)</span>
-            </label>
+            <!-- Stops Skeleton -->
+            <div class="filter-box">
+              <span class="skeleton-line sk-box-title"></span>
+              <div class="checkbox-group">
+                @for (row of [1, 2]; track row) {
+                  <div class="sk-checkbox-row">
+                    <span class="skeleton-box sk-check"></span>
+                    <span class="skeleton-line sk-label"></span>
+                    <span class="skeleton-line sk-price-sm"></span>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Departure & Arrival Time Slots Skeletons -->
+            @for (slotBox of [1, 2]; track slotBox) {
+              <div class="filter-box">
+                <span class="skeleton-line sk-box-title"></span>
+                <div class="time-slots-grid">
+                  @for (slot of [1, 2, 3, 4]; track slot) {
+                    <div class="slot-btn sk-slot-btn">
+                      <span class="skeleton-circle sk-slot-icon"></span>
+                      <span class="skeleton-line sk-slot-title"></span>
+                      <span class="skeleton-line sk-slot-sub"></span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Airlines Skeleton -->
+            <div class="filter-box">
+              <span class="skeleton-line sk-box-title"></span>
+              <div class="checkbox-group">
+                @for (airline of [1, 2, 3, 4]; track airline) {
+                  <div class="sk-checkbox-row">
+                    <span class="skeleton-box sk-check"></span>
+                    <span class="skeleton-box sk-airline-badge"></span>
+                    <span class="skeleton-line sk-label"></span>
+                    <span class="skeleton-line sk-price-sm"></span>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Price Range Slider Skeleton -->
+            <div class="filter-box">
+              <span class="skeleton-line sk-box-title"></span>
+              <div class="price-slider-box">
+                <div class="slider-header">
+                  <span class="skeleton-line sk-slider-val"></span>
+                  <span class="skeleton-line sk-slider-val wide"></span>
+                </div>
+                <span class="skeleton-line sk-slider-track"></span>
+              </div>
+            </div>
           </div>
-        </div>
+        } @else {
+          <!-- Sidebar Header -->
+          <div class="sidebar-header">
+            <h3 class="filter-title">Filters</h3>
+            <button type="button" class="btn-clear-all" (click)="clearAllFilters()">
+              CLEAR ALL
+            </button>
+          </div>
 
         <!-- Stops Filter -->
         <div class="filter-box">
@@ -422,7 +441,18 @@
               [class.active]="selectedDepTimes().includes('before6am')"
               (click)="toggleDepTimeFilter('before6am')"
             >
-              <span class="slot-icon">🌅</span>
+              <span class="slot-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v4"></path>
+                  <path d="m4.93 10.93 1.41 1.41"></path>
+                  <path d="M2 18h2"></path>
+                  <path d="M20 18h2"></path>
+                  <path d="m19.07 10.93-1.41 1.41"></path>
+                  <path d="M22 22H2"></path>
+                  <path d="m8 6 4-4 4 4"></path>
+                  <path d="M16 18a4 4 0 0 0-8 0"></path>
+                </svg>
+              </span>
               <span class="slot-title">Before 6 AM</span>
               <span class="slot-sub">Early Morning</span>
             </button>
@@ -432,7 +462,19 @@
               [class.active]="selectedDepTimes().includes('6amTo12pm')"
               (click)="toggleDepTimeFilter('6amTo12pm')"
             >
-              <span class="slot-icon">☀️</span>
+              <span class="slot-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <path d="M12 2v2"></path>
+                  <path d="M12 20v2"></path>
+                  <path d="m4.93 4.93 1.41 1.41"></path>
+                  <path d="m17.66 17.66 1.41 1.41"></path>
+                  <path d="M2 12h2"></path>
+                  <path d="M20 12h2"></path>
+                  <path d="m6.34 17.66-1.41 1.41"></path>
+                  <path d="m19.07 4.93-1.41 1.41"></path>
+                </svg>
+              </span>
               <span class="slot-title">6 AM - 12 PM</span>
               <span class="slot-sub">Morning</span>
             </button>
@@ -442,7 +484,16 @@
               [class.active]="selectedDepTimes().includes('12pmTo6pm')"
               (click)="toggleDepTimeFilter('12pmTo6pm')"
             >
-              <span class="slot-icon">⛅</span>
+              <span class="slot-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v2"></path>
+                  <path d="m4.93 4.93 1.41 1.41"></path>
+                  <path d="M20 12h2"></path>
+                  <path d="m19.07 4.93-1.41 1.41"></path>
+                  <path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"></path>
+                  <path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"></path>
+                </svg>
+              </span>
               <span class="slot-title">12 PM - 6 PM</span>
               <span class="slot-sub">Afternoon</span>
             </button>
@@ -452,7 +503,11 @@
               [class.active]="selectedDepTimes().includes('after6pm')"
               (click)="toggleDepTimeFilter('after6pm')"
             >
-              <span class="slot-icon">🌙</span>
+              <span class="slot-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                </svg>
+              </span>
               <span class="slot-title">After 6 PM</span>
               <span class="slot-sub">Night</span>
             </button>
@@ -469,7 +524,18 @@
               [class.active]="selectedArrTimes().includes('before6am')"
               (click)="toggleArrTimeFilter('before6am')"
             >
-              <span class="slot-icon">🌅</span>
+              <span class="slot-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v4"></path>
+                  <path d="m4.93 10.93 1.41 1.41"></path>
+                  <path d="M2 18h2"></path>
+                  <path d="M20 18h2"></path>
+                  <path d="m19.07 10.93-1.41 1.41"></path>
+                  <path d="M22 22H2"></path>
+                  <path d="m8 6 4-4 4 4"></path>
+                  <path d="M16 18a4 4 0 0 0-8 0"></path>
+                </svg>
+              </span>
               <span class="slot-title">Before 6 AM</span>
             </button>
             <button
@@ -478,7 +544,19 @@
               [class.active]="selectedArrTimes().includes('6amTo12pm')"
               (click)="toggleArrTimeFilter('6amTo12pm')"
             >
-              <span class="slot-icon">☀️</span>
+              <span class="slot-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <path d="M12 2v2"></path>
+                  <path d="M12 20v2"></path>
+                  <path d="m4.93 4.93 1.41 1.41"></path>
+                  <path d="m17.66 17.66 1.41 1.41"></path>
+                  <path d="M2 12h2"></path>
+                  <path d="M20 12h2"></path>
+                  <path d="m6.34 17.66-1.41 1.41"></path>
+                  <path d="m19.07 4.93-1.41 1.41"></path>
+                </svg>
+              </span>
               <span class="slot-title">6 AM - 12 PM</span>
             </button>
             <button
@@ -487,7 +565,16 @@
               [class.active]="selectedArrTimes().includes('12pmTo6pm')"
               (click)="toggleArrTimeFilter('12pmTo6pm')"
             >
-              <span class="slot-icon">⛅</span>
+              <span class="slot-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v2"></path>
+                  <path d="m4.93 4.93 1.41 1.41"></path>
+                  <path d="M20 12h2"></path>
+                  <path d="m19.07 4.93-1.41 1.41"></path>
+                  <path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"></path>
+                  <path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"></path>
+                </svg>
+              </span>
               <span class="slot-title">12 PM - 6 PM</span>
             </button>
             <button
@@ -496,7 +583,11 @@
               [class.active]="selectedArrTimes().includes('after6pm')"
               (click)="toggleArrTimeFilter('after6pm')"
             >
-              <span class="slot-icon">🌙</span>
+              <span class="slot-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                </svg>
+              </span>
               <span class="slot-title">After 6 PM</span>
             </button>
           </div>
@@ -514,8 +605,23 @@
                   (change)="toggleAirlineFilter(airline.code)"
                 />
                 <span class="checkmark"></span>
-                <span class="airline-badge" [attr.data-airline]="airline.code">
-                  {{ airline.code }}
+                <span class="airline-logo-wrap">
+                  @if (airline.logoUrl) {
+                    <img
+                      [src]="airline.logoUrl"
+                      [alt]="airline.name"
+                      class="airline-filter-logo"
+                      loading="lazy"
+                      (error)="onImageError($event)"
+                    />
+                  }
+                  <span
+                    class="airline-badge"
+                    [class.badge-fallback]="airline.logoUrl"
+                    [attr.data-airline]="airline.code"
+                  >
+                    {{ airline.code }}
+                  </span>
                 </span>
                 <span class="box-label">{{ airline.name }}</span>
                 <span class="count-badge">{{ airline.minPrice | currencyFormat }}</span>
@@ -543,6 +649,7 @@
             />
           </div>
         </div>
+        }
       </aside>
 
       <!-- ----------------------------------------------------------- -->
@@ -551,98 +658,202 @@
       <section class="results-feed">
         <!-- Results Header Banner -->
         <div class="results-banner">
-          <div class="banner-left">
-            <h2 class="route-heading">
-              @if (isRoundTrip()) {
-                Round Trip Flights: {{ appliedSearch().origin.city }} ⇄ {{ appliedSearch().destination.city }}
-              } @else {
-                Flights from {{ appliedSearch().origin.city }} to {{ appliedSearch().destination.city }}
-              }
-            </h2>
-            <p class="search-meta">
-              @if (isRoundTrip()) {
-                Departure: {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; Return: {{ formatDateDisplay(appliedSearch().returnDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
-              } @else {
-                {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
-              }
-            </p>
-          </div>
-          <div class="banner-right">
-            @if (isLoadedFromState()) {
-              <span class="state-cache-badge" title="Results served from state management">⚡ Served from State</span>
-            }
-            <span class="available-badge">
-              @if (isRoundTrip()) {
-                <strong>{{ filteredFlights().length }}</strong> onward &bull; <strong>{{ filteredReturnFlights().length }}</strong> return flights
-              } @else {
-                <strong>{{ filteredFlights().length }}</strong> flights available
-              }
-            </span>
-          </div>
+          @if (isLoading()) {
+            <div class="banner-left banner-skeleton" aria-hidden="true">
+              <span class="skeleton-line banner-title"></span>
+              <span class="skeleton-line banner-sub"></span>
+            </div>
+            <div class="banner-right" aria-hidden="true">
+              <span class="skeleton-line banner-badge"></span>
+            </div>
+          } @else {
+            <div class="banner-left">
+              <h2 class="route-heading">
+                @if (isRoundTrip()) {
+                  Round Trip Flights: {{ appliedSearch().origin.city }} ⇄ {{ appliedSearch().destination.city }}
+                } @else {
+                  Flights from {{ appliedSearch().origin.city }} to {{ appliedSearch().destination.city }}
+                }
+              </h2>
+              <p class="search-meta">
+                @if (isRoundTrip()) {
+                  Departure: {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; Return: {{ formatDateDisplay(appliedSearch().returnDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
+                } @else {
+                  {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
+                }
+              </p>
+            </div>
+            <div class="banner-right">
+              <span class="available-badge">
+                @if (isRoundTrip()) {
+                  <strong>{{ filteredFlights().length }}</strong> onward &bull; <strong>{{ filteredReturnFlights().length }}</strong> return flights
+                } @else {
+                  <strong>{{ filteredFlights().length }}</strong> flights available
+                }
+              </span>
+            </div>
+          }
         </div>
 
         <!-- MMT Signature Sort Tabs Strip -->
         @if (!isRoundTrip()) {
-          <div class="sort-tabs-strip">
+          <div class="sort-tabs-strip" [class.is-skeleton]="isLoading()">
             <span class="sort-label">SORT BY:</span>
 
-            <button
-              type="button"
-              class="sort-tab"
-              [class.active]="sortBy() === 'CHEAPEST'"
-              (click)="setSortBy('CHEAPEST')"
-            >
-              <span class="tab-title">CHEAPEST</span>
-              <span class="tab-sub">{{ minFlightPrice() | currencyFormat }}</span>
-            </button>
+            @if (isLoading()) {
+              @for (item of [1, 2, 3, 4, 5]; track item) {
+                <div class="sort-tab sort-tab-skeleton" aria-hidden="true">
+                  <span class="skeleton-line title"></span>
+                  <span class="skeleton-line sub"></span>
+                </div>
+              }
+            } @else {
+              <button
+                type="button"
+                class="sort-tab"
+                [class.active]="sortBy() === 'CHEAPEST'"
+                (click)="setSortBy('CHEAPEST')"
+              >
+                <span class="tab-title">CHEAPEST</span>
+                <span class="tab-sub">{{ minFlightPrice() | currencyFormat }}</span>
+              </button>
 
-            <button
-              type="button"
-              class="sort-tab"
-              [class.active]="sortBy() === 'NON_STOP'"
-              (click)="setSortBy('NON_STOP')"
-            >
-              <span class="tab-title">NON STOP FIRST</span>
-              <span class="tab-sub">Fast & direct</span>
-            </button>
+              <button
+                type="button"
+                class="sort-tab"
+                [class.active]="sortBy() === 'NON_STOP'"
+                (click)="setSortBy('NON_STOP')"
+              >
+                <span class="tab-title">NON STOP FIRST</span>
+                <span class="tab-sub">Fast & direct</span>
+              </button>
 
-            <button
-              type="button"
-              class="sort-tab"
-              [class.active]="sortBy() === 'FASTEST'"
-              (click)="setSortBy('FASTEST')"
-            >
-              <span class="tab-title">FASTEST</span>
-              <span class="tab-sub">2h 10m</span>
-            </button>
+              <button
+                type="button"
+                class="sort-tab"
+                [class.active]="sortBy() === 'FASTEST'"
+                (click)="setSortBy('FASTEST')"
+              >
+                <span class="tab-title">FASTEST</span>
+                <span class="tab-sub">2h 10m</span>
+              </button>
 
-            <button
-              type="button"
-              class="sort-tab"
-              [class.active]="sortBy() === 'EARLY_DEP'"
-              (click)="setSortBy('EARLY_DEP')"
-            >
-              <span class="tab-title">EARLY DEPARTURE</span>
-              <span class="tab-sub">06:00 AM</span>
-            </button>
+              <button
+                type="button"
+                class="sort-tab"
+                [class.active]="sortBy() === 'EARLY_DEP'"
+                (click)="setSortBy('EARLY_DEP')"
+              >
+                <span class="tab-title">EARLY DEPARTURE</span>
+                <span class="tab-sub">06:00 AM</span>
+              </button>
 
-            <button
-              type="button"
-              class="sort-tab"
-              [class.active]="sortBy() === 'LATE_DEP'"
-              (click)="setSortBy('LATE_DEP')"
-            >
-              <span class="tab-title">LATE DEPARTURE</span>
-              <span class="tab-sub">22:30 PM</span>
-            </button>
+              <button
+                type="button"
+                class="sort-tab"
+                [class.active]="sortBy() === 'LATE_DEP'"
+                (click)="setSortBy('LATE_DEP')"
+              >
+                <span class="tab-title">LATE DEPARTURE</span>
+                <span class="tab-sub">22:30 PM</span>
+              </button>
+            }
           </div>
         }
 
         <!-- Flight Cards List -->
         @if (isLoading()) {
-          <div class="loading-wrapper">
-            <app-loading-spinner [message]="loadingMessage()" />
-          </div>
+          @if (isRoundTrip()) {
+            <div class="round-trip-split-layout" aria-hidden="true">
+              @for (col of [1, 2]; track col) {
+                <div class="split-column">
+                  <div class="split-column-header">
+                    <div class="col-header-top">
+                      <div class="col-title-wrap">
+                        <span class="skeleton-line sk-badge"></span>
+                        <span class="skeleton-line sk-route"></span>
+                      </div>
+                      <span class="skeleton-line sk-count"></span>
+                    </div>
+                  </div>
+                  <div class="split-cards-scroll">
+                    @for (item of [1, 2, 3, 4]; track item) {
+                      <article class="split-flight-card skeleton-flight-card">
+                        <div class="split-card-top">
+                          <span class="skeleton-circle sk-radio"></span>
+                          <div class="airline-wrap">
+                            <span class="skeleton-box sk-logo-sm"></span>
+                            <div class="sk-stack">
+                              <span class="skeleton-line sk-airline"></span>
+                              <span class="skeleton-line sk-flight-no"></span>
+                            </div>
+                          </div>
+                          <div class="sk-stack sk-end">
+                            <span class="skeleton-line sk-price"></span>
+                            <span class="skeleton-line sk-sub"></span>
+                          </div>
+                        </div>
+                        <div class="sk-split-route-row">
+                          <span class="skeleton-line sk-time"></span>
+                          <span class="skeleton-line sk-duration"></span>
+                          <span class="skeleton-line sk-time"></span>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="flight-cards-list" aria-hidden="true">
+              @for (item of [1, 2, 3, 4, 5]; track item) {
+                <article class="mmt-flight-card skeleton-flight-card">
+                  <div class="card-main-grid">
+                    <div class="col-airline">
+                      <span class="skeleton-box sk-logo"></span>
+                      <div class="sk-stack">
+                        <span class="skeleton-line sk-airline"></span>
+                        <span class="skeleton-line sk-flight-no"></span>
+                        <span class="skeleton-line sk-aircraft"></span>
+                      </div>
+                    </div>
+
+                    <div class="col-departure">
+                      <span class="skeleton-line sk-time"></span>
+                      <span class="skeleton-line sk-code"></span>
+                      <span class="skeleton-line sk-city"></span>
+                    </div>
+
+                    <div class="col-duration">
+                      <span class="skeleton-line sk-duration"></span>
+                      <span class="skeleton-line sk-route-bar"></span>
+                      <span class="skeleton-line sk-stops"></span>
+                    </div>
+
+                    <div class="col-arrival">
+                      <span class="skeleton-line sk-time"></span>
+                      <span class="skeleton-line sk-code"></span>
+                      <span class="skeleton-line sk-city"></span>
+                    </div>
+
+                    <div class="col-price-cta">
+                      <span class="skeleton-line sk-price"></span>
+                      <span class="skeleton-line sk-sub"></span>
+                      <span class="skeleton-box sk-btn"></span>
+                    </div>
+                  </div>
+
+                  <div class="card-bottom-strip">
+                    <div class="features-left">
+                      <span class="skeleton-line sk-chip"></span>
+                      <span class="skeleton-line sk-chip"></span>
+                    </div>
+                    <span class="skeleton-line sk-link"></span>
+                  </div>
+                </article>
+              }
+            </div>
+          }
         } @else if (filteredFlights().length === 0 && (!isRoundTrip() || filteredReturnFlights().length === 0)) {
           <div class="empty-results-card">
             <span class="empty-icon">✈️</span>

@@ -1,42 +1,11 @@
-<div class="tbo-baggage-container">
-  <!-- Included Base Fare Allowance Bar -->
-  <div class="included-baggage-strip">
-    <div class="included-left">
-      <div class="included-icon-box">
-        <svg class="icon-shield" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          <path d="m9 12 2 2 4-4"/>
-        </svg>
-      </div>
-      <div class="included-text">
-        <div class="included-title">
-          <strong>Standard Included Baggage (TBO Airline Allowance)</strong>
-          <span class="badge-free">Included In Base Fare</span>
-        </div>
-        <div class="included-details">
-          <span class="item">
-            <span class="dot">●</span> <strong>Check-in:</strong> {{ includedBaggage().checkIn }}
-          </span>
-          <span class="divider">|</span>
-          <span class="item">
-            <span class="dot">●</span> <strong>Cabin:</strong> {{ includedBaggage().cabin }}
-          </span>
-          @if (flightMeta().flightNumber) {
-            <span class="divider">|</span>
-            <span class="item text-muted">Flight {{ flightMeta().flightNumber }}</span>
-          }
-        </div>
-      </div>
-    </div>
-  </div>
-
+<div class="uapi-baggage-container tbo-baggage-container">
   <!-- Multi-Traveller Passenger Selector Strip -->
   @if (passengers().length > 1) {
     <div class="passenger-selector-strip">
       <div class="strip-header">
         <div class="header-left">
           <span class="strip-icon">👥</span>
-          <span class="strip-title">Select Baggage For:</span>
+          <span class="strip-title">Select Excess Baggage For:</span>
         </div>
         <span class="active-pax-indicator">
           Passenger {{ activePassengerIndex() + 1 }} of {{ passengers().length }}
@@ -62,7 +31,7 @@
                       +{{ b.Weight }} Kg ({{ b.Price > 0 ? (b.Price | currencyFormat: b.Currency) : 'FREE' }})
                     </span>
                   } @else {
-                    <span class="no-bag-tag">Standard {{ includedBaggage().checkIn }}</span>
+                    <span class="no-bag-tag">Included allowance only</span>
                   }
                 </small>
               </div>
@@ -72,7 +41,7 @@
               <span
                 class="btn-remove-pill-bag"
                 (click)="clearBaggageForPassenger(idx, $event)"
-                title="Remove extra baggage for this passenger"
+                title="Remove baggage for this passenger"
               >✕</span>
             }
           </button>
@@ -87,7 +56,7 @@
       <div class="banner-left">
         <span class="banner-icon">🎯</span>
         <div class="banner-text">
-          <span>Assigning baggage for: <strong>{{ currentPax.name }}</strong> ({{ currentPax.type || 'Adult' }})</span>
+          <span>Assigning baggage for: <strong>{{ currentPax.name }}</strong></span>
           @if (currentActivePaxBaggage(); as activeBag) {
             <div class="selected-bag-pill">
               <span class="bag-icon">🧳</span>
@@ -97,11 +66,11 @@
                 type="button"
                 class="btn-remove-active-bag"
                 (click)="clearBaggageForPassenger(activePassengerIndex())"
-                title="Remove extra baggage"
+                title="Remove baggage"
               >✕</button>
             </div>
           } @else {
-            <span class="sub-hint">Standard ticket allowance applies. Select additional check-in luggage below:</span>
+            <span class="sub-hint">Standard ticket allowance applies (Check-in: {{ includedBaggage().checkIn }}, Cabin: {{ includedBaggage().cabin }}). Select prepaid excess check-in luggage below:</span>
           }
         </div>
       </div>
@@ -119,14 +88,14 @@
     </div>
   }
 
-  <!-- Baggage Cards Grid -->
+  <!-- Excess Baggage Cards Grid -->
   @if (isLoading()) {
     <div class="loading-state">
       <div class="spinner"></div>
       <p>Fetching airline baggage options...</p>
     </div>
   } @else if (baggageOptions().length > 0) {
-    <div class="baggage-grid">
+    <div class="baggage-grid" [class.has-selection]="!!currentActivePaxBaggage()">
       @for (bag of baggageOptions(); track bag.Code) {
         <div
           class="baggage-card"
@@ -135,10 +104,15 @@
         >
           <div class="bag-card-top">
             <div class="bag-weight-info">
-              <span class="weight-badge">{{ bag.Weight === 0 ? '0 Kg' : '+' + bag.Weight + ' Kg' }}</span>
+              <div class="badge-row">
+                <span class="weight-badge">{{ bag.Weight > 0 ? '+' + bag.Weight + ' Kg' : 'Excess Baggage' }}</span>
+                @if (flightMeta().airlineCode) {
+                  <span class="sec-type-pill">{{ flightMeta().airlineCode }} &bull; TBO</span>
+                }
+              </div>
               <div class="weight-text">
                 <span class="weight-title">{{ bag.Weight === 0 ? 'No Extra Baggage' : '+' + bag.Weight + ' Kg Excess Luggage' }}</span>
-                <span class="weight-sub">{{ bag.Text || 'Pre-book excess check-in baggage' }}</span>
+                <span class="weight-sub">{{ bag.Text || 'Pre-paid extra baggage allowance' }}</span>
               </div>
             </div>
             <div class="radio-indicator" [class.checked]="isBaggageSelectedForActivePax(bag)">
@@ -165,6 +139,13 @@
               {{ isBaggageSelectedForActivePax(bag) ? '✓ Added' : '+ Add' }}
             </button>
           </div>
+
+          @if (bag.Code) {
+            <div class="bag-card-key" [title]="bag.Code">
+              <span class="key-label">Code:</span>
+              <code class="key-value">{{ bag.Code }}</code>
+            </div>
+          }
         </div>
       }
     </div>
@@ -173,7 +154,7 @@
       <span class="placeholder-icon">🧳</span>
       <h4>No Extra Baggage Add-ons from Airline</h4>
       <p>
-        The airline does not provide pre-bookable excess baggage options via API for this flight.
+        The airline has not published separate pre-paid excess baggage rates for this sector via API.
         Standard ticket allowance applies (Check-in: {{ includedBaggage().checkIn }}, Cabin: {{ includedBaggage().cabin }}).
       </p>
     </div>
@@ -198,6 +179,7 @@
           </div>
         </div>
       </div>
+
       <div class="summary-right">
         <div class="total-price-wrap">
           <span class="label">Total Baggage Fee</span>

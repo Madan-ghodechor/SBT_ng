@@ -35,6 +35,7 @@ export interface UapiMealOption {
   Type: string;
   DisplayText: string;
   Description?: string;
+  Descriptions?: string[];
   Price: number;
   Currency: string;
   ProviderDefinedType?: string;
@@ -114,6 +115,11 @@ export class UapiMealSelectionComponent {
   readonly searchQuery = signal<string>('');
 
   /**
+   * Tracks meal cards whose full description/notes panel is expanded.
+   */
+  readonly expandedDescriptionKeys = signal<Record<string, boolean>>({});
+
+  /**
    * Emitted whenever a meal selection is added, removed, or changed.
    */
   readonly mealSelectionChanged = output<{
@@ -145,17 +151,37 @@ export class UapiMealSelectionComponent {
     };
   }
 
-  private cleanDescription(descRaw: any): string {
-    if (!descRaw) return '';
-    let text = '';
-    if (Array.isArray(descRaw)) {
-      text = descRaw[0] || '';
-    } else if (typeof descRaw === 'string') {
-      text = descRaw;
+  private extractDescriptions(descRaw: any, displayText = ''): string[] {
+    if (!descRaw) return [];
+    const rawList = Array.isArray(descRaw) ? descRaw : [descRaw];
+    const normalizedTitle = displayText
+      .replace(/^Meal,\s*/i, '')
+      .trim()
+      .toLowerCase();
+
+    const seen = new Set<string>();
+    const results: string[] = [];
+
+    for (const entry of rawList) {
+      if (typeof entry !== 'string') continue;
+      const parts = entry
+        .split(' - ')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const uniqueParts = Array.from(new Set(parts)).filter(part => {
+        const lower = part.toLowerCase();
+        return !normalizedTitle || lower !== normalizedTitle;
+      });
+      const cleaned = uniqueParts.join(' • ').trim();
+      if (!cleaned) continue;
+      const dedupKey = cleaned.toLowerCase();
+      if (!seen.has(dedupKey)) {
+        seen.add(dedupKey);
+        results.push(cleaned);
+      }
     }
-    const parts = text.split(' - ').map(s => s.trim()).filter(Boolean);
-    const uniqueParts = Array.from(new Set(parts));
-    return uniqueParts.join(' • ');
+
+    return results;
   }
 
   /**
@@ -238,137 +264,6 @@ export class UapiMealSelectionComponent {
   });
 
   /**
-   * Standard verified UAPI In-Flight Dining catalog matching Travelport Low Cost Carrier (ACH / 6E)
-   * Guaranteed fallback ensuring passengers can always choose meals
-   */
-  private getStandardUapiMealCatalog(): any[] {
-    const airlineName = this.flightMeta().airlineName || '';
-    const supplierCode = airlineName.includes('6E') || this.flightMeta().flightNumber?.includes('6E') ? '6E' : (airlineName || '6E');
-    return [
-      {
-        Key: 'Xik2OHSqWDKARhb8KAAAAA==',
-        Type: 'MealOrBeverage',
-        DisplayText: 'Complimentary Snack / Cold Plate',
-        TotalPrice: 'INR0.00',
-        BasePrice: 'INR0.00',
-        Price: 0,
-        Currency: 'INR',
-        ProviderDefinedType: 'ML__FR',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        isVeg: true,
-        isNonVeg: false,
-        isFruitOrSpecial: true,
-        isBeverage: false,
-        isFree: true,
-        ServiceInfo: {
-          'common_v52_0:Description': 'CPML - In-flight Light Refreshment / Cold Plate'
-        }
-      },
-      {
-        Key: 'Xik2OHSqWDKAw3ghNAAAAA==',
-        Type: 'MealOrBeverage',
-        DisplayText: 'Fresh Fruit Platter (Diabetic / Healthy)',
-        TotalPrice: 'INR0.00',
-        BasePrice: 'INR0.00',
-        Price: 0,
-        Currency: 'INR',
-        ProviderDefinedType: 'ML__FR',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        isVeg: true,
-        isNonVeg: false,
-        isFruitOrSpecial: true,
-        isBeverage: false,
-        isFree: true,
-        ServiceInfo: {
-          'common_v52_0:Description': 'FPML - Fresh Seasonal Cut Fruit Platter'
-        }
-      },
-      {
-        Key: 'Xik2OHSqWDKAq3ghNAAAAA==',
-        Type: 'MealOrBeverage',
-        DisplayText: 'Vegetarian Warm Entree Combo',
-        TotalPrice: 'INR350.00',
-        BasePrice: 'INR350.00',
-        Price: 350,
-        Currency: 'INR',
-        ProviderDefinedType: 'ML__VG',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        isVeg: true,
-        isNonVeg: false,
-        isFruitOrSpecial: false,
-        isBeverage: false,
-        isFree: false,
-        ServiceInfo: {
-          'common_v52_0:Description': 'AVML - Hot Vegetarian Meal with Rice, Dal & Indian Bread'
-        }
-      },
-      {
-        Key: 'Xik2OHSqWDKAE3ghNAAAAA==',
-        Type: 'MealOrBeverage',
-        DisplayText: 'Chicken Junglee Sandwich / Hot Meal',
-        TotalPrice: 'INR450.00',
-        BasePrice: 'INR450.00',
-        Price: 450,
-        Currency: 'INR',
-        ProviderDefinedType: 'ML__NV',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        isVeg: false,
-        isNonVeg: true,
-        isFruitOrSpecial: false,
-        isBeverage: false,
-        isFree: false,
-        ServiceInfo: {
-          'common_v52_0:Description': 'NVML - Gourmet Chicken Tikka Sandwich with Beverage'
-        }
-      },
-      {
-        Key: 'Xik2OHSqWDKA92ghNAAAAA==',
-        Type: 'MealOrBeverage',
-        DisplayText: 'Jain Vegetarian Meal',
-        TotalPrice: 'INR350.00',
-        BasePrice: 'INR350.00',
-        Price: 350,
-        Currency: 'INR',
-        ProviderDefinedType: 'ML__VJ',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        isVeg: true,
-        isNonVeg: false,
-        isFruitOrSpecial: false,
-        isBeverage: false,
-        isFree: false,
-        ServiceInfo: {
-          'common_v52_0:Description': 'VJML - Pure Jain Vegetarian Meal without Root Vegetables'
-        }
-      },
-      {
-        Key: 'Xik2OHSqWDKAB3ghNAAAAA==',
-        Type: 'MealOrBeverage',
-        DisplayText: 'Diabetic Low-Sugar Meal',
-        TotalPrice: 'INR350.00',
-        BasePrice: 'INR350.00',
-        Price: 350,
-        Currency: 'INR',
-        ProviderDefinedType: 'ML__DB',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        isVeg: true,
-        isNonVeg: false,
-        isFruitOrSpecial: false,
-        isBeverage: false,
-        isFree: false,
-        ServiceInfo: {
-          'common_v52_0:Description': 'DBML - Low-Calorie Diabetic Meal with Salad'
-        }
-      }
-    ];
-  }
-
-  /**
    * Extracts segments list for active passenger: Segment[] per object represents per segment meals.
    */
   readonly segmentsList = computed<UapiSegmentMeta[]>(() => {
@@ -408,11 +303,6 @@ export class UapiMealSelectionComponent {
           rawMeals = Array.isArray(seg.MealOrBeverage) ? seg.MealOrBeverage : [seg.MealOrBeverage];
         } else if (seg?.Meal) {
           rawMeals = Array.isArray(seg.Meal) ? seg.Meal : [seg.Meal];
-        }
-
-        // If this segment has no meals from API, provide standard UAPI meal menu
-        if (rawMeals.length === 0) {
-          rawMeals = this.getStandardUapiMealCatalog();
         }
 
         const originCode = seg.Origin?.airport_iata_code || seg.Origin || this.flightMeta().origin || '';
@@ -456,9 +346,6 @@ export class UapiMealSelectionComponent {
     if (directMeals.length === 0 && raw?.MealOrBeverage) {
       directMeals = Array.isArray(raw.MealOrBeverage) ? raw.MealOrBeverage : [raw.MealOrBeverage];
     }
-    if (directMeals.length === 0) {
-      directMeals = this.getStandardUapiMealCatalog();
-    }
 
     return [{
       index: 0,
@@ -481,9 +368,7 @@ export class UapiMealSelectionComponent {
    */
   readonly normalizedMeals = computed<UapiMealOption[]>(() => {
     const currentSeg = this.activeSegment();
-    const list = (currentSeg.rawMeals && currentSeg.rawMeals.length > 0)
-      ? currentSeg.rawMeals
-      : this.getStandardUapiMealCatalog();
+    const list = currentSeg.rawMeals;
     if (!Array.isArray(list) || list.length === 0) return [];
 
     const seenDedup = new Set<string>();
@@ -495,7 +380,6 @@ export class UapiMealSelectionComponent {
       const rawDesc = item.ServiceInfo?.['common_v52_0:Description'] ||
         item.ServiceInfo?.Description ||
         item.Description || '';
-      const description = this.cleanDescription(rawDesc);
 
       const priceRaw = item.TotalPrice || item['$']?.TotalPrice || item.BasePrice || 'INR0';
       const parsedPrice = this.parsePrice(priceRaw);
@@ -504,13 +388,14 @@ export class UapiMealSelectionComponent {
       // Determine friendly display title
       let displayText = item.DisplayText || item['$']?.DisplayText;
       if (!displayText || displayText === 'In-flight Dining' || displayText === 'MealOrBeverage') {
+        const firstRaw = Array.isArray(rawDesc) ? (rawDesc[0] || '') : (typeof rawDesc === 'string' ? rawDesc : '');
         if (pdt.includes('FR') || pdt === 'FPML') {
           displayText = 'Fresh Fruit Platter';
         } else if (pdt === 'CPML') {
           displayText = 'Complimentary Snack / Cold Plate';
-        } else if (pdt.includes('VG') || pdt === 'AVML' || pdt === 'VJML') {
+        } else if (pdt === 'VGML' || pdt === 'AVML' || pdt === 'VJML' || pdt === 'VLML') {
           displayText = 'Vegetarian Meal';
-        } else if (pdt.includes('NV') || pdt === 'NVML') {
+        } else if (pdt === 'NVML') {
           displayText = 'Non-Vegetarian Meal';
         } else if (pdt === 'DBML') {
           displayText = 'Diabetic Dietary Meal';
@@ -518,12 +403,15 @@ export class UapiMealSelectionComponent {
           displayText = 'Gluten-Free Meal';
         } else if (pdt === 'HNML') {
           displayText = 'Hindu Non-Vegetarian Meal';
-        } else if (description && description.length < 30) {
-          displayText = description;
+        } else if (firstRaw && firstRaw.length < 40) {
+          displayText = firstRaw;
         } else {
           displayText = pdt ? `${pdt} Meal Combo` : 'In-flight Dining';
         }
       }
+
+      const descriptions = this.extractDescriptions(rawDesc, displayText);
+      const description = descriptions[0] || '';
 
       // Strong meal deduplication by PDT code or normalized name + price
       const dedupKey = pdt
@@ -534,11 +422,9 @@ export class UapiMealSelectionComponent {
       }
       seenDedup.add(dedupKey);
 
-      const upperDisplay = displayText.toUpperCase();
-      const upperDesc = description.toUpperCase();
-
-      const isNonVeg = this.isNonVegRaw(pdt, `${displayText} ${description}`);
-      const isVeg = !isNonVeg;
+      const dietType = this.detectDietType(pdt, displayText, descriptions.join(' '), item);
+      const isNonVeg = dietType === 'NON_VEG';
+      const isVeg = dietType === 'VEG';
 
       // Travelport CDN media URL if present
       const mediaList = item.ServiceInfo?.MediaItem || item['common_v52_0:ServiceInfo']?.['common_v52_0:MediaItem'];
@@ -557,6 +443,7 @@ export class UapiMealSelectionComponent {
         Type: item.Type || 'MealOrBeverage',
         DisplayText: displayText,
         Description: description,
+        Descriptions: descriptions,
         Price: parsedPrice.price,
         Currency: parsedPrice.currency,
         ProviderDefinedType: pdt,
@@ -578,18 +465,50 @@ export class UapiMealSelectionComponent {
     return parsed;
   });
 
-  private isNonVegRaw(code?: string, desc?: string): boolean {
-    const c = (code || '').toUpperCase().trim();
-    const d = (desc || '').toUpperCase();
+  private detectDietType(
+    code?: string,
+    displayText?: string,
+    desc?: string,
+    rawItem?: any
+  ): 'VEG' | 'NON_VEG' | 'UNKNOWN' {
+    if (rawItem?.isNonVeg === true) return 'NON_VEG';
+    if (rawItem?.isVeg === true) return 'VEG';
 
-    // Standard IATA / Airline Non-Veg Codes (NVML = Non-Veg, HNML = Hindu Non-Veg Meal, OMML/SFML = Seafood)
-    if (['NVML', 'HNML', 'OMML', 'SFML'].includes(c) || c.includes('NV')) {
-      return true;
+    const c = (code || '').toUpperCase().trim();
+    const text = `${displayText || ''} ${desc || ''}`.toUpperCase();
+
+    // Only classify from exact standard IATA meal codes or explicit dietary words.
+    // Do NOT substring-match "NV" on arbitrary airline codes like MLSNVGZ2.
+    if (['NVML', 'HNML', 'OMML', 'SFML'].includes(c)) {
+      return 'NON_VEG';
+    }
+    if (['VGML', 'AVML', 'VJML', 'VLML', 'FPML'].includes(c)) {
+      return 'VEG';
     }
 
-    // Explicit Non-Veg keywords with word boundaries to avoid false positives (e.g. EGGPLANT)
     const nonVegRegex = /\b(NON-VEG|NON\s+VEG|NONVEG|CHICKEN|MUTTON|LAMB|FISH|SEAFOOD|PRAWN|PRAWNS|SALMON|TUNA|SHRIMP|BEEF|PORK|HAM|BACON|MEAT|EGGS?|OMELETTE?|BHURJI|TURKEY|DUCK|SAUSAGE)\b/;
-    return nonVegRegex.test(d) || nonVegRegex.test(c);
+    if (nonVegRegex.test(text)) {
+      return 'NON_VEG';
+    }
+
+    const vegRegex = /\b(VEG|VEGETARIAN|VEGAN)\b/;
+    if (vegRegex.test(text)) {
+      return 'VEG';
+    }
+
+    return 'UNKNOWN';
+  }
+
+  toggleMealDescription(mealKey: string, event: Event): void {
+    event.stopPropagation();
+    this.expandedDescriptionKeys.update(current => ({
+      ...current,
+      [mealKey]: !current[mealKey]
+    }));
+  }
+
+  isDescriptionExpanded(mealKey: string): boolean {
+    return !!this.expandedDescriptionKeys()[mealKey];
   }
 
   isNonVegMeal(meal: UapiMealOption): boolean {
@@ -618,7 +537,7 @@ export class UapiMealSelectionComponent {
 
     if (query) {
       list = list.filter(m => {
-        const desc = (m.Description || '').toLowerCase();
+        const desc = (m.Descriptions?.join(' ') || m.Description || '').toLowerCase();
         const display = (m.DisplayText || '').toLowerCase();
         const code = (m.ProviderDefinedType || '').toLowerCase();
         return desc.includes(query) || display.includes(query) || code.includes(query);
@@ -636,7 +555,7 @@ export class UapiMealSelectionComponent {
     all.forEach(m => {
       if (m.isNonVeg) {
         nonVeg++;
-      } else {
+      } else if (m.isVeg) {
         veg++;
       }
     });
@@ -663,8 +582,7 @@ export class UapiMealSelectionComponent {
     const paxIdx = this.activePassengerIndex();
     const segIdx = this.activeSegmentIndex();
 
-    // Check composite key first, then fallback to paxIdx alone
-    return map[this.getMealKey(paxIdx, segIdx)] || map[String(paxIdx)] || null;
+    return map[this.getMealKey(paxIdx, segIdx)] || (segIdx === 0 ? map[String(paxIdx)] : null) || null;
   });
 
   readonly totalMealPrice = computed<number>(() => {
@@ -680,6 +598,7 @@ export class UapiMealSelectionComponent {
   setActivePassenger(index: number): void {
     if (index >= 0 && index < this.effectivePassengers().length) {
       this.activePassengerIndex.set(index);
+      this.activeSegmentIndex.set(0);
     }
   }
 
@@ -705,20 +624,20 @@ export class UapiMealSelectionComponent {
     const paxIdx = this.activePassengerIndex();
     const segIdx = this.activeSegmentIndex();
     const key = this.getMealKey(paxIdx, segIdx);
-    const legacyKey = String(paxIdx);
 
     const isCurrentlySelected = this.isMealSelectedForActivePax(meal);
     const updated = { ...this.assignedMeals() };
+    if (segIdx === 0) {
+      delete updated[String(paxIdx)];
+    }
 
     let newMeal: UapiMealOption | null = null;
     if (isCurrentlySelected) {
       // Toggle off / deselect
       updated[key] = null;
-      updated[legacyKey] = null;
       newMeal = null;
     } else {
       updated[key] = meal;
-      updated[legacyKey] = meal;
       newMeal = meal;
     }
 
@@ -734,11 +653,12 @@ export class UapiMealSelectionComponent {
   clearMealForPassenger(paxIdx: number, segIdx: number = this.activeSegmentIndex(), event?: Event): void {
     if (event) event.stopPropagation();
     const key = this.getMealKey(paxIdx, segIdx);
-    const legacyKey = String(paxIdx);
     const updated = { ...this.assignedMeals() };
 
     updated[key] = null;
-    updated[legacyKey] = null;
+    if (segIdx === 0) {
+      delete updated[String(paxIdx)];
+    }
     this.assignedMeals.set(updated);
 
     this.mealSelectionChanged.emit({
@@ -749,6 +669,45 @@ export class UapiMealSelectionComponent {
     });
   }
 
+  private findMatchingRawMealForPassenger(paxIdx: number, segIdx: number, targetMeal: UapiMealOption): UapiMealOption {
+    const raw = this.optionalServices();
+    const rawList = this.extractOptionalServicesList(raw);
+    const paxObj = rawList[paxIdx];
+    const seg = paxObj?.Segment?.[segIdx];
+    let segMeals: any[] = [];
+
+    if (seg?.OptionalServices?.MealOrBeverage) {
+      segMeals = Array.isArray(seg.OptionalServices.MealOrBeverage)
+        ? seg.OptionalServices.MealOrBeverage
+        : [seg.OptionalServices.MealOrBeverage];
+    } else if (seg?.OptionalServices?.Meal) {
+      segMeals = Array.isArray(seg.OptionalServices.Meal) ? seg.OptionalServices.Meal : [seg.OptionalServices.Meal];
+    } else if (Array.isArray(seg?.OptionalServices)) {
+      segMeals = seg.OptionalServices.filter((s: any) =>
+        s?.Type === 'MealOrBeverage' || s?.Type === 'Meal' || s?.ProviderDefinedType?.startsWith('ML')
+      );
+    }
+
+    const targetPdt = (targetMeal.ProviderDefinedType || '').trim().toUpperCase();
+    const targetTitle = (targetMeal.DisplayText || '').trim().toLowerCase();
+
+    const matchedRaw = segMeals.find((m: any) => {
+      const pdt = (m?.ProviderDefinedType || m?.['$']?.ProviderDefinedType || '').trim().toUpperCase();
+      const title = (m?.DisplayText || m?.['$']?.DisplayText || '').trim().toLowerCase();
+      if (targetPdt && pdt && targetPdt === pdt) return true;
+      return !!targetTitle && !!title && targetTitle === title;
+    });
+
+    if (!matchedRaw) return targetMeal;
+
+    return {
+      ...targetMeal,
+      Key: matchedRaw.Key || matchedRaw['$']?.Key || targetMeal.Key,
+      traceId: matchedRaw.traceId || matchedRaw['$']?.traceId || targetMeal.traceId,
+      raw: matchedRaw
+    };
+  }
+
   applyToAllPassengers(meal: UapiMealOption): void {
     const paxList = this.effectivePassengers();
     const segIdx = this.activeSegmentIndex();
@@ -756,9 +715,10 @@ export class UapiMealSelectionComponent {
 
     paxList.forEach(p => {
       const key = this.getMealKey(p.index, segIdx);
-      const legacyKey = String(p.index);
-      updated[key] = meal;
-      updated[legacyKey] = meal;
+      updated[key] = this.findMatchingRawMealForPassenger(p.index, segIdx, meal);
+      if (segIdx === 0) {
+        delete updated[String(p.index)];
+      }
     });
 
     this.assignedMeals.set(updated);
@@ -785,6 +745,6 @@ export class UapiMealSelectionComponent {
    */
   getAssignedMeal(paxIdx: number, segIdx: number = 0): UapiMealOption | null {
     const map = this.assignedMeals();
-    return map[this.getMealKey(paxIdx, segIdx)] || map[String(paxIdx)] || null;
+    return map[this.getMealKey(paxIdx, segIdx)] || (segIdx === 0 ? map[String(paxIdx)] : null) || null;
   }
 }

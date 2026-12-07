@@ -1,0 +1,244 @@
+<div class="shared-sidebar-sticky-stack">
+  <app-fare-hold-timer />
+
+  <aside class="shared-fare-summary-card">
+    <div class="fare-header">
+      <h3>{{ title() }}</h3>
+      @if (badgeText()) {
+        <span class="pax-tag">{{ badgeText() }}</span>
+      }
+    </div>
+
+    @if (flightInfo(); as flight) {
+      <div class="summary-section">
+        <span class="sec-label">Flight</span>
+        <div class="sec-value">
+          <strong>{{ flight.title }}</strong>
+          @if (flight.subtitle) {
+            <small>{{ flight.subtitle }}</small>
+          }
+        </div>
+      </div>
+    }
+
+    @if (travellersSummary().length > 0) {
+      <div class="summary-section">
+        <span class="sec-label">Travellers &amp; Seats</span>
+        <div class="summary-pax-list">
+          @for (pax of travellersSummary(); track $index) {
+            <div class="pax-row">
+              <span class="pax-name">{{ pax.name }}</span>
+              @if (pax.seatCode) {
+                <span class="seat-chip">Seat {{ pax.seatCode }}</span>
+              } @else {
+                <span class="seat-chip muted">Auto-assign</span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (showFareBreakdown()) {
+      <div class="fare-rows-group">
+        <div class="fare-line">
+          <span class="line-label">{{ baseFareLabel() }}</span>
+          <span class="line-value">{{ baseFare() | currencyFormat: currency() }}</span>
+        </div>
+
+        <div class="fare-line">
+          @if (taxBreakup().length > 0) {
+            <div class="tax-toggle" (click)="toggleTaxBreakup()" role="button" tabindex="0">
+              <span class="line-label">Taxes &amp; Surcharges</span>
+              <span class="tax-arrow">{{ showTaxBreakup() ? '▲' : '▼' }}</span>
+            </div>
+          } @else {
+            <span class="line-label">Taxes &amp; Surcharges</span>
+          }
+          <span class="line-value">{{ taxes() | currencyFormat: currency() }}</span>
+        </div>
+
+        @if (showTaxBreakup() && taxBreakup().length > 0) {
+          <div class="tax-breakdown-box">
+            @for (item of taxBreakup(); track item.key) {
+              <div class="tax-sub-line">
+                <span>{{ item.key }}</span>
+                <span>{{ item.value | currencyFormat: currency() }}</span>
+              </div>
+            }
+          </div>
+        }
+
+        @if (addonSegments().length > 0) {
+          <ng-container *ngTemplateOutlet="addonSegmentsTpl" />
+        } @else {
+          @if (otherAddons() > 0) {
+            <div class="fare-line">
+              <span class="line-label">Baggage &amp; Meal Addons</span>
+              <span class="line-value">{{ otherAddons() | currencyFormat: currency() }}</span>
+            </div>
+          }
+
+          @if (baggagePrice() > 0 || mealPrice() > 0 || specialServices().length > 0) {
+            <div class="addons-summary-block">
+              <span class="block-title">Selected Add-on Services</span>
+
+              @if (baggagePrice() > 0) {
+                <div class="addon-line">
+                  <span>Excess Baggage ({{ selectedBaggageCount() }} traveller{{ selectedBaggageCount() > 1 ? 's' : '' }})</span>
+                  <span>{{ baggagePrice() | currencyFormat: currency() }}</span>
+                </div>
+              }
+
+              @if (mealPrice() > 0) {
+                <div class="addon-line">
+                  <span>In-flight Dining ({{ selectedMealCount() }} meal{{ selectedMealCount() > 1 ? 's' : '' }})</span>
+                  <span>{{ mealPrice() | currencyFormat: currency() }}</span>
+                </div>
+              }
+
+              @for (srv of specialServices(); track srv.Code) {
+                <div class="addon-line">
+                  <span>{{ srv.Text }}</span>
+                  <span>{{ srv.Price | currencyFormat: currency() }}</span>
+                </div>
+              }
+            </div>
+          }
+
+          @if (seatCharges() > 0) {
+            <div class="fare-line seat-charge-row">
+              <span class="seat-label">💺 Seat Charges ({{ seatPaxCount() }} pax)</span>
+              <span class="line-value seat-price">{{ seatCharges() | currencyFormat: currency() }}</span>
+            </div>
+
+            @if (assignedSeatsSummary().length > 0) {
+              <div class="seats-assigned-list">
+                @for (item of assignedSeatsSummary(); track $index) {
+                  <div class="assigned-pax-seat">
+                    <span>{{ item.label }}: Seat {{ item.seatCode }}</span>
+                    <span>{{ item.price > 0 ? (item.price | currencyFormat: currency()) : 'FREE' }}</span>
+                  </div>
+                }
+              </div>
+            }
+          }
+        }
+
+        @if (appliedCoupon()) {
+          <div class="fare-line discount-line">
+            <div class="discount-label">
+              <span>Promo ({{ appliedCoupon() }})</span>
+              <button type="button" class="btn-remove-coupon" (click)="onRemoveCoupon()">✕</button>
+            </div>
+            <span class="line-value discount">- {{ couponDiscount() | currencyFormat: currency() }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="fare-divider"></div>
+    } @else if (addonSegments().length > 0) {
+      <div class="fare-rows-group">
+        <ng-container *ngTemplateOutlet="addonSegmentsTpl" />
+      </div>
+
+      <div class="fare-divider"></div>
+    }
+
+    <ng-template #addonSegmentsTpl>
+      <div class="fare-line">
+        <span class="line-label">Add-on Services</span>
+        <span class="line-value">
+          {{ totalAddonSegmentsPrice() > 0 ? (totalAddonSegmentsPrice() | currencyFormat: currency()) : 'FREE' }}
+        </span>
+      </div>
+
+      <div class="addons-segment-section">
+        @for (catGroup of addonCategoryGroups(); track catGroup.key) {
+          <div class="addon-category-accordion">
+            <div
+              class="addon-cat-header"
+              (click)="toggleCategory(catGroup.key)"
+              (keyup.enter)="toggleCategory(catGroup.key)"
+              role="button"
+              tabindex="0"
+              [attr.aria-expanded]="isCategoryExpanded(catGroup.key)"
+            >
+              <span class="cat-title-left">
+                <span class="addon-cat-tag" [attr.data-cat]="catGroup.key">{{ catGroup.title }}</span>
+                <span class="tax-arrow">{{ isCategoryExpanded(catGroup.key) ? '▲' : '▼' }}</span>
+              </span>
+              <span class="cat-total">
+                {{ catGroup.total > 0 ? (catGroup.total | currencyFormat: currency()) : 'FREE' }}
+              </span>
+            </div>
+
+            @if (isCategoryExpanded(catGroup.key)) {
+              <div class="addon-cat-body">
+                @for (segGroup of catGroup.segments; track segGroup.sector) {
+                  <div class="addon-segment-group">
+                    <div class="addon-seg-header">
+                      <span class="seg-name">{{ segGroup.sector }}</span>
+                      @if (segGroup.subtotal > 0) {
+                        <span class="seg-subtotal">{{ segGroup.subtotal | currencyFormat: currency() }}</span>
+                      }
+                    </div>
+                    <table class="addon-items-table">
+                      <tbody>
+                        @for (item of segGroup.items; track $index) {
+                          <tr>
+                            <td class="col-details" [title]="item.label">{{ item.label }}</td>
+                            <td class="col-price text-right">
+                              {{ item.price > 0 ? (item.price | currencyFormat: currency()) : 'FREE' }}
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </ng-template>
+
+    <div class="grand-total-row">
+      <div class="total-label-box">
+        <span class="total-title">{{ totalLabel() }}</span>
+        <small class="total-sub">{{ totalSub() }}</small>
+      </div>
+      <span class="total-amount">{{ grandTotal() | currencyFormat: currency() }}</span>
+    </div>
+
+    @if (showCoupon()) {
+      <div class="coupon-section">
+        <div class="coupon-input-group">
+          <input
+            type="text"
+            placeholder="Enter Promo Code"
+            [(ngModel)]="couponInput"
+            (keyup.enter)="onApplyCoupon()"
+          />
+          <button type="button" class="btn-apply-coupon" (click)="onApplyCoupon()">APPLY</button>
+        </div>
+
+        @if (couponMessage()) {
+          <div class="coupon-msg" [class.success]="appliedCoupon()" [class.error]="!appliedCoupon()">
+            {{ couponMessage() }}
+          </div>
+        }
+
+        @if (!appliedCoupon()) {
+          <div class="promo-suggestion" (click)="onApplyCoupon('MMTFLY')">
+            <span class="promo-badge">MMTFLY</span>
+            <span class="promo-desc">Get flat ₹350 off. Click to apply!</span>
+          </div>
+        }
+      </div>
+    }
+
+    <ng-content select="[fare-actions]"></ng-content>
+  </aside>
+</div>

@@ -1,1 +1,16 @@
 @use '../seat-map/seat-map.component.scss';
+
+.seat-chair.seat-selected-other:disabled {
+  cursor: not-allowed;
+}
+
+.seat-chair.seat-locked-dim {
+  opacity: 0.42;
+  filter: grayscale(0.45);
+  cursor: not-allowed !important;
+
+  &:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}

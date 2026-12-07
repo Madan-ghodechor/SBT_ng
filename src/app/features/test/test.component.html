@@ -1,0 +1,54 @@
+<section class="test-page-container">
+  <div class="test-card">
+    <h2>UI Component Test Playground</h2>
+    <p>Switch between Light/Dark mode or theme colors below, then click to preview the Full Screen Flight Loader.</p>
+
+    <div class="theme-controls">
+      <button type="button" class="btn-theme-mode" (click)="toggleThemeMode()">
+        {{ isDarkTheme() ? '🌙 Dark Theme' : '☀️ Light Theme' }}
+      </button>
+
+      <div class="preset-group" role="group" aria-label="Theme color presets">
+        @for (preset of themePresets; track preset.id) {
+          <button
+            type="button"
+            class="btn-preset"
+            [class.active]="activePreset() === preset.id"
+            (click)="applyThemePreset(preset)"
+          >
+            <span class="swatch" [style.background]="preset.primary"></span>
+            {{ preset.label }}
+          </button>
+        }
+      </div>
+      <div class="preset-group" role="group" aria-label="Duration presets">
+        @for (ms of durationOptions; track ms) {
+          <button
+            type="button"
+            class="btn-preset"
+            [class.active]="loaderDuration() === ms"
+            (click)="setDuration(ms)"
+          >
+            {{ ms / 1000 }}s ({{ ms }}ms)
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="plane-preview-stage" aria-label="Live Plane SVG Preview">
+      <app-flight-jetliner-svg />
+    </div>
+
+    <button type="button" class="btn-test-loader" (click)="openTestLoader()">
+      Test Flight Loader
+    </button>
+  </div>
+
+  <app-fullscreen-flight-loader
+    [visible]="isLoaderVisible()"
+    [duration]="loaderDuration()"
+    [message]="mainMessagesList[0]"
+    [subMessages]="subMessagesList"
+    (closed)="closeTestLoader()"
+  />
+</section>

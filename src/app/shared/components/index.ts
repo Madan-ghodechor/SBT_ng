@@ -7,4 +7,5 @@ export * from './price-summary-card/price-summary-card.component';
 export * from './search-autocomplete/search-autocomplete.component';
 export * from './date-picker/date-picker.component';
 export * from './services-bar/services-bar.component';
+export * from './fullscreen-flight-loader/fullscreen-flight-loader.component';
 

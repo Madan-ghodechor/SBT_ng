@@ -1,0 +1,144 @@
+@if (rendered()) {
+  <div
+    class="flight-loader-sky"
+    [class.is-closing]="closing()"
+    [class.api-mode]="timing().stayEndMs === null"
+    [style.--px]="parallaxX()"
+    [style.--py]="parallaxY()"
+    [style.--loader-cycle-dur.ms]="timing().cycleMs"
+    [style.--loader-cycle-count]="timing().cycleCount"
+    [style.--loader-cloud-in-dur.ms]="timing().cloudInDurMs"
+    [style.--loader-cloud-stagger.ms]="timing().cloudStaggerMs"
+    [style.--loader-cloud-out-dur.ms]="timing().cloudOutDurMs"
+    [style.--loader-cloud-out-stagger.ms]="timing().cloudOutStaggerMs"
+    [style.--loader-sky-out-delay.ms]="timing().skyOutDelayMs"
+    [style.--loader-sky-out-dur.ms]="timing().skyOutDurMs"
+    (mousemove)="onPointerMove($event)"
+    (mouseleave)="onPointerLeave()"
+    role="dialog"
+    aria-modal="true"
+    aria-live="polite"
+    [attr.aria-label]="message()"
+  >
+
+    <!-- Seamless Layered Pastel Cloud Banks -->
+    <div class="clouds-stage" aria-hidden="true">
+      <!-- Top Soft Cloud Bank (Eases in from Up) -->
+      <div class="cloud-track track-top">
+        <svg class="cloud-bank" viewBox="0 0 1440 220" preserveAspectRatio="none">
+          <path
+            d="M0,0 L0,115 C75,155 170,150 245,105 C315,160 430,155 495,95 C575,145 695,140 760,85 C845,145 975,140 1045,90 C1125,150 1255,145 1330,95 C1375,120 1410,125 1440,115 L1440,0 Z"
+            fill="var(--loader-cloud-top)"
+          />
+        </svg>
+        <svg class="cloud-bank" viewBox="0 0 1440 220" preserveAspectRatio="none">
+          <path
+            d="M0,0 L0,115 C75,155 170,150 245,105 C315,160 430,155 495,95 C575,145 695,140 760,85 C845,145 975,140 1045,90 C1125,150 1255,145 1330,95 C1375,120 1410,125 1440,115 L1440,0 Z"
+            fill="var(--loader-cloud-top)"
+          />
+        </svg>
+      </div>
+
+      <!-- Back Cloud Bank (2x seamless loop) -->
+      <div class="cloud-track track-back">
+        <svg class="cloud-bank" viewBox="0 0 1440 420" preserveAspectRatio="none">
+          <path
+            d="M0,420 L0,165 C55,95 145,75 225,110 C285,35 415,40 465,125 C540,105 620,155 635,220 C695,180 785,200 820,255 C895,205 1005,225 1045,295 C1120,235 1235,240 1295,305 C1355,245 1405,220 1440,165 L1440,420 Z"
+            fill="var(--loader-cloud-back)"
+          />
+        </svg>
+        <svg class="cloud-bank" viewBox="0 0 1440 420" preserveAspectRatio="none">
+          <path
+            d="M0,420 L0,165 C55,95 145,75 225,110 C285,35 415,40 465,125 C540,105 620,155 635,220 C695,180 785,200 820,255 C895,205 1005,225 1045,295 C1120,235 1235,240 1295,305 C1355,245 1405,220 1440,165 L1440,420 Z"
+            fill="var(--loader-cloud-back)"
+          />
+        </svg>
+      </div>
+
+      <!-- Mid Cloud Bank (2x seamless loop) -->
+      <div class="cloud-track track-mid">
+        <svg class="cloud-bank" viewBox="0 0 1440 360" preserveAspectRatio="none">
+          <path
+            d="M0,360 L0,195 C75,165 155,190 195,245 C265,180 385,195 430,265 C505,210 615,230 660,290 C745,210 890,205 955,280 C1015,195 1145,175 1215,240 C1265,135 1375,135 1440,195 L1440,360 Z"
+            fill="var(--loader-cloud-mid)"
+          />
+        </svg>
+        <svg class="cloud-bank" viewBox="0 0 1440 360" preserveAspectRatio="none">
+          <path
+            d="M0,360 L0,195 C75,165 155,190 195,245 C265,180 385,195 430,265 C505,210 615,230 660,290 C745,210 890,205 955,280 C1015,195 1145,175 1215,240 C1265,135 1375,135 1440,195 L1440,360 Z"
+            fill="var(--loader-cloud-mid)"
+          />
+        </svg>
+      </div>
+
+      <!-- Front Cloud Bank (passes in front of plane) -->
+      <div class="cloud-track track-front">
+        <svg class="cloud-bank" viewBox="0 0 1440 280" preserveAspectRatio="none">
+          <path
+            d="M0,280 L0,210 C50,175 120,185 160,220 C215,170 300,180 345,220 C390,145 500,130 560,185 C620,115 740,110 800,175 C855,120 965,120 1015,180 C1085,105 1215,110 1275,180 C1325,115 1395,145 1440,210 L1440,280 Z"
+            fill="var(--loader-cloud-front)"
+          />
+        </svg>
+        <svg class="cloud-bank" viewBox="0 0 1440 280" preserveAspectRatio="none">
+          <path
+            d="M0,280 L0,210 C50,175 120,185 160,220 C215,170 300,180 345,220 C390,145 500,130 560,185 C620,115 740,110 800,175 C855,120 965,120 1015,180 C1085,105 1215,110 1275,180 C1325,115 1395,145 1440,210 L1440,280 Z"
+            fill="var(--loader-cloud-front)"
+          />
+        </svg>
+      </div>
+
+      <!-- Mid-Air Cloud Wisps drifting across the plane -->
+      <div class="cloud-wisp wisp-1"></div>
+      <div class="cloud-wisp wisp-2"></div>
+    </div>
+
+    <!-- Center Jetliner & Status -->
+    <div class="flight-center-stage">
+      <div class="heading-plane-stage">
+        @if (message()) {
+          <h3 class="loader-heading">{{ message() | uppercase }}</h3>
+        }
+
+        <div class="plane-overlay" aria-hidden="true">
+          <div class="plane-scene">
+            <!-- Diagonal Contrail Ribbons -->
+            <div class="contrail-ribbons">
+              <span class="ribbon r1"></span>
+              <span class="ribbon r2"></span>
+              <span class="ribbon r3"></span>
+            </div>
+
+            <!-- Aerodynamic Speed Lines near Plane -->
+            <div class="speed-lines">
+              <span class="speed-line s1"></span>
+              <span class="speed-line s2"></span>
+              <span class="speed-line s3"></span>
+              <span class="speed-line s4"></span>
+              <span class="speed-line s5"></span>
+            </div>
+
+            <!-- Crisp 3/4 Vector Jetliner -->
+            <app-flight-jetliner-svg />
+          </div>
+        </div>
+      </div>
+
+      <div class="loader-copy">
+        @if (activeSubMessages().length > 0) {
+          <p>
+            @for (step of currentSubStep(); track step.index) {
+              <span class="sub-message-text">{{ step.text }}</span>
+            }
+          </p>
+        }
+        <div class="progress-bar-track" aria-hidden="true">
+          <div
+            class="progress-bar-fill"
+            [class.api-progress]="timing().stayEndMs === null"
+            [style.transform]="timing().stayEndMs === null ? 'scaleX(' + apiProgress() + ')' : null"
+          ></div>
+        </div>
+      </div>
+    </div>
+  </div>
+}

@@ -7,7 +7,7 @@ import { FlightService } from '../services/flight.service';
 import { FlightOffer, FlightSegment, TripType, AirportOption, SearchFlightsResult } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
-import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { FullscreenFlightLoaderComponent } from '../../../shared/components/fullscreen-flight-loader/fullscreen-flight-loader.component';
 import {
   SearchAutocompleteComponent,
   AutocompleteOption
@@ -40,7 +40,7 @@ export interface AppliedSearchState {
     FormsModule,
     CurrencyFormatPipe,
     DurationPipe,
-    LoadingSpinnerComponent,
+    FullscreenFlightLoaderComponent,
     SearchAutocompleteComponent,
     DatePickerComponent,
     ClickOutsideDirective
@@ -57,7 +57,13 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
   // State management tracking
   readonly isLoadedFromState = signal<boolean>(false);
+  readonly isCachedSearch = signal<boolean>(false);
   readonly loadingMessage = signal<string>('Fetching real-time airfares & seat availability...');
+  readonly loaderSubMessages = computed<string[]>(() => [
+    this.loadingMessage(),
+    'Comparing non-stop & connecting routes',
+    'Sorting best fares & schedules for you'
+  ]);
   private searchSubscription?: Subscription;
 
   // -------------------------------------------------------------
@@ -291,16 +297,20 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   // Airline summary with counts and lowest fares for filter checkboxes
   readonly airlineFilters = computed(() => {
     const flights = [...this.allFlights(), ...(this.isRoundTrip() ? this.allReturnFlights() : [])];
-    const map = new Map<string, { code: string; name: string; count: number; minPrice: number }>();
+    const map = new Map<string, { code: string; name: string; logoUrl?: string; count: number; minPrice: number }>();
 
     for (const f of flights) {
       const seg = f.segments[0];
       const code = seg.airlineCode;
       const name = seg.airlineName;
+      const logoUrl = seg.airlineLogoUrl;
       const current = map.get(code);
 
       if (current) {
         current.count += 1;
+        if (!current.logoUrl && logoUrl) {
+          current.logoUrl = logoUrl;
+        }
         if (f.price.total < current.minPrice) {
           current.minPrice = f.price.total;
         }
@@ -308,6 +318,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         map.set(code, {
           code,
           name,
+          logoUrl,
           count: 1,
           minPrice: f.price.total
         });
@@ -491,13 +502,17 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       const retDate = params['retDate'] || '';
       const trip = (params['trip'] as TripType) || (retDate ? 'ROUND_TRIP' : 'ONE_WAY');
       const ad = Number(params['adults']) || 1;
+      const ch = Number(params['children']) || 0;
+      const inf = Number(params['infants']) || 0;
       const cabin = params['cabin'] || 'Economy';
-      const fare = params['fare'] || 'regular';
+      const fare = (params['fare'] || 'regular').toLowerCase();
 
       this.departureDate.set(depDate);
       this.returnDate.set(retDate);
       this.tripType.set(trip);
       this.adults.set(ad);
+      this.children.set(ch);
+      this.infants.set(inf);
       this.cabinClass.set(this.formatCabinClass(cabin));
       this.selectedFare.set(fare);
 
@@ -619,9 +634,8 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     });
 
     const isCached = this.flightService.hasCachedResult(payload);
-    if (isCached) {
-      this.loadingMessage.set('Loading cached flights from state management...');
-    } else {
+    this.isCachedSearch.set(isCached);
+    if (!isCached) {
       this.loadingMessage.set('Fetching real-time airfares & seat availability...');
     }
 
@@ -841,32 +855,26 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       this.flightService.setPassengerDetails(passengerDetails);
     }
 
-    this.router.navigate(['/flights/details', bookedFlight.id], {
-      state: {
-        ssrPayload,
-        selectedTier: tier,
-        flight: bookedFlight,
-        returnFlight: this.selectedReturnFlight() || undefined,
-        generatedKeys,
-        passengerDetails: ssrPayload.passengerDetails
-      },
-      queryParams: {
-        fareClass: bookedFlight.fareClass,
-        price: bookedFlight.price.total,
-        source: bookedFlight.source_type,
-        key: ssrPayload.onwardKeys.key,
-        traceId: ssrPayload.onwardKeys.traceId,
-        isLCC: ssrPayload.onwardKeys.isLCC,
-        returnKey: ssrPayload.returnKeys?.key || undefined,
-        returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
-        passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
-        origin: this.origin()?.code || bookedFlight.segments[0]?.departureAirport?.code || 'DEL',
-        dest: this.destination()?.code || bookedFlight.segments[bookedFlight.segments.length - 1]?.arrivalAirport?.code || 'BOM',
-        depDate: this.departureDate() || '2026-11-10',
-        trip: this.tripType() || 'ONE_WAY',
-        adults: this.adults() || 1,
-        cabin: this.cabinClass() || 'ECONOMY'
-      }
+    this.openFlightDetailsInNewTab(bookedFlight.id, {
+      fareClass: bookedFlight.fareClass,
+      price: bookedFlight.price.total,
+      source: bookedFlight.source_type,
+      key: ssrPayload.onwardKeys.key,
+      traceId: ssrPayload.onwardKeys.traceId,
+      isLCC: ssrPayload.onwardKeys.isLCC,
+      returnKey: ssrPayload.returnKeys?.key || undefined,
+      returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
+      passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
+      origin: this.origin()?.code || bookedFlight.segments[0]?.departureAirport?.code || 'DEL',
+      dest: this.destination()?.code || bookedFlight.segments[bookedFlight.segments.length - 1]?.arrivalAirport?.code || 'BOM',
+      depDate: this.departureDate() || '2026-11-10',
+      retDate: this.tripType() === 'ROUND_TRIP' && this.returnDate() ? this.returnDate() : undefined,
+      trip: this.tripType() || 'ONE_WAY',
+      adults: this.adults() || 1,
+      children: this.children() || undefined,
+      infants: this.infants() || undefined,
+      cabin: this.cabinClass() || 'ECONOMY',
+      fare: this.selectedFare() || 'regular'
     });
   }
 
@@ -914,6 +922,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
     // 2. Set loading flags
     this.isDevApiCalling.set(true);
+    this.isCachedSearch.set(false);
     this.isLoading.set(true);
     this.loadingMessage.set('Fetching fresh real-time airfares & seat availability from API...');
     this.devApiStatus.set('Cleared state. Calling /searchFlights_new API...');
@@ -1059,60 +1068,58 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
     if (r) {
       this.flightService.selectedReturnFlight.set(r);
-      this.router.navigate(['/flights/details', on.id], {
-        state: {
-          ssrPayload,
-          selectedTier: tierOn,
-          flight: bookedOnward,
-          returnFlight: r,
-          generatedKeys,
-          passengerDetails: ssrPayload.passengerDetails
-        },
-        queryParams: {
-          fareClass: bookedOnward.fareClass,
-          price: bookedOnward.price.total + r.price.total,
-          source: bookedOnward.source_type,
-          returnFlightId: r.id,
-          key: ssrPayload.onwardKeys.key,
-          traceId: ssrPayload.onwardKeys.traceId,
-          isLCC: ssrPayload.onwardKeys.isLCC,
-          returnKey: ssrPayload.returnKeys?.key || undefined,
-          returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
-          passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
-          origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
-          dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
-          depDate: this.departureDate() || '2026-11-10',
-          trip: this.tripType() || 'ROUND_TRIP',
-          adults: this.adults() || 1,
-          cabin: this.cabinClass() || 'ECONOMY'
-        }
+      this.openFlightDetailsInNewTab(on.id, {
+        fareClass: bookedOnward.fareClass,
+        price: bookedOnward.price.total + r.price.total,
+        source: bookedOnward.source_type,
+        returnFlightId: r.id,
+        key: ssrPayload.onwardKeys.key,
+        traceId: ssrPayload.onwardKeys.traceId,
+        isLCC: ssrPayload.onwardKeys.isLCC,
+        returnKey: ssrPayload.returnKeys?.key || undefined,
+        returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
+        passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
+        origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
+        dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
+        depDate: this.departureDate() || '2026-11-10',
+        retDate: this.tripType() === 'ROUND_TRIP' && this.returnDate() ? this.returnDate() : undefined,
+        trip: this.tripType() || 'ROUND_TRIP',
+        adults: this.adults() || 1,
+        children: this.children() || undefined,
+        infants: this.infants() || undefined,
+        cabin: this.cabinClass() || 'ECONOMY',
+        fare: this.selectedFare() || 'regular'
       });
     } else {
-      this.router.navigate(['/flights/details', on.id], {
-        state: {
-          ssrPayload,
-          selectedTier: tierOn,
-          flight: bookedOnward,
-          generatedKeys,
-          passengerDetails: ssrPayload.passengerDetails
-        },
-        queryParams: {
-          fareClass: bookedOnward.fareClass,
-          price: bookedOnward.price.total,
-          source: bookedOnward.source_type,
-          key: ssrPayload.onwardKeys.key,
-          traceId: ssrPayload.onwardKeys.traceId,
-          isLCC: ssrPayload.onwardKeys.isLCC,
-          passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
-          origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
-          dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
-          depDate: this.departureDate() || '2026-11-10',
-          trip: this.tripType() || 'ONE_WAY',
-          adults: this.adults() || 1,
-          cabin: this.cabinClass() || 'ECONOMY'
-        }
+      this.openFlightDetailsInNewTab(on.id, {
+        fareClass: bookedOnward.fareClass,
+        price: bookedOnward.price.total,
+        source: bookedOnward.source_type,
+        key: ssrPayload.onwardKeys.key,
+        traceId: ssrPayload.onwardKeys.traceId,
+        isLCC: ssrPayload.onwardKeys.isLCC,
+        passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
+        origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
+        dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
+        depDate: this.departureDate() || '2026-11-10',
+        retDate: this.tripType() === 'ROUND_TRIP' && this.returnDate() ? this.returnDate() : undefined,
+        trip: this.tripType() || 'ONE_WAY',
+        adults: this.adults() || 1,
+        children: this.children() || undefined,
+        infants: this.infants() || undefined,
+        cabin: this.cabinClass() || 'ECONOMY',
+        fare: this.selectedFare() || 'regular'
       });
     }
+  }
+
+  private openFlightDetailsInNewTab(
+    flightId: string,
+    queryParams: Record<string, string | number | boolean | undefined>
+  ): void {
+    const urlTree = this.router.createUrlTree(['/flights/details', flightId], { queryParams });
+    const url = this.router.serializeUrl(urlTree);
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   setOnwardSortBy(sort: SortOptionKey): void {
@@ -1492,6 +1499,8 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         retDate: retDate,
         trip: trip,
         adults: adults,
+        children: this.children() || undefined,
+        infants: this.infants() || undefined,
         cabin: cabin,
         fare: fare
       },
@@ -1511,15 +1520,11 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   }
 
   toggleDepTimeFilter(slot: TimeSlot): void {
-    this.selectedDepTimes.update((list) =>
-      list.includes(slot) ? list.filter((s) => s !== slot) : [...list, slot]
-    );
+    this.selectedDepTimes.update((list) => (list.includes(slot) ? [] : [slot]));
   }
 
   toggleArrTimeFilter(slot: TimeSlot): void {
-    this.selectedArrTimes.update((list) =>
-      list.includes(slot) ? list.filter((s) => s !== slot) : [...list, slot]
-    );
+    this.selectedArrTimes.update((list) => (list.includes(slot) ? [] : [slot]));
   }
 
   toggleAirlineFilter(code: string): void {

@@ -234,7 +234,131 @@ export class UapiBaggageSelectionComponent {
   }
 
   /**
+   * Normalizes a Baggage field (array or single object) into an array.
+   */
+  private toBaggageArray(val: any): any[] {
+    if (!val) return [];
+    return Array.isArray(val) ? val : [val];
+  }
+
+  /**
+   * Finds the passenger object in `OptionalServices[]` by matching the user's `Key`
+   * against the object's `Key` (or `BookingTravelerRef`), falling back to array index.
+   */
+  private findPassengerServiceObject(rawList: any[], paxIdx: number): any | null {
+    if (!Array.isArray(rawList) || rawList.length === 0) return null;
+
+    const effPax = this.effectivePassengers()[paxIdx];
+    const passedPax = this.passengers()[paxIdx];
+    const paxKey = effPax?.key || passedPax?.key || (passedPax as any)?.Key || (passedPax as any)?.BookingTravelerRef || '';
+
+    if (paxKey) {
+      const matched = rawList.find(
+        (item: any) =>
+          item?.Key === paxKey ||
+          item?.['$']?.Key === paxKey ||
+          item?.BookingTravelerRef === paxKey
+      );
+      if (matched) return matched;
+    }
+
+    return rawList[paxIdx] || null;
+  }
+
+  /**
+   * Extracts all raw baggage items for a specific passenger object from `OptionalServices[]`.
+   */
+  private extractBaggageFromPaxObj(paxObj: any): any[] {
+    if (!paxObj) return [];
+
+    // A. Direct passenger-level Baggage array/object
+    const directBag = this.toBaggageArray(paxObj.Baggage);
+    if (directBag.length > 0) {
+      return directBag;
+    }
+
+    // B. Segment-level Baggage inside current passenger (e.g. seg.OptionalServices.Baggage)
+    if (Array.isArray(paxObj.Segment)) {
+      const collected: any[] = [];
+      for (const seg of paxObj.Segment) {
+        const segBaggage = this.toBaggageArray(
+          seg?.OptionalServices?.Baggage || seg?.Baggage || seg?.OptionalServices?.baggage
+        );
+        if (segBaggage.length > 0) {
+          collected.push(...segBaggage);
+        }
+      }
+      if (collected.length > 0) {
+        return collected;
+      }
+    }
+
+    return [];
+  }
+
+  /**
+   * Extracts all BookingTravelerRef values from a UAPI OptionalService item
+   * (supports `traveller[]`, `ServiceData[]`, or single object forms).
+   */
+  private getServiceTravelerRefs(item: any): string[] {
+    if (!item) return [];
+    const refs: string[] = [];
+
+    const travellers = Array.isArray(item.traveller) ? item.traveller : (item.traveller ? [item.traveller] : []);
+    for (const t of travellers) {
+      const ref = t?.BookingTravelerRef || t?.Key || t?.['$']?.BookingTravelerRef;
+      if (ref) refs.push(String(ref));
+    }
+
+    const svcData = Array.isArray(item.ServiceData) ? item.ServiceData : (item.ServiceData ? [item.ServiceData] : []);
+    for (const sd of svcData) {
+      const ref = sd?.BookingTravelerRef || sd?.['$']?.BookingTravelerRef;
+      if (ref) refs.push(String(ref));
+    }
+
+    return Array.from(new Set(refs));
+  }
+
+  /**
+   * Resolves the BookingTravelerRef / Key for a given passenger index,
+   * falling back to unique traveler refs found in flat OptionalServices items.
+   */
+  private resolvePassengerKey(rawList: any[], paxIdx: number): string {
+    const effPax = this.effectivePassengers()[paxIdx];
+    const passedPax = this.passengers()[paxIdx];
+    const directKey = effPax?.key || passedPax?.key || (passedPax as any)?.Key || (passedPax as any)?.BookingTravelerRef || '';
+    if (directKey) return String(directKey);
+
+    const uniqueRefs: string[] = [];
+    for (const item of rawList) {
+      for (const ref of this.getServiceTravelerRefs(item)) {
+        if (!uniqueRefs.includes(ref)) {
+          uniqueRefs.push(ref);
+        }
+      }
+    }
+    return uniqueRefs[paxIdx] || '';
+  }
+
+  /**
+   * Filters a flat list of UAPI baggage items to only those belonging to `paxIdx`.
+   */
+  private filterFlatBaggageForPassenger(flatItems: any[], rawList: any[], paxIdx: number): any[] {
+    const hasAnyRefs = flatItems.some(item => this.getServiceTravelerRefs(item).length > 0);
+    if (!hasAnyRefs) return flatItems;
+
+    const paxKey = this.resolvePassengerKey(rawList, paxIdx);
+    if (!paxKey) return flatItems;
+
+    return flatItems.filter(item => {
+      const refs = this.getServiceTravelerRefs(item);
+      return refs.length === 0 || refs.includes(paxKey);
+    });
+  }
+
+  /**
    * Raw baggage items retrieved for active passenger from OptionalServices[]
+   * matched by passenger Key.
    */
   readonly rawBaggageList = computed<any[]>(() => {
     const raw = this.optionalServices();
@@ -243,37 +367,15 @@ export class UapiBaggageSelectionComponent {
     const rawList = this.extractOptionalServicesList(raw);
     const activeIdx = this.activePassengerIndex();
 
-    // 1. Check passenger objects in rawList
+    // 1. Check passenger objects in rawList matched by user Key
     if (rawList.length > 0) {
-      const currentPaxObj = rawList[activeIdx] || rawList[0];
-      // A. Direct passenger-level Baggage
-      if (currentPaxObj?.Baggage && Array.isArray(currentPaxObj.Baggage) && currentPaxObj.Baggage.length > 0) {
-        return currentPaxObj.Baggage;
+      const currentPaxObj = this.findPassengerServiceObject(rawList, activeIdx);
+
+      if (currentPaxObj && (currentPaxObj.Baggage !== undefined || currentPaxObj.Segment !== undefined)) {
+        return this.extractBaggageFromPaxObj(currentPaxObj);
       }
-      // B. Segment-level Baggage inside current passenger (e.g. seg.OptionalServices.Baggage)
-      if (currentPaxObj?.Segment && Array.isArray(currentPaxObj.Segment)) {
-        for (const seg of currentPaxObj.Segment) {
-          const segBaggage = seg?.OptionalServices?.Baggage || seg?.Baggage || seg?.OptionalServices?.baggage;
-          if (Array.isArray(segBaggage) && segBaggage.length > 0) {
-            return segBaggage;
-          }
-        }
-      }
-      // C. Search any passenger in rawList
-      for (const pax of rawList) {
-        if (pax?.Baggage && Array.isArray(pax.Baggage) && pax.Baggage.length > 0) {
-          return pax.Baggage;
-        }
-        if (pax?.Segment && Array.isArray(pax.Segment)) {
-          for (const seg of pax.Segment) {
-            const segBaggage = seg?.OptionalServices?.Baggage || seg?.Baggage || seg?.OptionalServices?.baggage;
-            if (Array.isArray(segBaggage) && segBaggage.length > 0) {
-              return segBaggage;
-            }
-          }
-        }
-      }
-      // D. Check if rawList itself is a direct list of baggage items
+
+      // C. Check if rawList itself is a direct flat list of baggage items (filter by BookingTravelerRef)
       const directItems = rawList.filter((b: any) =>
         b && (
           b.Type === 'Baggage' ||
@@ -285,7 +387,7 @@ export class UapiBaggageSelectionComponent {
         )
       );
       if (directItems.length > 0) {
-        return directItems;
+        return this.filterFlatBaggageForPassenger(directItems, rawList, activeIdx);
       }
     }
 
@@ -315,92 +417,13 @@ export class UapiBaggageSelectionComponent {
   });
 
   /**
-   * Standard verified UAPI Excess Baggage catalog matching Travelport Low Cost Carrier (ACH / 6E)
-   * Guaranteed fallback ensuring passengers can always choose excess baggage
-   */
-  private getStandardUapiBaggageCatalog(): any[] {
-    const airlineName = this.flightMeta().airlineName || '';
-    const supplierCode = airlineName.includes('6E') || this.flightMeta().flightNumber?.includes('6E') ? '6E' : (airlineName || '6E');
-    return [
-      {
-        Key: 'Xik2OHSqWDKAgmb8KAAAAA==',
-        Type: 'Baggage',
-        DisplayText: 'Baggage, 3kg',
-        WeightKg: 3,
-        Price: 2226,
-        TotalPrice: 'INR2226.00',
-        BasePrice: 'INR2226.00',
-        Currency: 'INR',
-        ProviderDefinedType: 'BGXS03',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        Description: 'Check-in baggage - up to 3kg pre-paid excess baggage allowance'
-      },
-      {
-        Key: 'Xik2OHSqWDKAhmb8KAAAAA==',
-        Type: 'Baggage',
-        DisplayText: 'Baggage, 5kg',
-        WeightKg: 5,
-        Price: 3710,
-        TotalPrice: 'INR3710.00',
-        BasePrice: 'INR3710.00',
-        Currency: 'INR',
-        ProviderDefinedType: 'BGXS05',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        Description: 'Check-in baggage - up to 5kg pre-paid excess baggage allowance'
-      },
-      {
-        Key: 'Xik2OHSqWDKAimb8KAAAAA==',
-        Type: 'Baggage',
-        DisplayText: 'Baggage, 10kg',
-        WeightKg: 10,
-        Price: 7420,
-        TotalPrice: 'INR7420.00',
-        BasePrice: 'INR7420.00',
-        Currency: 'INR',
-        ProviderDefinedType: 'BGXS10',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        Description: 'Check-in baggage - up to 10kg pre-paid excess baggage allowance'
-      },
-      {
-        Key: 'Xik2OHSqWDKAjmb8KAAAAA==',
-        Type: 'Baggage',
-        DisplayText: 'Baggage, 15kg',
-        WeightKg: 15,
-        Price: 11130,
-        TotalPrice: 'INR11130.00',
-        BasePrice: 'INR11130.00',
-        Currency: 'INR',
-        ProviderDefinedType: 'BGXS15',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        Description: 'Check-in baggage - up to 15kg pre-paid excess baggage allowance'
-      },
-      {
-        Key: 'Xik2OHSqWDKAkmb8KAAAAA==',
-        Type: 'Baggage',
-        DisplayText: 'Baggage, 30kg',
-        WeightKg: 30,
-        Price: 22260,
-        TotalPrice: 'INR22260.00',
-        BasePrice: 'INR22260.00',
-        Currency: 'INR',
-        ProviderDefinedType: 'BGXS30',
-        SupplierCode: supplierCode,
-        Source: 'ACH',
-        Description: 'Check-in baggage - up to 30kg pre-paid excess baggage allowance'
-      }
-    ];
-  }
-
-  /**
    * Normalized baggage options parsed strictly from UAPI Baggage schema
    */
   readonly excessBaggageOptions = computed<UapiBaggageOption[]>(() => {
-    const list = this.rawBaggageList();
-    const sourceList = (list && list.length > 0) ? list : this.getStandardUapiBaggageCatalog();
+    const sourceList = this.rawBaggageList();
+    if (!Array.isArray(sourceList) || sourceList.length === 0) {
+      return [];
+    }
 
     const seenDedupKeys = new Set<string>();
     const parsed: UapiBaggageOption[] = [];
@@ -533,6 +556,52 @@ export class UapiBaggageSelectionComponent {
     });
   }
 
+  private findMatchingBaggageForPassenger(paxIdx: number, targetBag: UapiBaggageOption): UapiBaggageOption {
+    const rawList = this.extractOptionalServicesList(this.optionalServices());
+    const paxObj = this.findPassengerServiceObject(rawList, paxIdx);
+    let paxBaggage = this.extractBaggageFromPaxObj(paxObj);
+
+    if (paxBaggage.length === 0 && rawList.length > 0) {
+      const flatItems = rawList.filter((b: any) =>
+        b && (
+          b.Type === 'Baggage' ||
+          b['$']?.Type === 'Baggage' ||
+          b.SecondaryType === 'XS' ||
+          b.ProviderDefinedType?.startsWith('BG') ||
+          (b.DisplayText && String(b.DisplayText).toLowerCase().includes('baggage')) ||
+          (b.Description && String(b.Description).toLowerCase().includes('baggage'))
+        )
+      );
+      if (flatItems.length > 0) {
+        paxBaggage = this.filterFlatBaggageForPassenger(flatItems, rawList, paxIdx);
+      }
+    }
+
+    const targetPdt = (targetBag.ProviderDefinedType || '').trim().toUpperCase();
+    const targetTitle = (targetBag.DisplayText || '').trim().toLowerCase();
+    const targetWeight = targetBag.WeightKg || 0;
+
+    const matchedRaw = paxBaggage.find((b: any) => {
+      const pdt = (b?.ProviderDefinedType || b?.['$']?.ProviderDefinedType || '').trim().toUpperCase();
+      const title = (b?.DisplayText || b?.['$']?.DisplayText || '').trim().toLowerCase();
+      const desc = this.cleanDescription(b?.ServiceInfo?.['common_v52_0:Description'] || b?.Description || '');
+      const weight = this.parseWeightKg(title, pdt, desc);
+
+      if (targetPdt && pdt && targetPdt === pdt) return true;
+      if (targetWeight > 0 && weight > 0 && targetWeight === weight) return true;
+      return !!targetTitle && !!title && targetTitle === title;
+    });
+
+    if (!matchedRaw) return targetBag;
+
+    return {
+      ...targetBag,
+      Key: matchedRaw.Key || matchedRaw['$']?.Key || targetBag.Key,
+      traceId: matchedRaw.traceId || matchedRaw['$']?.traceId || targetBag.traceId,
+      raw: matchedRaw
+    };
+  }
+
   applyToAllPassengers(bag: UapiBaggageOption, event?: Event): void {
     if (event) event.stopPropagation();
     const paxList = this.effectivePassengers();
@@ -540,7 +609,7 @@ export class UapiBaggageSelectionComponent {
     const updated: Record<number, UapiBaggageOption | null> = {};
 
     for (let i = 0; i < count; i++) {
-      updated[i] = bag;
+      updated[i] = this.findMatchingBaggageForPassenger(i, bag);
     }
 
     this.assignedBaggage.set(updated);

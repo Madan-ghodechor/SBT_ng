@@ -1,0 +1,98 @@
+<!-- Crisp 3/4 Jetliner -->
+<svg class="jetliner-svg" viewBox="0 0 380 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Far Horizontal Stabilizer (foreshortened, less visible) -->
+  <path d="M74 113L56 98L66 98L88 111L74 113Z" fill="var(--loader-plane-wing)" />
+  <path d="M56 98L66 98L88 111L82 112L56 98Z" fill="var(--loader-plane-wing-highlight)" />
+
+  <!-- Vertical Tail Fin (Small & Swept Back) -->
+  <path d="M76 112L58 76L72 76L98 110L76 112Z" fill="var(--loader-plane-tail)" />
+  <path d="M76 112L58 76L65 76L84 111L76 112Z" fill="var(--loader-plane-tail-highlight)" />
+
+  <!-- Far Turbine Engine (smaller, tucked below Far Wing) -->
+  <path
+    d="M172 91C177 89 184 91 186 95C187 99 184 103 178 104L165 101C162 97 165 92 172 91Z"
+    fill="var(--loader-plane-engine)"
+  />
+  <ellipse cx="182" cy="96" rx="3.8" ry="5.6" fill="var(--loader-plane-intake)" />
+  <ellipse
+    cx="182"
+    cy="96"
+    rx="5"
+    ry="6.8"
+    stroke="var(--loader-plane-engine-rim)"
+    stroke-width="1.6"
+  />
+
+  <!-- Far (Upper) V-Swept Wing (wider root at fuselage, tip unchanged) -->
+  <path d="M180 104L152 74L164 74L234 100L180 104Z" fill="var(--loader-plane-wing)" />
+  <path d="M152 74L164 74L234 100L224 101L152 74Z" fill="var(--loader-plane-wing-highlight)" />
+  <!-- Far Wing Flap Fairings -->
+  <ellipse cx="168" cy="84" rx="4.2" ry="1.8" transform="rotate(33 168 84)" fill="var(--loader-plane-fuselage)" />
+  <ellipse cx="182" cy="94" rx="4.2" ry="1.8" transform="rotate(33 182 94)" fill="var(--loader-plane-fuselage)" />
+
+  <!-- Main Widebody Horizontal Fuselage (taller middle cabin) -->
+  <path
+    d="M64 118C66 111 76 105 96 103C135 99 235 97 288 98C318 99 336 107 342 117C344 124 328 134 298 136C238 137 136 135 96 129C76 126 65 123 64 118Z"
+    fill="url(#jetBodyCrisp)"
+  />
+  <!-- Bottom Belly Shading -->
+  <path
+    d="M66 120C76 126 92 129 114 131C162 135 245 137 298 136C320 134 336 127 341 119C330 126 310 129 284 129C226 129 144 127 104 124C84 123 72 122 66 120Z"
+    fill="var(--loader-plane-belly)"
+  />
+
+  <!-- Cockpit Windshield -->
+  <path d="M312 103L326 106L334 113L319 112L312 103Z" fill="var(--loader-plane-window)" />
+  <path d="M327 107L336 111L338 115L334 113L327 107Z" fill="var(--loader-plane-intake)" />
+
+  <!-- Horizontal Passenger Windows Row -->
+  <g fill="var(--loader-plane-window)">
+    <rect x="292" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="284" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="276" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="268" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="260" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="252" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="244" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="236" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="180" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="172" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="164" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="156" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="148" y="109" width="3.4" height="5.8" rx="1" />
+    <rect x="140" y="109" width="3.4" height="5.8" rx="1" />
+  </g>
+
+  <!-- Near Turbine Engine (smaller, hanging cleanly BELOW Near Wing) -->
+  <path
+    d="M170 138C178 135 189 138 191 145C193 152 189 158 180 159L159 155C156 149 160 141 170 138Z"
+    fill="var(--loader-plane-engine)"
+  />
+  <ellipse cx="185" cy="148" rx="5.8" ry="8.8" fill="var(--loader-plane-intake)" />
+  <ellipse
+    cx="185"
+    cy="148"
+    rx="7.4"
+    ry="10.4"
+    stroke="var(--loader-plane-engine-rim)"
+    stroke-width="2"
+  />
+
+  <!-- Near (Lower) V-Swept Wing (wider root at fuselage, tip unchanged) -->
+  <path d="M172 121L128 172L146 172L242 118L172 121Z" fill="var(--loader-plane-wing)" />
+  <path d="M242 118L146 172L138 172L230 119L242 118Z" fill="var(--loader-plane-wing-highlight)" />
+  <!-- Near Wing Flap Fairings -->
+  <ellipse cx="156" cy="156" rx="5.4" ry="2.2" transform="rotate(-38 156 156)" fill="var(--loader-plane-fuselage)" />
+  <ellipse cx="174" cy="142" rx="5.4" ry="2.2" transform="rotate(-38 174 142)" fill="var(--loader-plane-fuselage)" />
+
+  <!-- Near Horizontal Stabilizer (closer, more visible) -->
+  <path d="M76 121L48 148L62 148L94 122L76 121Z" fill="var(--loader-plane-wing)" />
+
+  <defs>
+    <linearGradient id="jetBodyCrisp" x1="70" y1="104" x2="330" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="var(--loader-plane-fuselage)" />
+      <stop offset="72%" stop-color="var(--loader-plane-fuselage)" />
+      <stop offset="100%" stop-color="var(--loader-plane-belly)" />
+    </linearGradient>
+  </defs>
+</svg>

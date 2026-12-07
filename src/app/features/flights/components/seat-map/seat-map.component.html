@@ -1,237 +1,188 @@
 <div class="seat-map-component-container">
   @if (hasSeats()) {
-    <!-- Sector Switching Strip for Multi-segment / Connecting Flights (DEL -> BOM) -->
-  @if (segmentsList().length > 1) {
-    <div class="multi-segment-step-bar">
-      <div class="segment-step-intro">
-        <div class="intro-left">
-          <span class="step-badge">✈️ Multi-Sector Flight</span>
-          <h4>Select Seats for Both Flights ({{ segmentsList().length }} Sectors)</h4>
-        </div>
-        <p class="intro-desc">Choose your preferred seat on each flight sector separately.</p>
-      </div>
-
-      <div class="segment-cards-grid">
-        @for (seg of segmentsList(); track seg.index; let sIdx = $index) {
-          <div
-            class="segment-nav-card"
-            [class.active]="activeSegmentIndex() === sIdx"
-            [class.completed]="isSegmentComplete(sIdx)"
-            (click)="setActiveSegment(sIdx)"
-            role="button"
-            tabindex="0"
-          >
-            <div class="card-left">
-              <span class="seg-num-pill">Flight {{ sIdx + 1 }}</span>
-              <div class="seg-flight-text">
-                <strong>{{ seg.origin }} → {{ seg.destination }}</strong>
-                <small>{{ seg.flightNumber }} &bull; {{ seg.craftType }}</small>
-              </div>
-            </div>
-
-            <div class="card-right">
-              @if (isSegmentComplete(sIdx)) {
-                <span class="seg-status-badge complete">✓ All Seats Selected</span>
-              } @else if (getSegmentSelectedCount(sIdx) > 0) {
-                <span class="seg-status-badge partial">{{ getSegmentSelectedCount(sIdx) }}/{{ passengers().length }} Selected</span>
-              } @else {
-                <span class="seg-status-badge pending">Pending</span>
-              }
-            </div>
-          </div>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- Passenger Tabs Strip for Multi-Traveller Seat Selection -->
-  @if (passengers().length > 0) {
-    <div class="passenger-selector-strip">
-      <div class="strip-header">
-        <span class="strip-title">Select Seat For Traveller:</span>
-        <span class="active-pax-indicator">Passenger {{ activePassengerIndex() + 1 }} of {{ passengers().length }}</span>
-      </div>
-
-      <div class="passenger-pills-row">
-        @for (pax of passengers(); track $index; let idx = $index) {
-          @let currentSegSeat = getAssignedSeat(activeSegmentIndex(), idx);
-          <button
-            type="button"
-            class="pax-pill"
-            [class.active]="activePassengerIndex() === idx"
-            [class.has-seat]="currentSegSeat"
-            (click)="setActivePassenger(idx)"
-          >
-            <div class="pax-pill-left">
-              <span class="pax-avatar">{{ currentSegSeat ? '💺' : '👤' }}</span>
-              <div class="pax-meta">
-                <strong>{{ getPassengerDisplayName(idx) }}</strong>
-                <small>
-                  @if (currentSegSeat; as s) {
-                    <span class="seat-assigned-tag">Seat {{ s.Code }} ({{ s.Price > 0 ? (s.Price | currencyFormat) : 'FREE' }})</span>
-                  } @else {
-                    <span class="no-seat-tag">No seat on this flight</span>
-                  }
-                </small>
-                @if (segmentsList().length > 1) {
-                  <div class="pax-sector-mini-badges">
-                    @for (s of segmentsList(); track s.index; let sIdx = $index) {
-                      <span class="mini-sec-badge" [class.assigned]="getAssignedSeat(sIdx, idx)">
-                        F{{ sIdx + 1 }}: {{ getAssignedSeat(sIdx, idx)?.Code || '—' }}
-                      </span>
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-
-            @if (currentSegSeat) {
-              <span
-                class="btn-remove-pill-seat"
-                (click)="$event.stopPropagation(); clearSeatForPassenger(idx, activeSegmentIndex())"
-                title="Remove seat for this flight">✕</span>
-            }
-          </button>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- Active Passenger Context Alert Banner -->
-  <div class="active-selection-banner">
-    <div class="banner-info">
-      <span class="banner-icon">🎯</span>
-      <div class="banner-text">
-        <span>
-          Assigning seat for: <strong>{{ getPassengerDisplayName(activePassengerIndex()) }}</strong>
-          @if (currentSegmentMeta(); as curSeg) {
-            <span class="sector-highlight-text">&bull; Flight {{ activeSegmentIndex() + 1 }}: {{ curSeg.origin }} → {{ curSeg.destination }} ({{ curSeg.flightNumber }})</span>
-          }
-        </span>
-        @if (getAssignedSeat(activeSegmentIndex(), activePassengerIndex()); as currentSeat) {
-          <span class="current-seat-pill">
-            Selected: <strong>Seat {{ currentSeat.Code }}</strong> ({{ currentSeat.Price > 0 ? (currentSeat.Price | currencyFormat) : 'FREE' }})
-          </span>
-        } @else {
-          <span class="instruction-pill">Click any available seat on the aircraft map below</span>
-        }
-      </div>
-    </div>
-
-    @if (getAssignedSeat(activeSegmentIndex(), activePassengerIndex())) {
-      <button
-        type="button"
-        class="btn-clear-active"
-        (click)="clearSeatForPassenger(activePassengerIndex(), activeSegmentIndex())">
-        Remove Seat
-      </button>
+  <!-- Seat Selection Heading -->
+  <div class="seat-selection-topbar">
+    <h3 class="seat-selection-heading">Seat Selection</h3>
+    @if (currentSegmentMeta(); as seg) {
+      <span class="seat-selection-route-pill">{{ seg.origin }} → {{ seg.destination }} &bull; {{ seg.flightNumber }}</span>
     }
   </div>
 
-  <!-- Aircraft Sector Header Card -->
-  @if (currentSegmentMeta(); as seg) {
-    <div class="aircraft-header-card">
-      <div class="flight-route-info">
-        <span class="airline-badge">{{ seg.airlineCode }}</span>
-        <div>
-          <h4>{{ seg.origin }} → {{ seg.destination }}</h4>
-          <p>{{ seg.flightNumber }} &bull; {{ seg.craftType }}</p>
+  <!-- Seat Map Layout: Left Sidebar (Filter Seats + Seat Guide + Passenger Selector) + Aircraft Cabin -->
+  <div class="seat-map-main-layout">
+    <div class="seat-left-sidebar">
+      <!-- Filter Seats Card -->
+      <div class="seat-filter-card">
+        <div class="filter-card-title">Filter Seats</div>
+        <div class="filter-pills">
+          <button
+            type="button"
+            class="filter-pill"
+            [class.active]="activeFilter() === 'ALL'"
+            (click)="setFilter('ALL')">
+            <span>All</span>
+            <span class="pill-count">{{ seatStats().total }}</span>
+          </button>
+          <button
+            type="button"
+            class="filter-pill free"
+            [class.active]="activeFilter() === 'FREE'"
+            (click)="setFilter('FREE')">
+            <span>Free ₹0</span>
+            <span class="pill-count">{{ seatStats().free }}</span>
+          </button>
+          <button
+            type="button"
+            class="filter-pill"
+            [class.active]="activeFilter() === 'WINDOW'"
+            (click)="setFilter('WINDOW')">
+            <span>Window</span>
+          </button>
+          <button
+            type="button"
+            class="filter-pill"
+            [class.active]="activeFilter() === 'AISLE'"
+            (click)="setFilter('AISLE')">
+            <span>Aisle</span>
+          </button>
+          <button
+            type="button"
+            class="filter-pill premium"
+            [class.active]="activeFilter() === 'EXTRA_LEGROOM'"
+            (click)="setFilter('EXTRA_LEGROOM')">
+            <span>Extra Legroom</span>
+            <span class="pill-count">{{ seatStats().extraLegroom }}</span>
+          </button>
         </div>
       </div>
-      <div class="total-seat-badge">
-        <span class="badge-label">Seat Add-ons Total:</span>
-        <span class="badge-val">{{ totalSeatPrice() | currencyFormat }}</span>
-      </div>
-    </div>
-  }
 
-  <!-- Quick Filter Pills -->
-  <div class="seat-filter-toolbar">
-    <span class="filter-label">Filter Seats:</span>
-    <div class="filter-pills">
-      <button
-        type="button"
-        class="filter-pill"
-        [class.active]="activeFilter() === 'ALL'"
-        (click)="setFilter('ALL')">
-        All Seats ({{ seatStats().total }})
-      </button>
-      <button
-        type="button"
-        class="filter-pill free"
-        [class.active]="activeFilter() === 'FREE'"
-        (click)="setFilter('FREE')">
-        Free (₹0) ({{ seatStats().free }})
-      </button>
-      <button
-        type="button"
-        class="filter-pill"
-        [class.active]="activeFilter() === 'WINDOW'"
-        (click)="setFilter('WINDOW')">
-        Window (A, F)
-      </button>
-      <button
-        type="button"
-        class="filter-pill"
-        [class.active]="activeFilter() === 'AISLE'"
-        (click)="setFilter('AISLE')">
-        Aisle (C, D)
-      </button>
-      <button
-        type="button"
-        class="filter-pill premium"
-        [class.active]="activeFilter() === 'EXTRA_LEGROOM'"
-        (click)="setFilter('EXTRA_LEGROOM')">
-        Extra Legroom ({{ seatStats().extraLegroom }})
-      </button>
-    </div>
-  </div>
+      <!-- Left Legend Sidebar -->
+      <aside class="seat-legend-bar" aria-label="Seat legend">
+        <div class="legend-title">Seat Guide</div>
+        <div class="legend-grid">
+          <div class="legend-item">
+            <span class="sample seat-free">₹0</span>
+            <span>Free</span>
+          </div>
+          <div class="legend-item">
+            <span class="sample seat-standard"></span>
+            <span>Standard</span>
+          </div>
+          <div class="legend-item">
+            <span class="sample seat-legroom"></span>
+            <span>Legroom</span>
+          </div>
+          <div class="legend-item">
+            <span class="sample seat-selected-active">✓</span>
+            <span>Selected</span>
+          </div>
+          <div class="legend-item">
+            <span class="sample seat-selected-other">👤</span>
+            <span>Other Pax</span>
+          </div>
+          <div class="legend-item">
+            <span class="sample seat-reserved">✕</span>
+            <span>Reserved</span>
+          </div>
+          <div class="legend-item">
+            <span class="sample seat-blocked">✕</span>
+            <span>Blocked</span>
+          </div>
+        </div>
+      </aside>
 
-  <!-- Legend Bar -->
-  <div class="seat-legend-bar">
-    <div class="legend-item">
-      <span class="sample seat-free">₹0</span>
-      <span>Free (₹0)</span>
-    </div>
-    <div class="legend-item">
-      <span class="sample seat-standard"></span>
-      <span>Standard</span>
-    </div>
-    <div class="legend-item">
-      <span class="sample seat-legroom"></span>
-      <span>Extra Legroom</span>
-    </div>
-    <div class="legend-item">
-      <span class="sample seat-selected-active">✓</span>
-      <span>Selected by You</span>
-    </div>
-    <div class="legend-item">
-      <span class="sample seat-selected-other">👤</span>
-      <span>Other Passenger</span>
-    </div>
-    <div class="legend-item">
-      <span class="sample seat-reserved">✕</span>
-      <span>Reserved (Type 3)</span>
-    </div>
-    <div class="legend-item">
-      <span class="sample seat-blocked">✕</span>
-      <span>Blocked (Type 4)</span>
-    </div>
-  </div>
+      <!-- Passenger Tabs Strip under Seat Guide -->
+      @if (passengers().length > 0) {
+        <div class="passenger-selector-strip">
+          <div class="strip-header">
+            <span class="strip-title">Travellers</span>
+            <span class="active-pax-indicator">{{ activePassengerIndex() + 1 }}/{{ passengers().length }}</span>
+          </div>
 
-  <!-- Aircraft Fuselage -->
-  <div class="aircraft-container">
+          @if (segmentsList().length > 1) {
+            <div class="pax-segment-tabs" role="tablist" aria-label="Flight segments">
+              @for (seg of segmentsList(); track seg.index; let sIdx = $index) {
+                <button
+                  type="button"
+                  role="tab"
+                  class="pax-seg-tab"
+                  [attr.aria-selected]="activeSegmentIndex() === sIdx"
+                  [class.active]="activeSegmentIndex() === sIdx"
+                  [class.completed]="isSegmentComplete(sIdx)"
+                  (click)="setActiveSegment(sIdx)"
+                >
+                  <span class="seg-route">{{ seg.origin }}→{{ seg.destination }}</span>
+                  <span class="seg-count">
+                    @if (isSegmentComplete(sIdx)) {
+                      ✓
+                    } @else {
+                      {{ getSegmentSelectedCount(sIdx) }}/{{ passengers().length }}
+                    }
+                  </span>
+                </button>
+              }
+            </div>
+          }
+
+          <div class="passenger-pills-row">
+            @for (pax of passengers(); track $index; let idx = $index) {
+              @let currentSegSeat = getAssignedSeat(activeSegmentIndex(), idx);
+              <button
+                type="button"
+                class="pax-pill"
+                [class.active]="activePassengerIndex() === idx"
+                [class.has-seat]="currentSegSeat"
+                (click)="setActivePassenger(idx)"
+              >
+                <div class="pax-pill-left">
+                  <span class="pax-avatar" [class.assigned]="currentSegSeat">
+                    {{ currentSegSeat ? '✓' : idx + 1 }}
+                  </span>
+                  <div class="pax-meta">
+                    <strong [title]="getPassengerDisplayName(idx)">{{ getPassengerDisplayName(idx) }}</strong>
+                    @if (segmentsList().length <= 1) {
+                      <small>
+                        @if (currentSegSeat; as s) {
+                          <span class="seat-assigned-tag">{{ s.Code }} &bull; {{ s.Price > 0 ? (s.Price | currencyFormat) : 'FREE' }}</span>
+                        } @else {
+                          <span class="no-seat-tag">Select seat</span>
+                        }
+                      </small>
+                    } @else {
+                      <div class="pax-sector-mini-badges">
+                        @for (s of segmentsList(); track s.index; let sIdx = $index) {
+                          @let legSeat = getAssignedSeat(sIdx, idx);
+                          <span
+                            class="mini-sec-badge"
+                            [class.assigned]="legSeat"
+                            [class.active-seg]="activeSegmentIndex() === sIdx">
+                            <span class="leg-route">{{ s.origin }}→{{ s.destination }}</span>
+                            <span class="leg-seat">{{ legSeat?.Code || '—' }}</span>
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                @if (currentSegSeat) {
+                  <span
+                    class="btn-remove-pill-seat"
+                    (click)="$event.stopPropagation(); clearSeatForPassenger(idx, activeSegmentIndex())"
+                    title="Remove seat for this flight">✕</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Aircraft Fuselage -->
+    <div class="aircraft-container">
       <!-- Nose & Cockpit -->
       <div class="aircraft-nose">
         <div class="cockpit-window"></div>
-        <span class="aircraft-type-title">
-          {{ currentSegmentMeta()?.craftType || 'Boeing 737 MAX 8' }} (3-3 Layout) &bull; {{ currentSegmentMeta()?.flightNumber || 'Flight' }}
-        </span>
-      </div>
-
-      <!-- Front Galley / Lavatory / Exit -->
-      <div class="galley-exit-row">
-        <span>FRONT GALLEY &bull; LAVATORY &bull; EXIT</span>
       </div>
 
       <!-- Aircraft Body -->
@@ -353,45 +304,8 @@
         <span>REAR GALLEY &bull; LAVATORY &bull; EXIT</span>
       </div>
       <div class="aircraft-tail"></div>
-
-      <!-- Multi-Segment Flight Switcher Footer -->
-      @if (segmentsList().length > 1) {
-        <div class="segment-footer-stepper">
-          @if (activeSegmentIndex() > 0) {
-            <button
-              type="button"
-              class="btn-segment-nav prev"
-              (click)="setActiveSegment(activeSegmentIndex() - 1)"
-            >
-              &larr; Flight 1 ({{ segmentsList()[activeSegmentIndex() - 1].origin }} → {{ segmentsList()[activeSegmentIndex() - 1].destination }}) Seats
-            </button>
-          } @else {
-            <div></div>
-          }
-
-          <div class="segment-progress-summary">
-            <span>Flight Sector <strong>{{ activeSegmentIndex() + 1 }}</strong> of <strong>{{ segmentsList().length }}</strong></span>
-            <small>
-              Seats Selected: {{ getSegmentSelectedCount(activeSegmentIndex()) }}/{{ passengers().length }}
-            </small>
-          </div>
-
-          @if (activeSegmentIndex() < segmentsList().length - 1) {
-            <button
-              type="button"
-              class="btn-segment-nav next"
-              (click)="setActiveSegment(activeSegmentIndex() + 1)"
-            >
-              Flight {{ activeSegmentIndex() + 2 }} ({{ segmentsList()[activeSegmentIndex() + 1].origin }} → {{ segmentsList()[activeSegmentIndex() + 1].destination }}) Seats &rarr;
-            </button>
-          } @else {
-            <div class="all-segments-done-badge" [class.all-done]="areAllSegmentsComplete()">
-              {{ areAllSegmentsComplete() ? '✓ All Flights Configured' : 'Complete Selection for All Flights' }}
-            </div>
-          }
-        </div>
-      }
     </div>
+  </div>
   } @else {
     <div class="no-seatmap-box">
       <div class="no-seatmap-icon-wrap">

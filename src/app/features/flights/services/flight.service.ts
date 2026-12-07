@@ -51,6 +51,16 @@ export const POPULAR_AIRPORTS_FALLBACK: AirportOption[] = [
   { code: 'JFK', city: 'New York', airport: 'John F Kennedy International', country: 'United States' }
 ];
 
+export interface MakePriceCacheEntry {
+  cacheKey: string;
+  response: any;
+  cachedAt: number;
+  expiresAt: number;
+}
+
+const MAKE_PRICE_CACHE_STORAGE_KEY = 'MAKE_PRICE_REQUEST_CACHE';
+const MAKE_PRICE_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
 @Injectable({
   providedIn: 'root'
 })
@@ -86,6 +96,7 @@ export class FlightService {
   readonly currentSsrPayload = signal<FlightSsrPayload | null>(null);
   readonly selectedFareTier = signal<any | null>(null);
   readonly makePriceRequestResponse = signal<any | null>(null);
+  readonly makePriceCacheExpiresAt = signal<number | null>(null);
   readonly makePriceKeys = signal<MakePriceKeys | null>(null);
   readonly isMakePriceRequestLoading = signal<boolean>(false);
   readonly selectedSsrSelections = signal<SsrBookingSelections>({});
@@ -1891,6 +1902,115 @@ export class FlightService {
       }
     }
     return null;
+  }
+
+  /**
+   * Builds a stable cache key for makePriceRequest on the flight details page.
+   */
+  buildMakePriceCacheKey(
+    payload: FlightSsrPayload,
+    flightId?: string,
+    returnFlightId?: string,
+    fareClass?: string
+  ): string {
+    const src = payload?.onwardKeys?.source_type || 'Tbo';
+    const paxCount = payload?.passengerDetails?.length || 1;
+    return [flightId || '', returnFlightId || '', src, paxCount, fareClass || ''].join('|');
+  }
+
+  /**
+   * Stores a successful makePriceRequest response with a 5-minute expiration timestamp.
+   */
+  saveMakePriceCache(cacheKey: string, response: any, ttlMs = MAKE_PRICE_CACHE_TTL_MS): number {
+    const cachedAt = Date.now();
+    const expiresAt = cachedAt + ttlMs;
+    const entry: MakePriceCacheEntry = { cacheKey, response, cachedAt, expiresAt };
+    this.makePriceCacheExpiresAt.set(expiresAt);
+
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(MAKE_PRICE_CACHE_STORAGE_KEY, JSON.stringify(entry));
+      } catch (e) {
+        // ignore storage errors
+      }
+    }
+    return expiresAt;
+  }
+
+  /**
+   * Returns cached makePriceRequest response if present for the given key and not yet expired.
+   */
+  getValidMakePriceCache(cacheKey: string): MakePriceCacheEntry | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(MAKE_PRICE_CACHE_STORAGE_KEY);
+      if (!raw) return null;
+      const entry = JSON.parse(raw) as MakePriceCacheEntry;
+      if (!entry || entry.cacheKey !== cacheKey || !entry.response) {
+        return null;
+      }
+      if (Date.now() >= entry.expiresAt) {
+        this.clearMakePriceCache();
+        return null;
+      }
+
+      // Restore response & derived signals into state
+      this.makePriceRequestResponse.set(entry.response);
+      this.makePriceCacheExpiresAt.set(entry.expiresAt);
+
+      const officialKeys = this.extractMakePriceKeys(entry.response);
+      if (officialKeys?.traceId) {
+        this.setMakePriceKeys(officialKeys);
+      }
+
+      const ssr =
+        entry.response?.onward?.FlightSSR_Response ||
+        entry.response?.FlightSSR_Response ||
+        entry.response?.data?.FlightSSR_Response;
+      if (ssr?.SeatDynamic && Array.isArray(ssr.SeatDynamic) && ssr.SeatDynamic.length > 0) {
+        this.seatMapResponse.set(ssr);
+      }
+
+      return entry;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  clearMakePriceCache(): void {
+    this.makePriceCacheExpiresAt.set(null);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem(MAKE_PRICE_CACHE_STORAGE_KEY);
+      } catch (e) {
+        // ignore storage errors
+      }
+    }
+  }
+
+  getMakePriceCacheExpiresAt(): number | null {
+    const current = this.makePriceCacheExpiresAt();
+    if (current !== null) {
+      if (Date.now() >= current) {
+        this.clearMakePriceCache();
+        return null;
+      }
+      return current;
+    }
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(MAKE_PRICE_CACHE_STORAGE_KEY);
+      if (!raw) return null;
+      const entry = JSON.parse(raw) as MakePriceCacheEntry;
+      if (!entry?.expiresAt || Date.now() >= entry.expiresAt) {
+        this.clearMakePriceCache();
+        return null;
+      }
+      this.makePriceCacheExpiresAt.set(entry.expiresAt);
+      return entry.expiresAt;
+    } catch (e) {
+      return null;
+    }
   }
 
   /**

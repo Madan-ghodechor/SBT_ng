@@ -56,13 +56,19 @@ export function parseTboSeatAvailability(availType: any, code?: string): {
  */
 export function parseSeatPrice(seat: any): { price: number; currency: string } {
   if (!seat) return { price: 0, currency: 'INR' };
-  if (typeof seat.Price === 'number' && !isNaN(seat.Price)) return { price: seat.Price, currency: seat.Currency || 'INR' };
-  if (typeof seat.price === 'number' && !isNaN(seat.price)) return { price: seat.price, currency: seat.currency || seat.Currency || 'INR' };
+  if (typeof seat.Price === 'number' && !isNaN(seat.Price) && seat.Price > 0) {
+    return { price: seat.Price, currency: seat.Currency || 'INR' };
+  }
+  if (typeof seat.price === 'number' && !isNaN(seat.price) && seat.price > 0) {
+    return { price: seat.price, currency: seat.currency || seat.Currency || 'INR' };
+  }
 
-  const rawPriceStr = String(seat.TotalPrice || seat.BasePrice || seat.price || seat.Price || '0').trim();
+  const rawPriceStr = String(
+    seat.TotalPrice || seat.ApproximateTotalPrice || seat.BasePrice || seat.Amount || seat.SeatPrice || seat.seatPrice || seat.price || seat.Price || '0'
+  ).replace(/,/g, '').trim();
   const match = rawPriceStr.match(/([A-Za-z]+)?\s*([0-9]+(?:\.[0-9]+)?)/);
   if (match) {
-    const currency = match[1] || seat.Currency || 'INR';
+    const currency = match[1] || seat.Currency || seat.currency || 'INR';
     const price = parseFloat(match[2]) || 0;
     return { price, currency };
   }
