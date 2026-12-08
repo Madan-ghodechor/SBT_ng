@@ -21,7 +21,7 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "src/main.ts",
-            "tsConfig": "tsconfig.app.json",
+            "tsConfig": "CONFIGURATION_REQUIRED__USE_--prod_OR_--dev",
             "inlineStyleLanguage": "scss",
             "assets": [
               {
@@ -44,7 +44,58 @@
             }
           },
           "configurations": {
+            "prod": {
+              "tsConfig": "tsconfig.app.json",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.prod.ts"
+                }
+              ],
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": true
+                },
+                "fonts": {
+                  "inline": false
+                }
+              },
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "100kB",
+                  "maximumError": "150kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "dev": {
+              "tsConfig": "tsconfig.app.json",
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.development.ts"
+                }
+              ]
+            },
             "production": {
+              "tsConfig": "tsconfig.app.json",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.prod.ts"
+                }
+              ],
               "optimization": {
                 "scripts": true,
                 "styles": {
@@ -70,6 +121,7 @@
               "outputHashing": "all"
             },
             "development": {
+              "tsConfig": "tsconfig.app.json",
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,
@@ -80,12 +132,17 @@
                 }
               ]
             }
-          },
-          "defaultConfiguration": "production"
+          }
         },
         "serve": {
           "builder": "@angular/build:dev-server",
           "configurations": {
+            "prod": {
+              "buildTarget": "flight:build:prod"
+            },
+            "dev": {
+              "buildTarget": "flight:build:dev"
+            },
             "production": {
               "buildTarget": "flight:build:production"
             },
