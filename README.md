@@ -122,8 +122,17 @@ ng serve
 ```
 Open `http://localhost:4200/` in your browser.
 
-### 3. Production Build:
+### 3. Development Build:
 ```bash
-npm run build
+ng build --configuration dev
+# or
+npm run build:dev
+```
+
+### 4. Production Build:
+```bash
+ng build --configuration production
+# or
+npm run build:prod
 ```
 Build output is generated into `dist/flight`.
