@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["src/app/shared/components/price-summary-card/price-summary-card.component.ts"],
+  "sourcesContent": ["\n    .price-summary-card {\n      background: #ffffff;\n      border: 1px solid #e2e8f0;\n      border-radius: 8px;\n      padding: 1.25rem;\n      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);\n\n      .card-title {\n        font-size: 1.1rem;\n        margin-top: 0;\n        margin-bottom: 1rem;\n        color: #1e293b;\n      }\n      .fare-row {\n        display: flex;\n        justify-content: space-between;\n        margin-bottom: 0.6rem;\n        font-size: 0.9rem;\n        color: #475569;\n\n        &.discount {\n          color: #16a34a;\n        }\n        &.total {\n          font-size: 1.05rem;\n          color: #0f172a;\n          margin-top: 0.6rem;\n          .total-price {\n            color: #d97706;\n          }\n        }\n      }\n      hr {\n        border: none;\n        border-top: 1px dashed #cbd5e1;\n        margin: 0.75rem 0;\n      }\n    }\n  "],
+  "mappings": ";AACI,CAAA;AACE,cAAA;AACA,UAAA,IAAA,MAAA;AACA,iBAAA;AACA,WAAA;AACA,cAAA,EAAA,IAAA,IAAA,KAAA,CAAA,EAAA,CAAA,EAAA,CAAA,EAAA;;AAEA,CAPF,mBAOE,CAAA;AACE,aAAA;AACA,cAAA;AACA,iBAAA;AACA,SAAA;;AAEF,CAbF,mBAaE,CAAA;AACE,WAAA;AACA,mBAAA;AACA,iBAAA;AACA,aAAA;AACA,SAAA;;AAEA,CApBJ,mBAoBI,CAPF,QAOE,CAAA;AACE,SAAA;;AAEF,CAvBJ,mBAuBI,CAVF,QAUE,CAAA;AACE,aAAA;AACA,SAAA;AACA,cAAA;;AACA,CA3BN,mBA2BM,CAdJ,QAcI,CAJF,MAIE,CAAA;AACE,SAAA;;AAIN,CAhCF,mBAgCE;AACE,UAAA;AACA,cAAA,IAAA,OAAA;AACA,UAAA,QAAA;;",
+  "names": []
+}

@@ -1,0 +1,274 @@
+@use 'variables' as *;
+@use '../flight-details/flight-details.component.scss';
+
+.round-trip-itinerary-card {
+  padding: 0 !important;
+  overflow: hidden;
+
+  .rt-summary-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.95rem 1.4rem;
+    background: $primary-soft-gradient;
+    border-bottom: 1px solid $border-light;
+
+    .rt-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+
+      h2 {
+        margin: 0;
+        font-size: 1.12rem;
+        font-weight: 800;
+        color: $text-title;
+      }
+
+      .rt-mode-pill {
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        background: $primary;
+        color: $text-white;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.3px;
+      }
+    }
+
+    .rt-legs-count {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: $text-muted;
+    }
+  }
+
+  .rt-itinerary-tabs {
+    margin: 0.95rem 1.4rem 0;
+    display: flex;
+    gap: 0.65rem;
+    background: $bg-tabs;
+    padding: 0.35rem;
+    border-radius: 10px;
+    border: 1px solid $border-light;
+
+    @media (max-width: 640px) {
+      flex-direction: column;
+      margin: 0.85rem 1rem 0;
+    }
+
+    .btn-sector-tab {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      padding: 0.62rem 0.9rem;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: $text-muted;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover:not(.active) {
+        color: $text-main;
+        background: rgba(255, 255, 255, 0.55);
+      }
+
+      .sector-badge {
+        font-size: 0.7rem;
+        font-weight: 800;
+        padding: 0.16rem 0.48rem;
+        border-radius: 5px;
+        background: $border-light;
+        color: $text-sub;
+        letter-spacing: 0.25px;
+      }
+
+      &.active {
+        background: $primary-soft-gradient;
+        color: $primary-dark;
+        border-color: $primary-border;
+        box-shadow: 0 2px 8px color-mix(in srgb, #{$primary} 12%, transparent);
+
+        .sector-badge {
+          background: $bg-card;
+          color: $primary;
+        }
+      }
+    }
+  }
+
+  .rt-leg-section {
+    padding: 1.2rem 1.4rem;
+
+    &.has-top-divider {
+      border-top: 2px dashed $border-light;
+      background: $bg-subtle;
+    }
+
+    .rt-leg-header {
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.75rem;
+    }
+
+    .rt-leg-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin-bottom: 0.2rem;
+
+      h3 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 800;
+        color: $text-title;
+      }
+    }
+
+    .rt-leg-badge {
+      padding: 0.18rem 0.55rem;
+      border-radius: 6px;
+      background: $primary;
+      color: $text-white;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+
+      &.return {
+        background: $color-return;
+      }
+    }
+  }
+}
+
+.flight-details-container {
+  .addons-container-card {
+    border-radius: 12px;
+    overflow-x: clip;
+
+    .addons-nav-header {
+      padding: 0.95rem 1.25rem;
+      border-radius: 12px 12px 0 0;
+
+      .addons-title-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+
+        h3 {
+          margin: 0;
+        }
+      }
+
+      .addons-info-trigger {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+        outline: none;
+
+        .info-icon-circle {
+          width: 19px;
+          height: 19px;
+          border-radius: 999px;
+          border: 1.5px solid $primary-border;
+          background: $primary-light;
+          color: $primary-dark;
+          font-size: 0.72rem;
+          font-weight: 800;
+          font-style: italic;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          transition: all 0.15s ease;
+        }
+
+        .addons-info-tooltip {
+          position: absolute;
+          top: calc(100% + 8px);
+          left: 50%;
+          transform: translateX(-50%) translateY(-4px);
+          width: max-content;
+          max-width: 280px;
+          padding: 0.5rem 0.75rem;
+          border-radius: 8px;
+          background: $bg-tooltip;
+          color: $text-tooltip;
+          font-size: 0.74rem;
+          font-weight: 500;
+          line-height: 1.4;
+          box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+          opacity: 0;
+          visibility: hidden;
+          pointer-events: none;
+          z-index: 600;
+          transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+        }
+
+        &:hover,
+        &:focus-within {
+          .info-icon-circle {
+            background: $primary;
+            border-color: $primary;
+            color: $text-white;
+          }
+
+          .addons-info-tooltip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(-50%) translateY(0);
+          }
+        }
+      }
+    }
+  }
+
+  .addons-container-card .mmt-tab-nav .tab-btn.active {
+    background: $primary-soft-gradient;
+    border-bottom: 3px solid $primary;
+
+    .tab-text {
+      .tab-title {
+        color: $primary-dark;
+        font-weight: 800;
+      }
+
+      .tab-subtext {
+        color: $primary-active-sub;
+      }
+    }
+  }
+
+  .addons-container-card .tab-content {
+    padding: 0.9rem 1.25rem 1.25rem;
+
+    .sector-tabs-bar {
+      margin-bottom: 0.8rem;
+      padding: 0.28rem;
+      gap: 0.5rem;
+
+      .btn-sector-tab {
+        padding: 0.48rem 0.85rem;
+        font-size: 0.84rem;
+
+        &.active {
+          background: $primary-soft-gradient;
+          color: $primary-dark;
+          border: 1px solid $primary-border;
+          box-shadow: 0 2px 8px color-mix(in srgb, #{$primary} 12%, transparent);
+
+          .sector-badge {
+            background: $bg-card;
+            color: $primary;
+          }
+        }
+      }
+    }
+  }
+}

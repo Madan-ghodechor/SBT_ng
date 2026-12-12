@@ -1,0 +1,661 @@
+@use 'variables' as *;
+
+.rt-booking-final-container {
+  max-width: 1200px;
+  margin: 1.5rem auto 3rem;
+  padding: 0 1rem;
+  font-family: $font-family;
+  color: $text-main;
+}
+
+.booking-loading-card,
+.booking-error-banner {
+  background: $bg-card;
+  border: 1px solid $border-light;
+  border-radius: 14px;
+  padding: 2rem;
+  text-align: center;
+  box-shadow: $shadow-sm;
+  margin-bottom: 1.5rem;
+
+  .loading-spinner {
+    width: 38px;
+    height: 38px;
+    border: 3px solid $primary-light;
+    border-top-color: $primary;
+    border-radius: 50%;
+    margin: 0 auto 1rem;
+    animation: rtSpin 0.8s linear infinite;
+  }
+
+  .btn-retry {
+    margin-top: 0.75rem;
+    padding: 0.55rem 1.15rem;
+    border: none;
+    border-radius: 8px;
+    background: $primary-gradient;
+    color: $text-white;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}
+
+.confirmation-hero-banner {
+  background: $bg-card;
+  border: 1px solid $primary-border;
+  border-radius: 14px;
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+  box-shadow: $shadow-sm;
+
+  .hero-status-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+
+    .status-check-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: $color-success;
+      color: $text-white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+
+      .status-badge.success {
+        background: color-mix(in srgb, #{$color-success} 14%, transparent);
+        color: $color-success;
+        padding: 0.2rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 800;
+      }
+
+      .portal-badge {
+        background: $primary-light;
+        color: $primary-dark;
+        padding: 0.2rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 800;
+      }
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: $text-title;
+    }
+
+    .hero-subtitle {
+      margin: 0;
+      font-size: 0.88rem;
+      color: $text-muted;
+    }
+  }
+
+  .quick-ref-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid $border-light;
+
+    .ref-item {
+      background: $primary-subtle;
+      border: 1px solid $border-light;
+      border-radius: 10px;
+      padding: 0.65rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+
+      .ref-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: $text-muted;
+        text-transform: uppercase;
+      }
+
+      .pnr-val-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+      }
+
+      .pnr-code {
+        font-size: 1rem;
+        font-weight: 800;
+        color: $primary-dark;
+        font-family: monospace;
+      }
+
+      .btn-copy-pnr {
+        border: 1px solid $primary-border;
+        background: $bg-card;
+        color: $primary;
+        border-radius: 6px;
+        padding: 0.15rem 0.45rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .ref-val {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: $text-title;
+
+        &.price {
+          font-size: 1.08rem;
+          color: $primary-dark;
+          font-weight: 800;
+        }
+      }
+    }
+  }
+}
+
+.ticket-action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+
+  .left-actions,
+  .right-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .btn-action {
+    padding: 0.6rem 1rem;
+    border-radius: 9px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid $border-light;
+    background: $bg-card;
+    color: $text-title;
+    transition: all 0.15s ease;
+
+    &.primary {
+      background: $primary-gradient;
+      color: $text-white;
+      border-color: $primary-dark;
+
+      &:hover {
+        box-shadow: $shadow-hover;
+      }
+    }
+
+    &.secondary {
+      background: $primary-light;
+      color: $primary-dark;
+      border-color: $primary-border;
+    }
+
+    &.outline:hover {
+      border-color: $primary;
+      color: $primary;
+    }
+  }
+}
+
+.sector-tabs-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  background: $bg-tabs;
+  padding: 0.28rem;
+  border-radius: 10px;
+  border: 1px solid $border-light;
+
+  .btn-sector-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: $text-muted;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+
+    &.active {
+      background: $primary-soft-gradient;
+      color: $primary-dark;
+      border-color: $primary-border;
+      box-shadow: 0 2px 8px color-mix(in srgb, #{$primary} 12%, transparent);
+
+      .sector-badge {
+        background: $bg-card;
+        color: $primary;
+      }
+    }
+
+    .sector-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      background: $border-light;
+      color: $text-sub;
+    }
+  }
+}
+
+.booking-layout-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 1.25rem;
+  align-items: start;
+
+  @media (max-width: 920px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.journey-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.25rem 0 0.75rem;
+
+  &.return {
+    margin-top: 1.5rem;
+  }
+
+  .journey-pill {
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    background: $primary-light;
+    color: $primary-dark;
+    border: 1px solid $primary-border;
+
+    &.return {
+      background: color-mix(in srgb, #{$color-return} 12%, transparent);
+      color: $color-return;
+      border-color: color-mix(in srgb, #{$color-return} 35%, transparent);
+    }
+  }
+
+  .journey-pnr {
+    font-size: 0.84rem;
+    color: $text-muted;
+
+    strong {
+      color: $primary-dark;
+      font-family: monospace;
+    }
+  }
+}
+
+.booking-card {
+  background: $bg-card;
+  border: 1px solid $border-light;
+  border-radius: 12px;
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 1rem;
+  box-shadow: $shadow-sm;
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+
+    h3 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+      color: $text-title;
+    }
+
+    .airline-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+
+      .airline-icon {
+        font-size: 1.3rem;
+      }
+
+      .airline-name {
+        margin: 0;
+        font-size: 0.98rem;
+      }
+
+      .flight-meta-sub {
+        font-size: 0.78rem;
+        color: $text-muted;
+      }
+    }
+
+    .confirmed-tag,
+    .pax-count-badge {
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: $primary-light;
+      color: $primary-dark;
+    }
+  }
+}
+
+.route-timeline {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 0;
+
+  .stop-point {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+
+    &.arrival {
+      text-align: right;
+    }
+
+    .stop-time {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: $text-title;
+    }
+
+    .stop-date {
+      font-size: 0.75rem;
+      color: $text-muted;
+    }
+
+    .stop-city {
+      font-size: 0.85rem;
+      color: $text-main;
+    }
+  }
+
+  .flight-duration-track {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 110px;
+
+    .duration-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: $text-muted;
+    }
+
+    .duration-line {
+      width: 100%;
+      height: 2px;
+      background: $primary-border;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      .plane-icon {
+        background: $bg-card;
+        padding: 0 0.35rem;
+        color: $primary;
+        font-size: 0.85rem;
+      }
+    }
+
+    .nonstop-pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: $primary-dark;
+    }
+  }
+}
+
+.baggage-allowance-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed $border-light;
+
+  .bag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: $text-sub;
+    background: $bg-subtle;
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
+  }
+}
+
+.passengers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  .pax-detail-box {
+    border: 1px solid $border-light;
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    background: $bg-subtle;
+
+    .pax-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+
+      .pax-identity {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+
+        .pax-avatar {
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          background: $primary;
+          color: $text-white;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 800;
+          font-size: 0.82rem;
+        }
+
+        .pax-fullname {
+          display: block;
+          font-size: 0.9rem;
+          color: $text-title;
+        }
+
+        .pax-type-tag {
+          font-size: 0.74rem;
+          color: $text-muted;
+        }
+      }
+
+      .ticket-num-badge {
+        background: $bg-card;
+        border: 1px solid $border-light;
+        border-radius: 6px;
+        padding: 0.2rem 0.55rem;
+        font-size: 0.75rem;
+
+        .t-lbl {
+          color: $text-muted;
+          margin-right: 0.3rem;
+        }
+
+        .t-val {
+          color: $primary-dark;
+          font-family: monospace;
+        }
+      }
+    }
+
+    .pax-ssr-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+
+      @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+      }
+
+      .ssr-pill {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: $bg-card;
+        border: 1px solid $border-light;
+        border-radius: 8px;
+        padding: 0.45rem 0.65rem;
+
+        &.assigned {
+          border-color: $primary-border;
+          background: $primary-subtle;
+        }
+
+        .ssr-lbl {
+          display: block;
+          font-size: 0.68rem;
+          color: $text-muted;
+        }
+
+        .ssr-val {
+          font-size: 0.78rem;
+          color: $text-title;
+        }
+      }
+    }
+  }
+}
+
+.fare-card {
+  h3 {
+    margin: 0 0 0.85rem;
+    font-size: 1rem;
+    font-weight: 800;
+    color: $text-title;
+  }
+
+  .fare-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+
+    .fare-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: $text-sub;
+
+      &.discount strong {
+        color: $color-success;
+      }
+    }
+
+    .fare-total-row {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 0.75rem;
+      margin-top: 0.35rem;
+      border-top: 1px solid $border-light;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: $primary-dark;
+    }
+  }
+
+  .gst-summary-box {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px dashed $border-light;
+    font-size: 0.8rem;
+
+    h4 {
+      margin: 0 0 0.35rem;
+      font-size: 0.85rem;
+    }
+
+    p {
+      margin: 0.15rem 0;
+    }
+  }
+}
+
+.debug-card {
+  .debug-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .btn-mini {
+    border: 1px solid $primary-border;
+    background: $primary-light;
+    color: $primary-dark;
+    border-radius: 6px;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .debug-actions {
+    margin-top: 0.5rem;
+  }
+
+  .json-pre {
+    margin: 0.65rem 0 0;
+    max-height: 300px;
+    overflow: auto;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 0.75rem;
+    border-radius: 8px;
+    font-size: 0.72rem;
+  }
+}
+
+@keyframes rtSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

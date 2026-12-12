@@ -1,0 +1,7 @@
+{
+  "version": 3,
+  "sources": ["src/app/shared/components/snackbar/snackbar-stack.component.ts"],
+  "sourcesContent": ["\n    .snackbar-ladder {\n      position: fixed;\n      top: 4.5rem;\n      right: 1.25rem;\n      z-index: 9999;\n      display: flex;\n      flex-direction: column;\n      align-items: flex-end;\n      gap: 0.5rem;\n      pointer-events: none;\n    }\n\n    @media (max-width: 640px) {\n      .snackbar-ladder {\n        top: 4rem;\n        left: 0.75rem;\n        right: 0.75rem;\n        align-items: stretch;\n      }\n    }\n  "],
+  "mappings": ";AACI,CAAA;AACE,YAAA;AACA,OAAA;AACA,SAAA;AACA,WAAA;AACA,WAAA;AACA,kBAAA;AACA,eAAA;AACA,OAAA;AACA,kBAAA;;AAGF,QAAA,WAAA;AACE,GAbF;AAcI,SAAA;AACA,UAAA;AACA,WAAA;AACA,iBAAA;;;",
+  "names": []
+}

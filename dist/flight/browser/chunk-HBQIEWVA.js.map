@@ -1,0 +1,12 @@
+{
+  "version": 3,
+  "sources": [
+    "src/app/features/booking/services/booking.service.ts"
+  ],
+  "sourcesContent": [
+    "import { Injectable, inject, signal } from '@angular/core';\nimport { Observable } from 'rxjs';\nimport { ApiService } from '../../../core/services/api.service';\nimport { API_ENDPOINTS } from '../../../core/constants/api-endpoints.constant';\nimport { ApiResponse } from '../../../core/models/api-response.model';\nimport { BookingRequest, BookingResponse } from '../models/booking.model';\n\n@Injectable({\n  providedIn: 'root'\n})\nexport class BookingService {\n  private readonly apiService = inject(ApiService);\n\n  readonly currentBookingDraft = signal<BookingRequest | null>(null);\n  readonly lastConfirmedBooking = signal<BookingResponse | null>(null);\n\n  createBooking(request: BookingRequest): Observable<ApiResponse<BookingResponse>> {\n    return this.apiService.post<ApiResponse<BookingResponse>>(API_ENDPOINTS.BOOKINGS.CREATE, request);\n  }\n\n  getBookingDetails(id: string): Observable<ApiResponse<BookingResponse>> {\n    return this.apiService.get<ApiResponse<BookingResponse>>(API_ENDPOINTS.BOOKINGS.GET_BY_ID(id));\n  }\n\n  getMyTrips(): Observable<ApiResponse<BookingResponse[]>> {\n    return this.apiService.get<ApiResponse<BookingResponse[]>>(API_ENDPOINTS.BOOKINGS.MY_TRIPS);\n  }\n\n  cancelBooking(id: string): Observable<ApiResponse<boolean>> {\n    return this.apiService.post<ApiResponse<boolean>>(API_ENDPOINTS.BOOKINGS.CANCEL(id), {});\n  }\n}\n\n"
+  ],
+  "mappings": ";;;;;;;;;;;;;AAUM,IAAO,iBAAP,MAAO,gBAAc;EACR,aAAa,OAAO,UAAU;EAEtC,sBAAsB;IAA8B;;;;;;EACpD,uBAAuB;IAA+B;;;;;;EAE/D,cAAc,SAAkE;AAC9E,WAAO,KAAK,WAAW,KAAmC,cAAc,SAAS,QAAQ,OAAO;EAClG;EAEA,kBAAkB,IAAqD;AACrE,WAAO,KAAK,WAAW,IAAkC,cAAc,SAAS,UAAU,EAAE,CAAC;EAC/F;EAEA,aAAwD;AACtD,WAAO,KAAK,WAAW,IAAoC,cAAc,SAAS,QAAQ;EAC5F;EAEA,cAAc,IAA6C;AACzD,WAAO,KAAK,WAAW,KAA2B,cAAc,SAAS,OAAO,EAAE,GAAG,CAAA,CAAE;EACzF;;qCApBW,iBAAc;EAAA;4EAAd,iBAAc,SAAd,gBAAc,WAAA,YAFb,OAAM,CAAA;;;sEAEP,gBAAc,CAAA;UAH1B;WAAW;MACV,YAAY;KACb;;;",
+  "names": [],
+  "debugId": "683b4822-f469-5953-9b62-2a06365c9119"
+}

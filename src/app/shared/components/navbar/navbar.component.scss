@@ -13,7 +13,7 @@
   .navbar-default-view {
     display: block;
     width: 100%;
-    background: linear-gradient(180deg, #051423 0%, #071c30 100%);
+    background: $bg-hero-gradient;
     color: #ffffff;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -33,7 +33,7 @@
   // --- HOME PAGE NAVBAR VARIANT (Black / Dark Executive Header) ---
   &.is-home-page {
     .navbar-default-view {
-      background: linear-gradient(180deg, #051423 0%, #071c30 100%);
+      background: $bg-hero-gradient;
       color: #ffffff;
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -71,10 +71,10 @@
           .item-icon-box {
             background: #f1f5f9;
             border: 1px solid #e2e8f0;
-            color: #0084ff;
+            color: $primary;
 
             .header-svg-icon {
-              color: #0084ff;
+              color: $primary;
             }
           }
 
@@ -100,7 +100,7 @@
 
           &:hover {
             background: #e2e8f0;
-            color: #0084ff;
+            color: $primary;
           }
         }
 
@@ -322,11 +322,11 @@
         display: flex;
         align-items: center;
         gap: 7px;
-        background: linear-gradient(93deg, #53b2fe, #065af3);
+        background: $primary-gradient;
         padding: 4px 12px 4px 5px;
         border-radius: 20px;
         text-decoration: none;
-        box-shadow: 0 2px 8px rgba(6, 90, 243, 0.3);
+        box-shadow: 0 2px 8px color-mix(in srgb, #{$primary-dark} 30%, transparent);
         transition: all $transition-fast;
         flex-shrink: 0;
 
@@ -338,12 +338,12 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          color: #065af3;
+          color: $primary-dark;
 
           .user-badge-svg {
             width: 12px;
             height: 12px;
-            color: #065af3;
+            color: $primary-dark;
           }
         }
 
@@ -354,7 +354,7 @@
         }
 
         &:hover {
-          box-shadow: 0 4px 12px rgba(6, 90, 243, 0.45);
+          box-shadow: $shadow-hover;
         }
       }
 
@@ -503,7 +503,7 @@
         }
 
         .item-text-group .item-title {
-          color: #0084ff;
+          color: $primary;
         }
       }
     }
@@ -541,11 +541,11 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      background: linear-gradient(93deg, #53b2fe, #065af3);
+      background: $primary-gradient;
       padding: 5px 14px 5px 6px;
       border-radius: 20px;
       text-decoration: none;
-      box-shadow: 0 2px 10px rgba(6, 90, 243, 0.35);
+      box-shadow: 0 2px 10px color-mix(in srgb, #{$primary-dark} 35%, transparent);
       transition: all 0.2s ease;
       flex-shrink: 0;
       user-select: none;
@@ -559,12 +559,12 @@
         align-items: center;
         justify-content: center;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-        color: #065af3;
+        color: $primary-dark;
 
         .user-badge-svg {
           width: 14px;
           height: 14px;
-          color: #065af3;
+          color: $primary-dark;
         }
       }
 
@@ -583,7 +583,7 @@
 
       &:hover {
         transform: translateY(-1px);
-        box-shadow: 0 4px 14px rgba(6, 90, 243, 0.48);
+        box-shadow: $shadow-hover;
         filter: brightness(1.04);
       }
     }
@@ -602,7 +602,7 @@
         width: 28px;
         height: 28px;
         border-radius: 50%;
-        background: #0084ff;
+        background: $primary;
         color: #ffffff;
         font-weight: 800;
         display: flex;

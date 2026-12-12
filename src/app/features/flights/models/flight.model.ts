@@ -320,6 +320,11 @@ export interface SeatMapRequestPayload {
     traceId: string;
     isLCC: boolean;
   };
+  returnKeys?: {
+    key: string;
+    traceId: string;
+    isLCC: boolean;
+  };
   passengerDetails: SeatMapPassengerItem[];
 }
 

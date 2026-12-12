@@ -98,6 +98,7 @@ export class FlightService {
   readonly makePriceRequestResponse = signal<any | null>(null);
   readonly makePriceCacheExpiresAt = signal<number | null>(null);
   readonly makePriceKeys = signal<MakePriceKeys | null>(null);
+  readonly makePriceReturnKeys = signal<MakePriceKeys | null>(null);
   readonly isMakePriceRequestLoading = signal<boolean>(false);
   readonly selectedSsrSelections = signal<SsrBookingSelections>({});
   readonly currentGstDetails = signal<GstDetails | null>(null);
@@ -126,6 +127,10 @@ export class FlightService {
     if (cached?.traceId) {
       this.makePriceKeys.set(cached);
     }
+    const cachedReturn = this.storageService.getSessionItem<MakePriceKeys>('LAST_MAKE_PRICE_RETURN_KEYS');
+    if (cachedReturn?.traceId) {
+      this.makePriceReturnKeys.set(cachedReturn);
+    }
   }
 
   /**
@@ -136,6 +141,11 @@ export class FlightService {
       || this.storageService.getItem<FlightOffer>('CURRENT_SELECTED_FLIGHT');
     if (cachedFlight) {
       this.selectedFlight.set(cachedFlight);
+    }
+    const cachedReturnFlight = this.storageService.getSessionItem<FlightOffer>('CURRENT_SELECTED_RETURN_FLIGHT')
+      || this.storageService.getItem<FlightOffer>('CURRENT_SELECTED_RETURN_FLIGHT');
+    if (cachedReturnFlight) {
+      this.selectedReturnFlight.set(cachedReturnFlight);
     }
     const cachedTier = this.storageService.getSessionItem<any>('CURRENT_SELECTED_TIER')
       || this.storageService.getItem<any>('CURRENT_SELECTED_TIER');
@@ -510,6 +520,9 @@ export class FlightService {
     this.storageService.removeItem(STORAGE_SEARCH_CACHE_KEY);
     this.storageService.removeSessionItem('CURRENT_SELECTED_FLIGHT');
     this.storageService.removeItem('CURRENT_SELECTED_FLIGHT');
+    this.storageService.removeSessionItem('CURRENT_SELECTED_RETURN_FLIGHT');
+    this.storageService.removeItem('CURRENT_SELECTED_RETURN_FLIGHT');
+    this.storageService.removeSessionItem('LAST_MAKE_PRICE_RETURN_KEYS');
     this.storageService.removeSessionItem('CURRENT_SELECTED_TIER');
     this.storageService.removeItem('CURRENT_SELECTED_TIER');
     this.storageService.removeSessionItem('CURRENT_SSR_PAYLOAD');
@@ -1573,7 +1586,8 @@ export class FlightService {
     passengerDetails?: PassengerDetailItem[],
     returnFlight?: FlightOffer,
     returnTier?: any,
-    priceData?: any
+    priceData?: any,
+    returnPriceData?: any
   ): FlightSsrPayload {
     // Key priority: 1. tier (selected tier from searchPrices), 2. priceData (root searchPrices response), 3. flight
     const rawKey =
@@ -1654,12 +1668,23 @@ export class FlightService {
         returnTier?.key ||
         returnTier?.resultIndex ||
         returnTier?.ResultIndex ||
+        returnPriceData?.key ||
+        returnPriceData?.traceOption ||
+        returnPriceData?.trace_option ||
+        returnPriceData?.fareTiers?.[0]?.key ||
+        returnPriceData?.fareTiers?.[0]?.resultIndex ||
         returnFlight.trace_option ||
         returnFlight.traceOption ||
         '';
       const retTraceId =
         returnTier?.traceId ||
         returnTier?.trace_id ||
+        returnPriceData?.traceId ||
+        returnPriceData?.trace_id ||
+        returnPriceData?.tracePrice ||
+        returnPriceData?.trace_price ||
+        returnPriceData?.fareTiers?.[0]?.traceId ||
+        returnPriceData?.fareTiers?.[0]?.trace_id ||
         returnFlight.trace_price ||
         returnFlight.tracePrice ||
         returnFlight.trace_search ||
@@ -1669,15 +1694,19 @@ export class FlightService {
         returnTier?.source ||
         returnTier?.source_type ||
         returnTier?._source ||
+        returnPriceData?.source ||
+        returnPriceData?.source_type ||
         returnFlight.source_type ||
         'Tbo';
       const upperRetSource = String(retSource).toUpperCase();
       const retSourceType = upperRetSource.includes('TBO') ? 'Tbo' : (upperRetSource.includes('UAPI') ? 'Uapi' : 'Tbo');
       const retIsLCC = typeof returnTier?.isLCC === 'boolean'
         ? returnTier.isLCC
-        : (typeof returnFlight.isLCC === 'boolean'
-            ? returnFlight.isLCC
-            : (retSourceType === 'Uapi' ? false : true));
+        : (typeof returnPriceData?.isLCC === 'boolean'
+            ? returnPriceData.isLCC
+            : (typeof returnFlight.isLCC === 'boolean'
+                ? returnFlight.isLCC
+                : (retSourceType === 'Uapi' ? false : true)));
       const retOrigin = returnFlight.segments?.[0]?.departureAirport?.code || destination;
       const retDestination = returnFlight.segments?.[returnFlight.segments.length - 1]?.arrivalAirport?.code || origin;
 
@@ -1761,6 +1790,10 @@ export class FlightService {
           if (officialKeys?.traceId) {
             this.setMakePriceKeys(officialKeys);
             console.log('[FlightService] Official makePriceRequest keys saved:', officialKeys);
+          }
+          const officialReturnKeys = this.extractMakePriceReturnKeys(onwardData);
+          if (officialReturnKeys?.traceId) {
+            this.setMakePriceReturnKeys(officialReturnKeys);
           }
 
           // For TBO flights: FlightSSR_Response includes SeatDynamic, Baggage and MealDynamic directly
@@ -2119,6 +2152,43 @@ export class FlightService {
     }
   }
 
+  extractMakePriceReturnKeys(resp: any): MakePriceKeys | null {
+    if (!resp) return null;
+    const rawData = resp?.data || resp;
+    const ret = rawData?.return || rawData?.data?.return || null;
+    if (!ret) return null;
+    return this.extractMakePriceKeys({ onward: ret });
+  }
+
+  getMakePriceReturnKeys(): MakePriceKeys | null {
+    if (this.makePriceReturnKeys()?.traceId) {
+      return this.makePriceReturnKeys();
+    }
+    const stored = this.storageService.getSessionItem<MakePriceKeys>('LAST_MAKE_PRICE_RETURN_KEYS');
+    if (stored?.traceId) {
+      this.makePriceReturnKeys.set(stored);
+      return stored;
+    }
+    const resp = this.getMakePriceRequestResponse();
+    if (resp) {
+      const extracted = this.extractMakePriceReturnKeys(resp);
+      if (extracted?.traceId) {
+        this.makePriceReturnKeys.set(extracted);
+        return extracted;
+      }
+    }
+    return null;
+  }
+
+  setMakePriceReturnKeys(keys: MakePriceKeys | null): void {
+    this.makePriceReturnKeys.set(keys);
+    if (keys?.traceId) {
+      this.storageService.setSessionItem('LAST_MAKE_PRICE_RETURN_KEYS', keys);
+    } else {
+      this.storageService.removeSessionItem('LAST_MAKE_PRICE_RETURN_KEYS');
+    }
+  }
+
   getSsrSelections(): SsrBookingSelections {
     return this.selectedSsrSelections() || this.storageService.getSessionItem<SsrBookingSelections>('CURRENT_SSR_SELECTIONS') || {};
   }
@@ -2130,6 +2200,30 @@ export class FlightService {
     this.selectedFlight.set(flight);
     this.storageService.setSessionItem('CURRENT_SELECTED_FLIGHT', flight);
     this.storageService.setItem('CURRENT_SELECTED_FLIGHT', flight);
+  }
+
+  setSelectedReturnFlight(flight: FlightOffer | null): void {
+    this.selectedReturnFlight.set(flight);
+    if (flight) {
+      this.storageService.setSessionItem('CURRENT_SELECTED_RETURN_FLIGHT', flight);
+      this.storageService.setItem('CURRENT_SELECTED_RETURN_FLIGHT', flight);
+    } else {
+      this.storageService.removeSessionItem('CURRENT_SELECTED_RETURN_FLIGHT');
+      this.storageService.removeItem('CURRENT_SELECTED_RETURN_FLIGHT');
+    }
+  }
+
+  getSelectedReturnFlight(): FlightOffer | null {
+    if (this.selectedReturnFlight()) {
+      return this.selectedReturnFlight();
+    }
+    const stored = this.storageService.getSessionItem<FlightOffer>('CURRENT_SELECTED_RETURN_FLIGHT')
+      || this.storageService.getItem<FlightOffer>('CURRENT_SELECTED_RETURN_FLIGHT');
+    if (stored) {
+      this.selectedReturnFlight.set(stored);
+      return stored;
+    }
+    return null;
   }
 
   /**

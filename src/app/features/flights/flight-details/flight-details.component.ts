@@ -1311,10 +1311,11 @@ export class FlightDetailsComponent implements OnInit, OnDestroy {
       pushItem(resolveSector(b, 'Return Sector'), 'Baggage', `Pax ${Number(paxIdx) + 1} · ${weightOrDesc}`, Number(b.Price || 0));
     });
 
-    Object.entries(this.selectedMealMap()).forEach(([paxIdx, m]: [string, any]) => {
+    Object.entries(this.selectedMealMap()).forEach(([key, m]: [string, any]) => {
       if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
+      const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
       const mealName = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
-      pushItem(resolveSector(m), 'Meal', `Pax ${Number(paxIdx) + 1} · ${mealName}`, Number(m.Price || 0));
+      pushItem(resolveSector(m), 'Meal', `Pax ${paxIdx + 1} · ${mealName}`, Number(m.Price || 0));
     });
 
     Object.entries(this.selectedReturnMealMap()).forEach(([paxIdx, m]: [string, any]) => {

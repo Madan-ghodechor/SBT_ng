@@ -1,3 +1,5 @@
+@use 'variables' as *;
+
 .passenger-details-container {
   max-width: 1200px;
   margin: 1.5rem auto 3rem;
@@ -59,13 +61,13 @@
       }
 
       &.next {
-        background: linear-gradient(93deg, #0084ff, #0056b3);
-        color: #ffffff;
-        border: 1px solid #0056b3;
+        background: $primary-gradient;
+        color: $text-white;
+        border: 1px solid $primary-dark;
 
         &:hover:not(:disabled) {
-          background: linear-gradient(93deg, #0077e6, #004494);
-          box-shadow: 0 4px 12px rgba(0, 132, 255, 0.3);
+          background: $primary-gradient;
+          box-shadow: $shadow-hover;
         }
       }
 
@@ -150,9 +152,9 @@
 
       &.active {
         .step-num {
-          background: #0084ff;
-          color: #ffffff;
-          box-shadow: 0 0 0 3px rgba(0, 132, 255, 0.2);
+          background: $primary;
+          color: $text-white;
+          box-shadow: 0 0 0 3px color-mix(in srgb, #{$primary} 20%, transparent);
         }
         .step-label {
           color: #0f172a;
@@ -167,7 +169,7 @@
       background: #e2e8f0;
 
       &.active {
-        background: #0084ff;
+        background: $primary;
       }
     }
   }
@@ -1017,6 +1019,60 @@
   .seat-map-card {
     padding: 0.85rem 1rem;
 
+    .sector-tabs-bar {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      background: $bg-tabs;
+      padding: 0.28rem;
+      border-radius: 10px;
+      border: 1px solid $border-light;
+
+      .btn-sector-tab {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.48rem 0.85rem;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: $text-muted;
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.16s ease;
+
+        &:hover:not(.active) {
+          color: $text-title;
+          background: color-mix(in srgb, #{$bg-card} 70%, transparent);
+        }
+
+        &.active {
+          background: $primary-soft-gradient;
+          color: $primary-dark;
+          border-color: $primary-border;
+          box-shadow: 0 2px 8px color-mix(in srgb, #{$primary} 12%, transparent);
+
+          .sector-badge {
+            background: $bg-card;
+            color: $primary;
+          }
+        }
+
+        .sector-badge {
+          font-size: 0.68rem;
+          font-weight: 800;
+          padding: 0.12rem 0.45rem;
+          border-radius: 999px;
+          background: $border-light;
+          color: $text-sub;
+          letter-spacing: 0.3px;
+        }
+      }
+    }
+
     .seat-map-section-header {
       display: flex;
       justify-content: space-between;
@@ -1620,9 +1676,9 @@
             transition: all 0.15s ease;
 
             &:hover:not(:disabled) {
-              background: #0284c7;
-              border-color: #0284c7;
-              color: #ffffff;
+              background: $primary;
+              border-color: $primary;
+              color: $text-white;
             }
 
             &:disabled {
@@ -1653,13 +1709,13 @@
               .dob-pill-age {
                 font-size: 0.7rem;
                 font-weight: 600;
-                color: #0284c7;
+                color: $primary;
               }
 
               &:hover {
-                border-color: #0284c7;
-                color: #0284c7;
-                background: #f0f9ff;
+                border-color: $primary;
+                color: $primary;
+                background: $primary-subtle;
               }
 
               svg {
@@ -1713,20 +1769,20 @@
 
               .dec-txt,
               .dec-age {
-                color: #0284c7;
+                color: $primary;
               }
             }
 
             &.active {
-              background: #e0f2fe;
-              border-color: #bae6fd;
+              background: $primary-light;
+              border-color: $primary-border;
 
               .dec-txt {
-                color: #0369a1;
+                color: $primary-dark;
                 font-weight: 800;
               }
               .dec-age {
-                color: #0284c7;
+                color: $primary;
                 font-weight: 600;
               }
             }
@@ -1780,22 +1836,22 @@
             }
 
             &:not(.empty):hover:not(.disabled) {
-              background: #e0f2fe;
-              color: #0369a1;
+              background: $primary-light;
+              color: $primary-dark;
               font-weight: 700;
             }
 
             &.today {
               font-weight: 700;
-              color: #0284c7;
-              box-shadow: inset 0 0 0 1.5px #0284c7;
+              color: $primary;
+              box-shadow: inset 0 0 0 1.5px $primary;
             }
 
             &.selected {
-              background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
-              color: #ffffff !important;
+              background: $primary-gradient !important;
+              color: $text-white !important;
               font-weight: 800 !important;
-              box-shadow: 0 4px 10px rgba(2, 132, 199, 0.38) !important;
+              box-shadow: 0 4px 10px color-mix(in srgb, #{$primary} 38%, transparent) !important;
             }
 
             &.disabled {
@@ -1860,18 +1916,18 @@
             transition: all 0.12s ease;
 
             &:hover {
-              background: #e0f2fe;
-              color: #0284c7;
-              border-color: #bae6fd;
+              background: $primary-light;
+              color: $primary;
+              border-color: $primary-border;
               font-weight: 700;
             }
 
             &.active {
-              background: #0284c7;
-              color: #ffffff;
-              border-color: #0284c7;
+              background: $primary;
+              color: $text-white;
+              border-color: $primary;
               font-weight: 700;
-              box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+              box-shadow: 0 2px 6px color-mix(in srgb, #{$primary} 35%, transparent);
             }
           }
         }
@@ -1934,21 +1990,21 @@
             }
 
             &:hover {
-              background: #e0f2fe;
-              border-color: #bae6fd;
+              background: $primary-light;
+              border-color: $primary-border;
 
               .y-num {
-                color: #0284c7;
+                color: $primary;
               }
               .y-age {
-                color: #0369a1;
+                color: $primary-dark;
               }
             }
 
             &.active {
-              background: #0284c7;
-              border-color: #0284c7;
-              box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+              background: $primary;
+              border-color: $primary;
+              box-shadow: 0 2px 6px color-mix(in srgb, #{$primary} 35%, transparent);
 
               .y-num,
               .y-age {

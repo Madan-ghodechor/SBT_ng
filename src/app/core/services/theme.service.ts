@@ -1,6 +1,8 @@
 import { Injectable, signal, effect } from '@angular/core';
+import { environment } from '../../../environments/environment';
 
 export type AppTheme = 'light' | 'dark';
+export type AppThemeColor = 'default' | 'burgundy' | 'emerald' | 'indigo' | 'purple';
 
 @Injectable({
   providedIn: 'root'
@@ -8,6 +10,7 @@ export type AppTheme = 'light' | 'dark';
 export class ThemeService {
   private readonly THEME_STORAGE_KEY = 'sbt_app_theme';
   readonly currentTheme = signal<AppTheme>('light');
+  readonly currentThemeColor = signal<AppThemeColor>(environment.themeColor ?? 'default');
 
   constructor() {
     // Read persisted theme or default to light
@@ -26,6 +29,14 @@ export class ThemeService {
         localStorage.setItem(this.THEME_STORAGE_KEY, theme);
       }
     });
+
+    // Reactively synchronize data-theme-color on <html> from environment/service
+    effect(() => {
+      const themeColor = this.currentThemeColor();
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-theme-color', themeColor);
+      }
+    });
   }
 
   toggleTheme(): void {
@@ -34,6 +45,10 @@ export class ThemeService {
 
   setTheme(theme: AppTheme): void {
     this.currentTheme.set(theme);
+  }
+
+  setThemeColor(themeColor: AppThemeColor): void {
+    this.currentThemeColor.set(themeColor);
   }
 }
 

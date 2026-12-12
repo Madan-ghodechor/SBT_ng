@@ -1,0 +1,529 @@
+<article
+  class="mmt-flight-card"
+  [class.drawer-open]="isDrawerOpen()"
+  [class.rt-selected]="isRoundTrip() && isSelected()"
+  (click)="onCardClick()"
+>
+  <!-- Top Flight Card Grid -->
+  <div class="card-main-grid">
+    <!-- Airline Info Column -->
+    <div class="col-airline">
+      <div class="airline-logo-box" [attr.data-airline]="flight().segments[0].airlineCode">
+        @if (flight().segments[0].airlineLogoUrl) {
+          <img
+            [src]="flight().segments[0].airlineLogoUrl"
+            [alt]="getAirlineNames(flight())"
+            class="airline-logo-img"
+            loading="lazy"
+            (error)="onImageError($event)"
+          />
+        }
+        <span class="airline-code-badge" [class.badge-fallback]="flight().segments[0].airlineLogoUrl">{{ flight().segments[0].airlineCode }}</span>
+      </div>
+      <div class="airline-text-details">
+        <strong class="airline-name" [title]="getAirlineNames(flight())">{{ getAirlineNames(flight()) }}</strong>
+        @if (flight().segments && flight().segments.length > 1) {
+          <div class="multi-flight-numbers" [title]="getFlightNumbers(flight())">
+            @for (seg of flight().segments; track $index; let isLast = $last) {
+              <span class="flight-num-seg">{{ seg.flightNumber }}</span>
+              @if (!isLast) {
+                <span class="flight-arrow">→</span>
+              }
+            }
+          </div>
+        } @else {
+          <span class="flight-number-sub">{{ flight().segments[0].flightNumber }}</span>
+        }
+        <span class="aircraft-type" [title]="getAircrafts(flight())">{{ getAircrafts(flight()) }}</span>
+      </div>
+    </div>
+
+    <!-- Departure Column -->
+    <div class="col-departure">
+      <span class="flight-time">{{ flight().segments[0].departureTime }}</span>
+      <span class="flight-code">{{ flight().segments[0].departureAirport.code }}</span>
+      <span class="flight-city" [title]="flight().segments[0].departureAirport.city">{{ flight().segments[0].departureAirport.city }}</span>
+      @if (flight().segments[0].departureAirport.terminal) {
+        <span class="flight-terminal">{{ formatTerminal(flight().segments[0].departureAirport.terminal) }}</span>
+      }
+    </div>
+
+    <!-- Route & Duration Column -->
+    <div class="col-duration">
+      <span class="duration-label">{{ getFlightDuration(flight()) | duration }}</span>
+      <div class="route-line-graphic">
+        <span class="path-dot start"></span>
+        <span class="path-bar"></span>
+        <svg class="path-plane-icon" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+        </svg>
+        <span class="path-bar"></span>
+        <span class="path-dot end"></span>
+      </div>
+      @if (flight().stops === 0) {
+        <span class="stops-tag non-stop">Non Stop</span>
+      } @else {
+        <span class="stops-tag one-stop">{{ flight().stops }} Stop{{ flight().stops > 1 ? 's' : '' }}{{ getViaAirportCode(flight()) }}</span>
+        @if (getStopLayoverSummary(flight())) {
+          <span class="layover-sub-tag">{{ getStopLayoverSummary(flight()) }}</span>
+        }
+      }
+    </div>
+
+    <!-- Arrival Column -->
+    <div class="col-arrival">
+      <span class="flight-time">{{ flight().segments[flight().segments.length - 1].arrivalTime }}</span>
+      <span class="flight-code">{{ flight().segments[flight().segments.length - 1].arrivalAirport.code }}</span>
+      <span class="flight-city" [title]="flight().segments[flight().segments.length - 1].arrivalAirport.city">{{ flight().segments[flight().segments.length - 1].arrivalAirport.city }}</span>
+      @if (flight().segments[flight().segments.length - 1].arrivalAirport.terminal) {
+        <span class="flight-terminal">{{ formatTerminal(flight().segments[flight().segments.length - 1].arrivalAirport.terminal) }}</span>
+      }
+    </div>
+
+    <!-- Price & Booking Column -->
+    <div class="col-price-cta">
+      <div class="price-value">{{ flight().price.total | currencyFormat }}</div>
+      <span class="per-adult-note">per adult (all taxes incl.)</span>
+
+      <span class="deal-pill">
+        ⚡ {{ flight().fareClass || 'SuperSaver' }}
+      </span>
+
+      <button
+        type="button"
+        class="btn-book-flight"
+        [class.active]="isPriceOpen()"
+        (click)="onTogglePricesClick($event)"
+      >
+        <span>{{ isPriceOpen() ? 'HIDE PRICES' : 'VIEW PRICES' }}</span>
+        <span class="btn-arrow">{{ isPriceOpen() ? '▲' : '▼' }}</span>
+      </button>
+
+      @if (flight().availableSeats <= 5) {
+        <span class="seats-alert">
+          🔥 Only {{ flight().availableSeats }} seats left!
+        </span>
+      }
+    </div>
+  </div>
+
+  <!-- Bottom Features Strip -->
+  <div class="card-bottom-strip">
+    <div class="features-left">
+      <button
+        type="button"
+        class="btn-toggle-details"
+        (click)="onToggleDrawerClick($event)"
+        [attr.aria-expanded]="isDrawerOpen()"
+      >
+        <span class="toggle-text">Flight Details &amp; Baggage</span>
+        <span class="toggle-arrow" [class.open]="isDrawerOpen()">▼</span>
+      </button>
+    </div>
+
+    <div class="features-right">
+      <span class="feature-tag">🧳 Cabin</span>
+      <span class="feature-tag">🎒 Check-in</span>
+      <span class="feature-tag free-meal">🍱 Meals</span>
+    </div>
+  </div>
+
+  <!-- EXPANDABLE DRAWER: 4 FLIGHT DETAIL TABS -->
+  @if (isDrawerOpen()) {
+    <div class="flight-details-drawer" (click)="$event.stopPropagation()">
+      @if (isPolicyLoading()) {
+        <div class="policy-drawer-loading">
+          <div class="mini-spinner"></div>
+          <div class="loading-text">
+            <strong>Fetching live baggage &amp; cancellation policies...</strong>
+            <small>Querying API (/cancellationsPolicies)...</small>
+          </div>
+        </div>
+      }
+
+      <div class="drawer-tabs">
+        <button
+          type="button"
+          class="drawer-tab-btn"
+          [class.active]="activeDrawerTab() === 'flight'"
+          (click)="onTabClick('flight', $event)"
+        >
+          FLIGHT SUMMARY
+        </button>
+        <button
+          type="button"
+          class="drawer-tab-btn"
+          [class.active]="activeDrawerTab() === 'baggage'"
+          (click)="onTabClick('baggage', $event)"
+        >
+          BAGGAGE
+        </button>
+        <button
+          type="button"
+          class="drawer-tab-btn"
+          [class.active]="activeDrawerTab() === 'cancellation'"
+          (click)="onTabClick('cancellation', $event)"
+        >
+          CANCELLATION &amp; DATE CHANGE
+        </button>
+        <button
+          type="button"
+          class="drawer-tab-btn"
+          [class.active]="activeDrawerTab() === 'fare'"
+          (click)="onTabClick('fare', $event)"
+        >
+          FARE SUMMARY
+        </button>
+      </div>
+
+      @let p = policy();
+      @let policyBusy = isPolicyLoading() || !p;
+
+      <!-- Tab Content 1: Flight Summary -->
+      @if (activeDrawerTab() === 'flight') {
+        <div class="drawer-content tab-summary">
+          <div class="segments-list">
+            @for (seg of flight().segments; track seg.flightNumber + $index; let idx = $index; let isLast = $last) {
+              <div class="summary-segment-card">
+                <div class="segment-card-header">
+                  <div class="segment-airline-info">
+                    @if (seg.airlineLogoUrl) {
+                      <img [src]="seg.airlineLogoUrl" [alt]="seg.airlineName" class="segment-airline-logo" />
+                    }
+                    <strong class="segment-airline-name">{{ seg.airlineName }}</strong>
+                    <span class="segment-flight-no">{{ seg.flightNumber }}</span>
+                  </div>
+                  <div class="segment-meta-badges">
+                    <span class="segment-badge aircraft-badge">{{ seg.aircraft }}</span>
+                    <span class="segment-badge class-badge">{{ p?.fareClass || flight().fareClass || cabinClass() }}</span>
+                    @if (flight().segments.length > 1) {
+                      <span class="segment-badge stop-badge">Stop {{ idx + 1 }} of {{ flight().segments.length }}</span>
+                    }
+                  </div>
+                </div>
+
+                <div class="summary-route-row">
+                  <div class="point-box">
+                    <span class="city">{{ seg.departureAirport.city }} ({{ seg.departureAirport.code }})</span>
+                    <span class="time">{{ seg.departureTime }}</span>
+                    <span class="date">{{ formatDateDisplay(departureDate()) }}</span>
+                    <span class="terminal">
+                      {{ seg.departureAirport.name }}
+                      @if (seg.departureAirport.terminal) {
+                        ({{ formatTerminal(seg.departureAirport.terminal) }})
+                      }
+                    </span>
+                  </div>
+
+                  <div class="duration-box">
+                    <span class="duration-bubble">{{ seg.durationMinutes | duration }}</span>
+                    <span class="line"></span>
+                    <span class="class-label">{{ flight().segments.length > 1 ? 'Flight ' + (idx + 1) : 'Non-Stop' }}</span>
+                  </div>
+
+                  <div class="point-box">
+                    <span class="city">{{ seg.arrivalAirport.city }} ({{ seg.arrivalAirport.code }})</span>
+                    <span class="time">{{ seg.arrivalTime }}</span>
+                    <span class="date">{{ formatDateDisplay(departureDate()) }}</span>
+                    <span class="terminal">
+                      {{ seg.arrivalAirport.name }}
+                      @if (seg.arrivalAirport.terminal) {
+                        ({{ formatTerminal(seg.arrivalAirport.terminal) }})
+                      }
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              @if (!isLast) {
+                <div class="segment-layover-bar">
+                  <div class="layover-main">
+                    <span class="layover-icon">⏳</span>
+                    <span class="layover-text">
+                      Layover in <strong>{{ seg.arrivalAirport.city }} ({{ seg.arrivalAirport.code }})</strong>
+                      @if (getLayoverTime(seg, flight().segments[idx + 1])) {
+                        &bull; {{ getLayoverTime(seg, flight().segments[idx + 1]) }}
+                      }
+                    </span>
+                  </div>
+                  <span class="layover-note">Change of planes &bull; Re-check baggage may not be required</span>
+                </div>
+              }
+            }
+          </div>
+
+          @if (!policyBusy && (p?.mealsIncluded || p?.seatsIncluded)) {
+            <div class="ssr-perks-row">
+              @if (p?.mealsIncluded) {
+                <span class="ssr-pill">🍱 {{ p?.mealsIncluded }}</span>
+              }
+              @if (p?.seatsIncluded) {
+                <span class="ssr-pill">💺 {{ p?.seatsIncluded }}</span>
+              }
+              @if (p?.cabinBaggage && p?.cabinBaggage !== 'Not available at the moment') {
+                <span class="ssr-pill">🧳 Cabin: {{ p?.cabinBaggage }} | Check-in: {{ p?.checkInBaggage }}</span>
+              } @else {
+                <span class="ssr-pill">🧳 Baggage: Not available at the moment</span>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Tab Content 2: Baggage -->
+      @if (activeDrawerTab() === 'baggage') {
+        <div class="drawer-content tab-baggage">
+          <table class="baggage-table">
+            <thead>
+              <tr>
+                <th>Flight</th>
+                <th>Cabin Baggage</th>
+                <th>Check-in Baggage</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (seg of flight().segments; track seg.flightNumber + $index) {
+                <tr>
+                  <td>
+                    <strong>{{ seg.airlineName }} {{ seg.flightNumber }}</strong>
+                    <br><small>{{ seg.departureAirport.code }} &rarr; {{ seg.arrivalAirport.code }}</small>
+                  </td>
+                  <td>
+                    <div class="baggage-cell">
+                      <span class="weight-tag">🧳 {{ policyBusy ? '...' : (p?.cabinBaggage || 'Not available at the moment') }}</span>
+                      <span class="pax-tag">{{ policyBusy || !p?.cabinBaggage || p?.cabinBaggage === 'Not available at the moment' ? '' : 'per adult' }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="baggage-cell">
+                      <span class="weight-tag">🎒 {{ policyBusy ? '...' : (p?.checkInBaggage || 'Not available at the moment') }}</span>
+                      <span class="pax-tag">{{ policyBusy || !p?.checkInBaggage || p?.checkInBaggage === 'Not available at the moment' ? '' : '(1 piece only) per adult' }}</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          @if (!policyBusy && p?.inclusions?.length) {
+            <div class="inclusions-section">
+              <h5 class="inclusions-title">Included Baggage &amp; Fare Benefits</h5>
+              <div class="inclusions-chips">
+                @for (inc of p!.inclusions; track inc) {
+                  <span class="inclusion-chip">✓ {{ inc }}</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Tab Content 3: Cancellation -->
+      @if (activeDrawerTab() === 'cancellation') {
+        <div class="drawer-content tab-cancellation">
+          <table class="policy-table">
+            <thead>
+              <tr>
+                <th>Timeframe Before Departure</th>
+                <th>Cancellation Charges</th>
+                <th>Reschedule Charges</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (policyBusy) {
+                <tr>
+                  <td>...</td>
+                  <td class="fee-cancel">...</td>
+                  <td class="fee-reschedule">...</td>
+                </tr>
+              } @else if (p?.cancellationRules?.length) {
+                @for (rule of p!.cancellationRules; track rule.timeframe) {
+                  <tr>
+                    <td>
+                      <strong>{{ rule.timeframe }}</strong>
+                      @if (rule.note && rule.note !== rule.timeframe) {
+                        <br><small class="text-muted">{{ rule.note }}</small>
+                      }
+                    </td>
+                    <td class="fee-cancel">{{ rule.cancellationFee }}</td>
+                    <td class="fee-reschedule">{{ rule.rescheduleFee }}</td>
+                  </tr>
+                }
+              } @else {
+                <tr>
+                  <td colspan="3" class="no-policy-data">
+                    Cancellation and reschedule policies are not available at the moment. Standard airline rules apply.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <div class="policy-footer-note">
+            <span>* Fees are per passenger. Additional fare differences may apply for rescheduling.</span>
+            @if (policyBusy) {
+              <span class="policy-badge">...</span>
+            } @else if (p) {
+              <span class="policy-badge" [class.badge-refundable]="!p.isNonRefundable" [class.badge-nonref]="p.isNonRefundable">
+                {{ p.isNonRefundable ? 'Non-Refundable Ticket' : '✓ Partially Refundable Ticket' }}
+              </span>
+            } @else {
+              <span class="policy-badge">Policy details not available at the moment</span>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Tab Content 4: Fare Summary -->
+      @if (activeDrawerTab() === 'fare') {
+        <div class="drawer-content tab-fare">
+          <div class="fare-breakdown-card">
+            <div class="breakdown-row fare-class-row">
+              <span>Fare Type &amp; Basis</span>
+              <span class="fare-class-tag">{{ p?.fareClass || flight().fareClass || 'Standard' }} @if (p?.fareBasisCode) { ({{ p?.fareBasisCode }}) }</span>
+            </div>
+            <div class="breakdown-row">
+              <span>Base Fare (1 Adult)</span>
+              <span>{{ flight().price.basePrice | currencyFormat }}</span>
+            </div>
+            <div class="breakdown-row">
+              <span>Taxes &amp; Surcharges</span>
+              <span>{{ flight().price.taxes | currencyFormat }}</span>
+            </div>
+            <div class="breakdown-row total-row">
+              <strong>Total Fare (all taxes included)</strong>
+              <strong class="total-amount">{{ flight().price.total | currencyFormat }}</strong>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ATTACHED SMALL COLLAPSIBLE VIEW PRICES CARD (LIVE API DATA) -->
+  @if (isPriceOpen()) {
+    <div class="view-prices-collapsible-card" (click)="$event.stopPropagation()">
+      @if (isPriceLoading()) {
+        <div class="view-prices-loading">
+          <div class="mini-spinner"></div>
+          <div class="loading-text">
+            <strong>Fetching live fare tiers from airline...</strong>
+            <small>Checking real-time seat inventory &amp; pricing...</small>
+          </div>
+        </div>
+      } @else if (priceData(); as pd) {
+        @if (pd.error) {
+          <div class="view-prices-error">
+            <span class="err-icon">⚠️</span>
+            <span class="err-msg">{{ pd.message || 'Unable to fetch live fare tiers right now.' }}</span>
+            <button type="button" class="btn-retry-prices" (click)="onRetryClick($event)">
+              Retry ↻
+            </button>
+          </div>
+        } @else if (pd.fareTiers && pd.fareTiers.length === 0) {
+          <div class="view-prices-empty">
+            <span class="empty-icon">ℹ️</span>
+            <div class="empty-text">
+              <strong>No dynamic fare tiers returned for this flight.</strong>
+              <span>Base flight price: {{ flight().price.total | currencyFormat }} (1 Adult).</span>
+            </div>
+            <button
+              type="button"
+              class="btn-select-tier-fallback"
+              (click)="onSelectTierClick({
+                id: 'STD',
+                tierName: flight().fareClass || 'Standard',
+                fareClass: flight().fareClass || 'Standard',
+                totalPrice: flight().price.total,
+                baseFare: flight().price.basePrice,
+                taxes: flight().price.taxes,
+                currency: flight().price.currency,
+                source: flight().source_type || 'TBO',
+                key: flight().trace_option || flight().traceOption,
+                traceId: flight().trace_price || flight().tracePrice,
+                isLCC: flight().isLCC
+              }, $event)"
+            >
+              <span>{{ isRoundTrip() ? 'Add Standard Fare' : 'Book Standard Fare' }}</span>
+              <span class="arrow">&rarr;</span>
+            </button>
+          </div>
+        } @else {
+          <!-- 1. Fare Tiers Grid -->
+          <div class="fare-tiers-grid">
+            @for (tier of pd.fareTiers; track tier.id) {
+              <div class="fare-tier-box">
+                <span
+                  class="source-dot"
+                  [class.dot-uapi]="tier.source === 'UAPI'"
+                  [class.dot-tbo]="tier.source !== 'UAPI'"
+                  [title]="(tier.source === 'UAPI' ? 'UAPI' : 'TBO') + ' Price'"
+                ></span>
+
+                <div class="tier-top">
+                  <h5 class="tier-name">{{ tier.tierName }}</h5>
+                  <div class="tier-price-row">
+                    <span class="tier-amount">{{ tier.totalPrice | currencyFormat }}</span>
+                    <span class="tier-per">per adult</span>
+                  </div>
+                  <div class="tier-fare-breakdown">
+                    <span>Base: {{ tier.baseFare | currencyFormat }}</span>
+                    <span>+ Taxes: {{ tier.taxes | currencyFormat }}</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn-select-tier"
+                  (click)="onSelectTierClick(tier, $event)"
+                >
+                  {{ isRoundTrip() ? 'ADD' : 'BOOK NOW' }}
+                </button>
+              </div>
+            }
+          </div>
+
+          <!-- 2. Price Breakdown & Trace ID Bar -->
+          <div class="prices-summary-strip">
+            <div class="summary-col">
+              <span class="lbl">TOTAL PRICE:</span>
+              <strong class="val highlight">{{ pd.prices?.TotalPrice | currencyFormat }}</strong>
+            </div>
+            <div class="summary-col">
+              <span class="lbl">BASE FARE:</span>
+              <strong class="val">{{ pd.prices?.BaseFare | currencyFormat }}</strong>
+            </div>
+            <div class="summary-col">
+              <span class="lbl">TAXES &amp; CHARGES:</span>
+              <strong class="val">{{ pd.prices?.Taxes | currencyFormat }}</strong>
+            </div>
+            <div class="summary-col">
+              <span class="lbl">CURRENCY:</span>
+              <strong class="val">{{ pd.prices?.Currency || 'INR' }}</strong>
+            </div>
+            <div class="summary-col trace-col">
+              <button
+                type="button"
+                class="btn-toggle-json"
+                (click)="onToggleJsonClick($event)"
+              >
+                <span>&lbrace;&rbrace; {{ showRawJson() ? 'Hide' : 'View' }} API Response JSON</span>
+                <span class="arr">{{ showRawJson() ? '▲' : '▼' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. Collapsible Raw API Response JSON Viewer -->
+          @if (showRawJson()) {
+            <div class="raw-api-json-viewer">
+              <div class="json-header">
+                <span>HTTP 200 OK &bull; Response from API <code>/searchPrices</code></span>
+                <span class="json-note">Live API Response Payload</span>
+              </div>
+              <pre class="json-pre"><code>{{ pd | json }}</code></pre>
+            </div>
+          }
+        }
+      }
+    </div>
+  }
+</article>

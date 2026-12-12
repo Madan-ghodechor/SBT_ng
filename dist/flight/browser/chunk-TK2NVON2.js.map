@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "sources": [
+    "src/app/shared/utils/format.utils.ts",
+    "src/app/shared/pipes/currency-format.pipe.ts"
+  ],
+  "sourcesContent": [
+    "export class FormatUtils {\n  static formatCurrency(amount: number, currencyCode = 'INR'): string {\n    return new Intl.NumberFormat('en-IN', {\n      style: 'currency',\n      currency: currencyCode,\n      maximumFractionDigits: 0\n    }).format(amount);\n  }\n\n  static formatMinutesToHoursMinutes(minutes: number): string {\n    const hours = Math.floor(minutes / 60);\n    const mins = minutes % 60;\n    if (hours === 0) {\n      return `${mins}m`;\n    }\n    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;\n  }\n\n  static truncateText(text: string, maxLength: number): string {\n    if (!text || text.length <= maxLength) {\n      return text;\n    }\n    return `${text.substring(0, maxLength)}...`;\n  }\n}\n\n",
+    "import { Pipe, PipeTransform } from '@angular/core';\nimport { FormatUtils } from '../utils/format.utils';\n\n@Pipe({\n  name: 'currencyFormat',\n  standalone: true\n})\nexport class CurrencyFormatPipe implements PipeTransform {\n  transform(value: number | null | undefined, currencyCode = 'INR'): string {\n    if (value === null || value === undefined || isNaN(value)) {\n      return '';\n    }\n    return FormatUtils.formatCurrency(value, currencyCode);\n  }\n}\n\n"
+  ],
+  "mappings": ";;;;;;;AAAO,IAAM,cAAN,MAAkB;AAAA,EACvB,OAAO,eAAe,QAAgB,eAAe,OAAe;AAClE,WAAO,IAAI,KAAK,aAAa,SAAS;AAAA,MACpC,OAAO;AAAA,MACP,UAAU;AAAA,MACV,uBAAuB;AAAA,IACzB,CAAC,EAAE,OAAO,MAAM;AAAA,EAClB;AAAA,EAEA,OAAO,4BAA4B,SAAyB;AAC1D,UAAM,QAAQ,KAAK,MAAM,UAAU,EAAE;AACrC,UAAM,OAAO,UAAU;AACvB,QAAI,UAAU,GAAG;AACf,aAAO,GAAG,IAAI;AAAA,IAChB;AACA,WAAO,OAAO,IAAI,GAAG,KAAK,KAAK,IAAI,MAAM,GAAG,KAAK;AAAA,EACnD;AAAA,EAEA,OAAO,aAAa,MAAc,WAA2B;AAC3D,QAAI,CAAC,QAAQ,KAAK,UAAU,WAAW;AACrC,aAAO;AAAA,IACT;AACA,WAAO,GAAG,KAAK,UAAU,GAAG,SAAS,CAAC;AAAA,EACxC;AACF;;;ACjBM,IAAO,qBAAP,MAAO,oBAA2C;EACtD,UAAU,OAAkC,eAAe,OAAc;AACvE,QAAI,UAAU,QAAQ,UAAU,UAAa,MAAM,KAAK,GAAG;AACzD,aAAO;IACT;AACA,WAAO,YAAY,eAAe,OAAO,YAAY;EACvD;;qCANW,qBAAkB;EAAA;6FAAlB,qBAAkB,MAAA,KAAA,CAAA;;;sEAAlB,oBAAkB,CAAA;UAJ9B;WAAK;MACJ,MAAM;MACN,YAAY;KACb;;;",
+  "names": [],
+  "debugId": "24b94e1e-bfcf-5525-8aa0-b1d1784d4255"
+}

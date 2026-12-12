@@ -1,92 +1,75 @@
 <div class="uapi-baggage-container tbo-baggage-container">
-  <!-- Multi-Traveller Passenger Selector Strip -->
-  @if (passengers().length > 1) {
-    <div class="passenger-selector-strip">
-      <div class="strip-header">
-        <div class="header-left">
-          <span class="strip-icon">👥</span>
-          <span class="strip-title">Select Excess Baggage For:</span>
-        </div>
-        <span class="active-pax-indicator">
-          Passenger {{ activePassengerIndex() + 1 }} of {{ passengers().length }}
-        </span>
-      </div>
+  <div class="tbo-baggage-main-layout" [class.no-sidebar]="passengers().length === 0">
+    @if (passengers().length > 0) {
+      <aside class="baggage-left-sidebar">
+        <div class="passenger-selector-strip">
+          <div class="strip-header">
+            <span class="strip-title">Travellers</span>
+            <span class="active-pax-indicator">
+              {{ activePassengerIndex() + 1 }}/{{ passengers().length }}
+            </span>
+          </div>
 
-      <div class="passenger-pills-row">
-        @for (pax of passengers(); track pax.index; let idx = $index) {
-          <button
-            type="button"
-            class="pax-pill"
-            [class.active]="activePassengerIndex() === idx"
-            [class.has-baggage]="assignedBaggage()[idx]"
-            (click)="setActivePassenger(idx)"
-          >
-            <div class="pax-pill-left">
-              <span class="pax-avatar">{{ assignedBaggage()[idx] ? '🧳' : '👤' }}</span>
-              <div class="pax-meta">
-                <strong>{{ pax.name || 'Passenger ' + (idx + 1) }}</strong>
-                <small>
-                  @if (assignedBaggage()[idx]; as b) {
-                    <span class="bag-assigned-tag">
-                      +{{ b.Weight }} Kg ({{ b.Price > 0 ? (b.Price | currencyFormat: b.Currency) : 'FREE' }})
-                    </span>
-                  } @else {
-                    <span class="no-bag-tag">Included allowance only</span>
-                  }
-                </small>
-              </div>
-            </div>
-
-            @if (assignedBaggage()[idx]) {
-              <span
-                class="btn-remove-pill-bag"
-                (click)="clearBaggageForPassenger(idx, $event)"
-                title="Remove baggage for this passenger"
-              >✕</span>
-            }
-          </button>
-        }
-      </div>
-    </div>
-  }
-
-  <!-- Active Passenger Assignment Context Banner -->
-  @if (activePassenger(); as currentPax) {
-    <div class="active-selection-banner">
-      <div class="banner-left">
-        <span class="banner-icon">🎯</span>
-        <div class="banner-text">
-          <span>Assigning baggage for: <strong>{{ currentPax.name }}</strong></span>
-          @if (currentActivePaxBaggage(); as activeBag) {
-            <div class="selected-bag-pill">
-              <span class="bag-icon">🧳</span>
-              <strong>+{{ activeBag.Weight }} Kg Excess Baggage</strong>
-              <span class="bag-pill-price">({{ activeBag.Price > 0 ? (activeBag.Price | currencyFormat: activeBag.Currency) : 'FREE' }})</span>
+          <div class="passenger-pills-row">
+            @for (pax of passengers(); track pax.index; let idx = $index) {
+              @let paxBag = assignedBaggage()[idx];
               <button
                 type="button"
-                class="btn-remove-active-bag"
-                (click)="clearBaggageForPassenger(activePassengerIndex())"
-                title="Remove baggage"
-              >✕</button>
-            </div>
-          } @else {
-            <span class="sub-hint">Standard ticket allowance applies (Check-in: {{ includedBaggage().checkIn }}, Cabin: {{ includedBaggage().cabin }}). Select prepaid excess check-in luggage below:</span>
-          }
-        </div>
-      </div>
+                class="pax-pill"
+                [class.active]="activePassengerIndex() === idx"
+                [class.has-baggage]="paxBag"
+                (click)="setActivePassenger(idx)"
+              >
+                <div class="pax-pill-left">
+                  <span class="pax-avatar-badge" [class.has-baggage]="paxBag">
+                    {{ paxBag ? '✓' : idx + 1 }}
+                  </span>
+                  <div class="pax-meta">
+                    <strong [title]="pax.name || 'Passenger ' + (idx + 1)">{{ pax.name || 'Passenger ' + (idx + 1) }}</strong>
+                    <small>
+                      @if (paxBag; as b) {
+                        <span class="bag-assigned-tag">
+                          +{{ b.Weight }} Kg ({{ b.Price > 0 ? (b.Price | currencyFormat: b.Currency) : 'FREE' }})
+                        </span>
+                      } @else {
+                        <span class="no-bag-tag">Included only</span>
+                      }
+                    </small>
+                  </div>
+                </div>
 
-      @if (passengers().length > 1 && currentActivePaxBaggage(); as b) {
-        <button
-          type="button"
-          class="btn-apply-all"
-          (click)="applyToAllPassengers(b, $event)"
-          title="Apply this baggage allowance to all passengers"
-        >
-          ⚡ Apply to all passengers
-        </button>
-      }
-    </div>
-  }
+                @if (paxBag) {
+                  <span
+                    class="btn-remove-pill-bag"
+                    (click)="clearBaggageForPassenger(idx, $event)"
+                    title="Remove baggage for this passenger"
+                  >✕</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      </aside>
+    }
+
+    <!-- Right Main Content: Search + Baggage Cards + Summary -->
+    <div class="baggage-main-content">
+      <div class="search-box">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          placeholder="Search baggage weight or code..."
+          class="search-input"
+        />
+        @if (searchQuery()) {
+          <button type="button" class="btn-clear-search" (click)="searchQuery.set('')" aria-label="Clear search">✕</button>
+        }
+      </div>
 
   <!-- Excess Baggage Cards Grid -->
   @if (isLoading()) {
@@ -94,9 +77,9 @@
       <div class="spinner"></div>
       <p>Fetching airline baggage options...</p>
     </div>
-  } @else if (baggageOptions().length > 0) {
+  } @else if (filteredBaggageOptions().length > 0) {
     <div class="baggage-grid" [class.has-selection]="!!currentActivePaxBaggage()">
-      @for (bag of baggageOptions(); track bag.Code) {
+      @for (bag of filteredBaggageOptions(); track bag.Code) {
         <div
           class="baggage-card"
           [class.selected]="isBaggageSelectedForActivePax(bag)"
@@ -149,6 +132,13 @@
         </div>
       }
     </div>
+  } @else if (baggageOptions().length > 0) {
+    <div class="no-baggage-placeholder">
+      <span class="placeholder-icon">🔍</span>
+      <h4>No Matching Baggage Options</h4>
+      <p>No baggage options match "{{ searchQuery() }}".</p>
+      <button type="button" class="btn-reset-search" (click)="searchQuery.set('')">Clear Search</button>
+    </div>
   } @else {
     <div class="no-baggage-placeholder">
       <span class="placeholder-icon">🧳</span>
@@ -189,4 +179,6 @@
       </div>
     </div>
   }
+    </div>
+  </div>
 </div>

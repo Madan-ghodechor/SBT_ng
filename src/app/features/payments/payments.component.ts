@@ -32,6 +32,8 @@ export class PaymentsComponent implements OnInit {
   readonly copiedToClipboard = signal<boolean>(false);
 
   readonly totalPayable = signal<number>(5050);
+  readonly paymentBaseFare = signal<number>(0);
+  readonly paymentTaxes = signal<number>(0);
   readonly selectedPaymentMode = signal<'UPI' | 'CARD' | 'NET_BANKING'>('UPI');
   readonly selectedBank = signal<string>('HDFC Bank');
 
@@ -78,27 +80,34 @@ export class PaymentsComponent implements OnInit {
     const payload = this.bookingPayload();
     if (!payload) return null;
 
-    if (payload.source_type === 'Uapi') {
-      const title = `${payload.flightSummary?.airlineName || 'Airline'} (${payload.flightSummary?.flightNumber || 'UAPI'})`;
-      const subtitle = payload.onwardKeys?.origin && payload.onwardKeys?.destination
-        ? `${payload.onwardKeys.origin} → ${payload.onwardKeys.destination}`
-        : undefined;
-      return { title, subtitle };
+    const onwardOrigin = payload.onwardKeys?.origin || payload.flightSummary?.origin;
+    const onwardDest = payload.onwardKeys?.destination || payload.flightSummary?.destination;
+    const retOrigin = payload.returnKeys?.origin;
+    const retDest = payload.returnKeys?.destination;
+
+    const routeSubtitle = onwardOrigin && onwardDest
+      ? (retOrigin && retDest
+          ? `🛫 ${onwardOrigin} → ${onwardDest}  •  🛬 ${retOrigin} → ${retDest}`
+          : `${onwardOrigin} → ${onwardDest}`)
+      : undefined;
+
+    if (payload.source_type === 'Uapi' || payload.onwardKeys?.source_type === 'Uapi') {
+      const title = payload.returnKeys
+        ? `${payload.flightSummary?.airlineName || 'Round-Trip'} (${payload.flightSummary?.flightNumber || 'UAPI'})`
+        : `${payload.flightSummary?.airlineName || 'Airline'} (${payload.flightSummary?.flightNumber || 'UAPI'})`;
+      return { title, subtitle: routeSubtitle };
     }
 
     const firstSeat = payload.onwardKeys?.Passengers?.[0]?.SeatDynamic?.[0];
     if (firstSeat) {
       return {
         title: `${firstSeat.AirlineCode} ${firstSeat.FlightNumber}`,
-        subtitle: `${firstSeat.Origin} → ${firstSeat.Destination}`
+        subtitle: routeSubtitle || `${firstSeat.Origin} → ${firstSeat.Destination}`
       };
     }
 
-    const title = `${payload.flightSummary?.airlineCode || 'Flight'} ${payload.flightSummary?.flightNumber || ''}`.trim();
-    const subtitle = payload.flightSummary?.origin && payload.flightSummary?.destination
-      ? `${payload.flightSummary.origin} → ${payload.flightSummary.destination}`
-      : undefined;
-    return { title, subtitle };
+    const title = `${payload.flightSummary?.airlineCode || payload.onwardKeys?.airlineCode || 'Flight'} ${payload.flightSummary?.flightNumber || payload.onwardKeys?.flightNumber || ''}`.trim();
+    return { title, subtitle: routeSubtitle };
   });
 
   readonly paymentTravellersSummary = computed<FareTravellerSummaryItem[]>(() => {
@@ -108,7 +117,11 @@ export class PaymentsComponent implements OnInit {
     if (payload.passengerDetails) {
       return payload.passengerDetails.map((p: any, idx: number) => {
         const tboSeat = payload.onwardKeys?.Passengers?.[idx]?.SeatDynamic?.[0]?.Code;
-        const uapiSeat = payload.Seats_services?.[idx]?.Code;
+        const uapiSeat =
+          payload.onwardKeys?.Seats_services?.[idx]?.SeatCode ||
+          payload.onwardKeys?.Seats_services?.[idx]?.Code ||
+          payload.Seats_services?.[idx]?.SeatCode ||
+          payload.Seats_services?.[idx]?.Code;
         return {
           name: `${p.Prefix || ''} ${p.First || ''} ${p.Last || ''}`.trim(),
           seatCode: uapiSeat || tboSeat || null
@@ -128,14 +141,18 @@ export class PaymentsComponent implements OnInit {
 
   readonly paymentAddonSegments = computed<FareAddonSegmentGroup[]>(() => {
     const payload = this.bookingPayload();
-    if (!payload) return [];
+    const ssr: any = this.flightService.getSsrSelections() || payload?.ssrSelections || {};
+    if (!payload && !ssr) return [];
 
     const segMap = new Map<string, FareAddonSegmentGroup>();
-    const defaultSector = payload.flightSummary?.origin && payload.flightSummary?.destination
+    const defaultOnwardSector = payload?.flightSummary?.origin && payload?.flightSummary?.destination
       ? `${payload.flightSummary.origin} → ${payload.flightSummary.destination}`
-      : (payload.onwardKeys?.origin && payload.onwardKeys?.destination
+      : (payload?.onwardKeys?.origin && payload?.onwardKeys?.destination
         ? `${payload.onwardKeys.origin} → ${payload.onwardKeys.destination}`
-        : 'Flight Sector');
+        : 'Onward Sector');
+    const defaultReturnSector = payload?.returnKeys?.origin && payload?.returnKeys?.destination
+      ? `${payload.returnKeys.origin} → ${payload.returnKeys.destination}`
+      : 'Return Sector';
 
     const pushItem = (
       sector: string,
@@ -151,34 +168,171 @@ export class PaymentsComponent implements OnInit {
       group.subtotal += price;
     };
 
-    const resolveSector = (item: any): string =>
-      item?.Origin && item?.Destination ? `${item.Origin} → ${item.Destination}` : defaultSector;
+    const hasReturnTrip = Boolean(payload?.returnKeys);
+    const legPrefix = (leg: 'Onward' | 'Return', sector: string): string =>
+      hasReturnTrip ? `${leg} · ${sector}` : sector;
 
-    const onwardPax: any[] = payload.onwardKeys?.Passengers || [];
+    const resolveSector = (item: any, fallbackSector = defaultOnwardSector, leg: 'Onward' | 'Return' = 'Onward'): string =>
+      legPrefix(leg, item?.Origin && item?.Destination ? `${item.Origin} → ${item.Destination}` : fallbackSector);
+
+    const getPaxName = (idx: number, paxObj?: any): string =>
+      paxObj?.FirstName ||
+      payload?.passengerDetails?.[idx]?.First ||
+      payload?.passengers?.[idx]?.firstName ||
+      `Pax ${idx + 1}`;
+
+    const extractPrice = (item: any): number => {
+      if (!item) return 0;
+      if (typeof item.Price === 'number' && !isNaN(item.Price)) return item.Price;
+      const raw = String(item.TotalPrice || item.ApproximateTotalPrice || item.BasePrice || item.Amount || item.Price || '0')
+        .replace(/,/g, '')
+        .trim();
+      const m = raw.match(/([0-9]+(?:\.[0-9]+)?)/);
+      return m ? (parseFloat(m[1]) || 0) : 0;
+    };
+
+    let hasTboOnwardBaggage = false;
+    let hasTboOnwardMeal = false;
+    let hasTboOnwardSeat = false;
+    let hasTboReturnBaggage = false;
+    let hasTboReturnMeal = false;
+    let hasTboReturnSeat = false;
+
+    // 1. TBO Onward Passengers (Baggage, MealDynamic, SeatDynamic)
+    const onwardPax: any[] = payload?.onwardKeys?.Passengers || [];
     onwardPax.forEach((pax: any, idx: number) => {
-      const paxName = pax.FirstName || payload.passengerDetails?.[idx]?.First || `Pax ${idx + 1}`;
+      const paxName = getPaxName(idx, pax);
       (pax.Baggage || []).forEach((b: any) => {
         if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
+        hasTboOnwardBaggage = true;
         const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
-        pushItem(resolveSector(b), 'Baggage', `${paxName} · ${desc}`, Number(b.Price || 0));
+        pushItem(resolveSector(b, defaultOnwardSector), 'Baggage', `${paxName} · ${desc}`, Number(b.Price || 0));
       });
       (pax.MealDynamic || []).forEach((m: any) => {
         if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
+        hasTboOnwardMeal = true;
         const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
-        pushItem(resolveSector(m), 'Meal', `${paxName} · ${desc}`, Number(m.Price || 0));
+        pushItem(resolveSector(m, defaultOnwardSector), 'Meal', `${paxName} · ${desc}`, Number(m.Price || 0));
       });
       (pax.SeatDynamic || []).forEach((s: any) => {
         if (!s || !s.Code || String(s.Code).toUpperCase().includes('NOSEAT')) return;
-        pushItem(resolveSector(s), 'Seat', `${paxName} · Seat ${s.Code}`, Number(s.Price || 0));
+        hasTboOnwardSeat = true;
+        pushItem(resolveSector(s, defaultOnwardSector), 'Seat', `${paxName} · Seat ${s.Code}`, Number(s.Price || 0));
       });
     });
 
-    (payload.Seats_services || []).forEach((s: any, idx: number) => {
-      if (!s || !s.Code) return;
-      const paxName = payload.passengerDetails?.[idx]?.First || `Pax ${idx + 1}`;
-      const priceNum = Number(String(s.TotalPrice || s.Price || '0').replace(/[^\d.]/g, '')) || 0;
-      pushItem(resolveSector(s), 'Seat', `${paxName} · Seat ${s.Code}`, priceNum);
+    // 2. TBO Return Passengers (Baggage, MealDynamic, SeatDynamic)
+    const returnPax: any[] = payload?.returnKeys?.Passengers || [];
+    returnPax.forEach((pax: any, idx: number) => {
+      const paxName = getPaxName(idx, pax);
+      (pax.Baggage || []).forEach((b: any) => {
+        if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
+        hasTboReturnBaggage = true;
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        pushItem(resolveSector(b, defaultReturnSector, 'Return'), 'Baggage', `${paxName} · ${desc}`, Number(b.Price || 0));
+      });
+      (pax.MealDynamic || []).forEach((m: any) => {
+        if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
+        hasTboReturnMeal = true;
+        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+        pushItem(resolveSector(m, defaultReturnSector, 'Return'), 'Meal', `${paxName} · ${desc}`, Number(m.Price || 0));
+      });
+      (pax.SeatDynamic || []).forEach((s: any) => {
+        if (!s || !s.Code || String(s.Code).toUpperCase().includes('NOSEAT')) return;
+        hasTboReturnSeat = true;
+        pushItem(resolveSector(s, defaultReturnSector, 'Return'), 'Seat', `${paxName} · Seat ${s.Code}`, Number(s.Price || 0));
+      });
     });
+
+    // 3. SSR Selections fallback (covers UAPI Optional_services & persisted Onward/Return Baggage/Meals)
+    if (!hasTboOnwardBaggage) {
+      if (ssr?.baggages) {
+        Object.entries(ssr.baggages).forEach(([idx, b]: [string, any]) => {
+          if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
+          const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+          pushItem(resolveSector(b, defaultOnwardSector), 'Baggage', `${getPaxName(Number(idx))} · ${desc}`, extractPrice(b));
+        });
+      } else if (ssr?.baggage && !String(ssr.baggage.Code || '').toUpperCase().includes('NOBAG')) {
+        const b = ssr.baggage;
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        pushItem(resolveSector(b, defaultOnwardSector), 'Baggage', `${getPaxName(0)} · ${desc}`, extractPrice(b));
+      }
+    }
+
+    if (!hasTboReturnBaggage && ssr?.returnBaggages) {
+      Object.entries(ssr.returnBaggages).forEach(([idx, b]: [string, any]) => {
+        if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        pushItem(resolveSector(b, defaultReturnSector, 'Return'), 'Baggage', `${getPaxName(Number(idx))} · ${desc}`, extractPrice(b));
+      });
+    }
+
+    if (!hasTboOnwardMeal) {
+      if (ssr?.meals) {
+        Object.entries(ssr.meals).forEach(([key, m]: [string, any]) => {
+          if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
+          const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
+          const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+          pushItem(resolveSector(m, defaultOnwardSector), 'Meal', `${getPaxName(paxIdx)} · ${desc}`, extractPrice(m));
+        });
+      } else if (ssr?.meal && !String(ssr.meal.Code || '').toUpperCase().includes('NOMEAL')) {
+        const m = ssr.meal;
+        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+        pushItem(resolveSector(m, defaultOnwardSector), 'Meal', `${getPaxName(0)} · ${desc}`, extractPrice(m));
+      }
+    }
+
+    if (!hasTboReturnMeal && ssr?.returnMeals) {
+      Object.entries(ssr.returnMeals).forEach(([key, m]: [string, any]) => {
+        if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
+        const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
+        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+        pushItem(resolveSector(m, defaultReturnSector, 'Return'), 'Meal', `${getPaxName(paxIdx)} · ${desc}`, extractPrice(m));
+      });
+    }
+
+    if (Array.isArray(ssr?.specialServices)) {
+      ssr.specialServices.forEach((srv: any) => {
+        pushItem(resolveSector(srv, defaultOnwardSector), 'Service', srv.Text || srv.Code || 'Special Service', extractPrice(srv));
+      });
+    }
+
+    // 4. UAPI / State Seats (Onward + Return)
+    if (!hasTboOnwardSeat) {
+      const onwardSeats: any[] = payload?.onwardKeys?.Seats_services || payload?.Seats_services || [];
+      if (onwardSeats.length > 0) {
+        onwardSeats.forEach((s: any, idx: number) => {
+          const code = s?.SeatCode || s?.seatCode || s?.Code;
+          if (!code || String(code).toUpperCase().includes('NOSEAT')) return;
+          pushItem(resolveSector(s, defaultOnwardSector), 'Seat', `${getPaxName(idx)} · Seat ${code}`, extractPrice(s));
+        });
+      } else if (history.state?.assignedSeats) {
+        Object.entries(history.state.assignedSeats).forEach(([key, s]: [string, any]) => {
+          const code = s?.SeatCode || s?.seatCode || s?.Code;
+          if (!code || String(code).toUpperCase().includes('NOSEAT')) return;
+          const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
+          pushItem(resolveSector(s, defaultOnwardSector), 'Seat', `${getPaxName(paxIdx)} · Seat ${code}`, extractPrice(s));
+        });
+      }
+    }
+
+    if (!hasTboReturnSeat) {
+      const returnSeats: any[] = payload?.returnKeys?.Seats_services || [];
+      if (returnSeats.length > 0) {
+        returnSeats.forEach((s: any, idx: number) => {
+          const code = s?.SeatCode || s?.seatCode || s?.Code;
+          if (!code || String(code).toUpperCase().includes('NOSEAT')) return;
+          pushItem(resolveSector(s, defaultReturnSector, 'Return'), 'Seat', `${getPaxName(idx)} · Seat ${code}`, extractPrice(s));
+        });
+      } else if (history.state?.assignedReturnSeats) {
+        Object.entries(history.state.assignedReturnSeats).forEach(([key, s]: [string, any]) => {
+          const code = s?.SeatCode || s?.seatCode || s?.Code;
+          if (!code || String(code).toUpperCase().includes('NOSEAT')) return;
+          const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
+          pushItem(resolveSector(s, defaultReturnSector, 'Return'), 'Seat', `${getPaxName(paxIdx)} · Seat ${code}`, extractPrice(s));
+        });
+      }
+    }
 
     return Array.from(segMap.values());
   });
@@ -252,25 +406,63 @@ export class PaymentsComponent implements OnInit {
       }
     }
 
-    // 2. Set total payable from query param or payload breakdown
+    // 2. Set total payable & fare breakdown from state / storage / payload
+    const navPricing = history.state?.pricing;
+    let storedPricing: any = null;
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        const retRaw = sessionStorage.getItem('SEAT_MAP_RETURN_STATE');
+        if (retRaw) {
+          storedPricing = JSON.parse(retRaw)?.pricing || null;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    const effectivePricing = navPricing || storedPricing || this.bookingPayload()?.pricingBreakdown || null;
+    const addonTotal = this.paymentAddonSegments().reduce((s, seg) => s + seg.subtotal, 0);
+
     const qAmount = this.route.snapshot.queryParamMap.get('amount');
     if (qAmount && !isNaN(Number(qAmount))) {
       this.totalPayable.set(Number(qAmount));
+    } else if (effectivePricing?.grandTotal) {
+      this.totalPayable.set(Number(effectivePricing.grandTotal));
     } else if (this.bookingPayload()) {
       const payload = this.bookingPayload();
       const onwardPax = payload.onwardKeys?.Passengers || [];
-      let total = 0;
+      const returnPax = payload.returnKeys?.Passengers || [];
+      let total = addonTotal;
       onwardPax.forEach((p: any) => {
         total += (p.Fare?.BaseFare || 0) + (p.Fare?.Tax || 0);
-        if (p.SeatDynamic?.[0]?.Price) total += p.SeatDynamic[0].Price;
-        if (p.Baggage?.[0]?.Price) total += p.Baggage[0].Price;
-        if (p.MealDynamic?.[0]?.Price) total += p.MealDynamic[0].Price;
+      });
+      returnPax.forEach((p: any) => {
+        total += (p.Fare?.BaseFare || 0) + (p.Fare?.Tax || 0);
       });
       if (total > 0) {
         this.totalPayable.set(total);
-      } else if (payload.pricingBreakdown?.grandTotal) {
-        this.totalPayable.set(payload.pricingBreakdown.grandTotal);
       }
+    }
+
+    if (effectivePricing && (effectivePricing.baseFare || effectivePricing.taxes)) {
+      this.paymentBaseFare.set(Number(effectivePricing.baseFare || 0));
+      this.paymentTaxes.set(Number(effectivePricing.taxes || 0));
+    } else if (this.bookingPayload()) {
+      const payload = this.bookingPayload();
+      const onwardPax = payload.onwardKeys?.Passengers || [];
+      const returnPax = payload.returnKeys?.Passengers || [];
+      let bFare = 0;
+      let tFare = 0;
+      [...onwardPax, ...returnPax].forEach((p: any) => {
+        bFare += Number(p.Fare?.BaseFare || 0);
+        tFare += Number(p.Fare?.Tax || 0);
+      });
+      if (bFare === 0 && tFare === 0 && this.totalPayable() > addonTotal) {
+        const fareOnly = Math.max(0, this.totalPayable() - addonTotal);
+        bFare = Math.round(fareOnly * 0.78);
+        tFare = Math.max(0, fareOnly - bFare);
+      }
+      this.paymentBaseFare.set(bFare);
+      this.paymentTaxes.set(tFare);
     }
 
     // 3. Print the collected flight booking payload to browser console
@@ -643,7 +835,10 @@ export class PaymentsComponent implements OnInit {
       'FL-101';
     this.router.navigate(['/flights/passenger-details', flightId], {
       queryParams: { step: 'seats' },
-      state: { openSeatMap: true }
+      state: {
+        openSeatMap: true,
+        returnFlight: this.flightService.getSelectedReturnFlight() || null
+      }
     });
   }
 
@@ -659,14 +854,35 @@ export class PaymentsComponent implements OnInit {
       || this.traceIdInput()
       || '2319479a-77f6-4daf-a5eb-dd51f5c9b198';
 
+    const isRoundTrip = Boolean(this.bookingPayload()?.returnKeys);
+    const returnTraceId =
+      this.apiResponse()?.return?.traceId
+      || this.apiResponse()?.return?.TraceId
+      || this.apiResponse()?.data?.return?.traceId
+      || this.apiResponse()?.data?.return?.TraceId
+      || this.bookingPayload()?.returnKeys?.TraceId
+      || this.bookingPayload()?.returnKeys?.traceId
+      || this.bookingPayload()?.returnKeys?.ResultIndex
+      || this.flightService.getMakePriceReturnKeys()?.traceId
+      || '';
+
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.setItem('CURRENT_TICKET_TRACE_ID', traceId);
+      if (isRoundTrip && returnTraceId) {
+        sessionStorage.setItem('CURRENT_RETURN_TICKET_TRACE_ID', returnTraceId);
+      }
     }
 
-    this.router.navigate(['/flights/booking-final'], {
-      queryParams: { traceId },
+    const targetRoute = isRoundTrip ? '/flights/round-trip-booking-final' : '/flights/booking-final';
+
+    this.router.navigate([targetRoute], {
+      queryParams: {
+        traceId,
+        ...(isRoundTrip && returnTraceId ? { returnTraceId } : {})
+      },
       state: {
         traceId,
+        ...(isRoundTrip && returnTraceId ? { returnTraceId } : {}),
         bookingPayload: this.bookingPayload(),
         finalPriceResponse: this.apiResponse(),
         ticketResponse: this.ticketResponse()

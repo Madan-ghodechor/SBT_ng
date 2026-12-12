@@ -1,3 +1,5 @@
+@use 'variables' as *;
+
 .my-trips-container {
   max-width: 960px;
   margin: 2rem auto;
@@ -37,7 +39,7 @@
             border-radius: 4px;
 
             &.confirmed { background: #dcfce7; color: #15803d; }
-            &.completed { background: #e0f2fe; color: #0369a1; }
+            &.completed { background: $primary-light; color: $primary-dark; }
             &.cancelled { background: #fee2e2; color: #b91c1c; }
           }
         }
@@ -62,7 +64,7 @@
           cursor: pointer;
           font-size: 0.85rem;
           font-weight: 600;
-          color: #0084ff;
+          color: $primary;
 
           &:hover { background: #e2e8f0; }
         }

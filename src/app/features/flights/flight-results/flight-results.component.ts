@@ -4,9 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { FlightService } from '../services/flight.service';
+import { SnackbarService } from '../../../core/services/snackbar.service';
 import { FlightOffer, FlightSegment, TripType, AirportOption, SearchFlightsResult } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
-import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { FullscreenFlightLoaderComponent } from '../../../shared/components/fullscreen-flight-loader/fullscreen-flight-loader.component';
 import {
   SearchAutocompleteComponent,
@@ -14,6 +14,7 @@ import {
 } from '../../../shared/components/search-autocomplete/search-autocomplete.component';
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
 import { ClickOutsideDirective } from '../../../shared/directives/click-outside.directive';
+import { FlightResultCardComponent } from '../components/flight-result-card/flight-result-card.component';
 
 export type TimeSlot = 'before6am' | '6amTo12pm' | '12pmTo6pm' | 'after6pm';
 export type SortOptionKey = 'CHEAPEST' | 'NON_STOP' | 'FASTEST' | 'EARLY_DEP' | 'LATE_DEP';
@@ -39,11 +40,11 @@ export interface AppliedSearchState {
     CommonModule,
     FormsModule,
     CurrencyFormatPipe,
-    DurationPipe,
     FullscreenFlightLoaderComponent,
     SearchAutocompleteComponent,
     DatePickerComponent,
-    ClickOutsideDirective
+    ClickOutsideDirective,
+    FlightResultCardComponent
   ],
   templateUrl: './flight-results.component.html',
   styleUrl: './flight-results.component.scss'
@@ -52,6 +53,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
+  private readonly snackbar = inject(SnackbarService);
 
   readonly todayIso = new Date().toISOString().split('T')[0];
 
@@ -187,7 +189,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   });
 
   readonly tripTypeDisplay = computed(() => {
-    return this.isRoundTrip() ? 'Round Trip' : 'One Way';
+    return this.tripType() === 'ROUND_TRIP' ? 'Round Trip' : 'One Way';
   });
 
   // Active Dropdowns
@@ -209,6 +211,8 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly allReturnFlights = signal<FlightOffer[]>([]);
   readonly selectedOnwardFlight = signal<FlightOffer | null>(null);
   readonly selectedReturnFlight = signal<FlightOffer | null>(null);
+  readonly selectedOnwardTier = signal<any | null>(null);
+  readonly selectedReturnTier = signal<any | null>(null);
   readonly isLoading = signal<boolean>(false);
 
   // Filters
@@ -468,28 +472,51 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     return list;
   });
 
-  // Active selections for round trip combinations
+  // Active selections for round trip combinations (no auto-selection)
   readonly activeSelectedOnward = computed<FlightOffer | null>(() => {
     const sel = this.selectedOnwardFlight();
     const list = this.filteredFlights();
-    if (!list.length) return null;
-    if (sel && list.some((f) => f.id === sel.id)) return sel;
-    return list[0];
+    if (!sel || !list.length) return null;
+    return list.some((f) => f.id === sel.id) ? sel : null;
   });
 
   readonly activeSelectedReturn = computed<FlightOffer | null>(() => {
     const sel = this.selectedReturnFlight();
     const list = this.filteredReturnFlights();
-    if (!list.length) return null;
-    if (sel && list.some((f) => f.id === sel.id)) return sel;
-    return list[0];
+    if (!sel || !list.length) return null;
+    return list.some((f) => f.id === sel.id) ? sel : null;
   });
 
   readonly totalRoundTripPrice = computed<number>(() => {
-    const on = this.activeSelectedOnward()?.price.total || 0;
-    const ret = this.activeSelectedReturn()?.price.total || 0;
-    return on + ret;
+    const on = this.selectedOnwardTier()?.totalPrice ?? this.activeSelectedOnward()?.price?.total ?? 0;
+    const ret = this.selectedReturnTier()?.totalPrice ?? this.activeSelectedReturn()?.price?.total ?? 0;
+    return Number(on) + Number(ret);
   });
+
+  readonly activeDisplayedFlights = computed<FlightOffer[]>(() => {
+    if (!this.isRoundTrip() || this.roundTripMobileTab() === 'departure') {
+      return this.filteredFlights();
+    }
+    return this.filteredReturnFlights();
+  });
+
+  isFlightSelectedForActiveLeg(flight: FlightOffer): boolean {
+    if (!this.isRoundTrip()) return false;
+    if (this.roundTripMobileTab() === 'departure') {
+      return this.activeSelectedOnward()?.id === flight.id;
+    }
+    return this.activeSelectedReturn()?.id === flight.id;
+  }
+
+  selectFlightForActiveLeg(flight: FlightOffer, event?: Event): void {
+    if (event) event.stopPropagation();
+    if (!this.isRoundTrip()) return;
+    if (this.roundTripMobileTab() === 'departure') {
+      this.selectOnwardFlight(flight);
+    } else {
+      this.selectReturnFlight(flight);
+    }
+  }
 
   // -------------------------------------------------------------
   // LIFECYCLE
@@ -680,12 +707,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
 
         if (this.isRoundTrip()) {
-          const firstOn = this.filteredFlights()[0] || null;
-          const firstRet = this.filteredReturnFlights()[0] || null;
-          this.selectedOnwardFlight.set(firstOn);
-          this.selectedReturnFlight.set(firstRet);
-          if (firstOn) this.flightService.selectedFlight.set(firstOn);
-          if (firstRet) this.flightService.selectedReturnFlight.set(firstRet);
+          this.selectedOnwardFlight.set(null);
+          this.selectedReturnFlight.set(null);
+          this.selectedOnwardTier.set(null);
+          this.selectedReturnTier.set(null);
         }
 
         this.isLoading.set(false);
@@ -739,6 +764,11 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.fetchPricesForFlight(flight);
+  }
+
+  fetchPricesForFlight(flight: FlightOffer): void {
+    const flightId = flight.id;
     this.priceLoadingFlightIds.update((map) => ({ ...map, [flightId]: true }));
     this.flightService.fetchFlightPriceDetails(flight).subscribe({
       next: (response) => {
@@ -800,9 +830,70 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     }));
   }
 
-  selectFareTierAndBook(flight: FlightOffer, tier: any, event?: Event): void {
+  selectFareTierAndBook(
+    flight: FlightOffer,
+    tier: any,
+    event?: Event,
+    sector: 'onward' | 'return' = 'onward'
+  ): void {
     if (event) {
       event.stopPropagation();
+    }
+
+    if (this.isRoundTrip()) {
+      const tierTotal = Number(tier?.totalPrice) || flight.price.total;
+      const tierBase = Number(tier?.baseFare) || flight.price.basePrice || Math.round(tierTotal * 0.8);
+      const tierTaxes = Number(tier?.taxes) || flight.price.taxes || (tierTotal - tierBase);
+      const updatedFlight: FlightOffer = {
+        ...flight,
+        fareClass: tier?.fareClass || flight.fareClass || 'Regular',
+        source_type: tier?.source || flight.source_type,
+        price: {
+          basePrice: tierBase,
+          taxes: tierTaxes,
+          total: tierTotal,
+          currency: tier?.currency || flight.price.currency || 'INR'
+        }
+      };
+
+      if (sector === 'onward') {
+        this.selectedOnwardFlight.set(updatedFlight);
+        this.selectedOnwardTier.set(tier);
+        this.flightService.selectedFlight.set(updatedFlight);
+      } else {
+        this.selectedReturnFlight.set(updatedFlight);
+        this.selectedReturnTier.set(tier);
+        this.flightService.selectedReturnFlight.set(updatedFlight);
+      }
+
+      // Close View Prices drawer for this flight after picking a fare tier
+      this.openPriceFlightIds.update((map) => {
+        const next = { ...map };
+        delete next[flight.id];
+        return next;
+      });
+
+      const on = this.activeSelectedOnward();
+      const ret = this.activeSelectedReturn();
+      const tierOn = this.selectedOnwardTier();
+      const tierRet = this.selectedReturnTier();
+
+      if (!on || !tierOn || !ret || !tierRet) {
+        const nextLeg = sector === 'onward' ? 'return' : 'departure';
+        this.setRoundTripMobileTab(nextLeg);
+        this.snackbar.action(
+          sector === 'onward' ? 'Departure fare added' : 'Return fare added',
+          sector === 'onward'
+            ? 'Now select a Return fare from View Prices'
+            : 'Now select a Departure fare from View Prices'
+        );
+      } else {
+        this.snackbar.action(
+          'Round-trip fares ready',
+          'Click CONTINUE at the bottom to proceed'
+        );
+      }
+      return;
     }
 
     const priceData = this.flightPricesData()[flight.id];
@@ -972,12 +1063,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
 
         if (this.isRoundTrip()) {
-          const firstOn = this.filteredFlights()[0] || null;
-          const firstRet = this.filteredReturnFlights()[0] || null;
-          this.selectedOnwardFlight.set(firstOn);
-          this.selectedReturnFlight.set(firstRet);
-          if (firstOn) this.flightService.selectedFlight.set(firstOn);
-          if (firstRet) this.flightService.selectedReturnFlight.set(firstRet);
+          this.selectedOnwardFlight.set(null);
+          this.selectedReturnFlight.set(null);
+          this.selectedOnwardTier.set(null);
+          this.selectedReturnTier.set(null);
         }
 
         this.isLoadedFromState.set(false);
@@ -1017,14 +1106,23 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   bookCombo(onward?: FlightOffer | null, ret?: FlightOffer | null): void {
     const on = onward || this.activeSelectedOnward();
     const r = ret || this.activeSelectedReturn();
+    if (this.isRoundTrip() && (!on || !r)) {
+      this.setRoundTripMobileTab(!on ? 'departure' : 'return');
+      this.snackbar.show({
+        tone: 'warning',
+        message: !on ? 'Select a Departure fare first' : 'Select a Return fare first',
+        annotation: 'Open View Prices and click ADD'
+      });
+      return;
+    }
     if (!on) return;
 
     const priceDataOn = this.flightPricesData()[on.id];
     const passengerDetails = priceDataOn?.passengerDetails || this.flightService.currentPassengerDetails();
-    const tierOn = priceDataOn?.fareTiers?.[0];
+    const tierOn = this.selectedOnwardTier() || priceDataOn?.fareTiers?.[0];
 
     const priceDataRet = r ? this.flightPricesData()[r.id] : undefined;
-    const tierRet = priceDataRet?.fareTiers?.[0];
+    const tierRet = this.selectedReturnTier() || priceDataRet?.fareTiers?.[0];
 
     const ssrPayload = this.flightService.createSsrPayload(
       on,
@@ -1032,7 +1130,8 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       passengerDetails,
       r || undefined,
       tierRet,
-      priceDataOn
+      priceDataOn,
+      priceDataRet
     );
 
     const bookedOnward: FlightOffer = {
@@ -1067,17 +1166,33 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     }
 
     if (r) {
-      this.flightService.selectedReturnFlight.set(r);
-      this.openFlightDetailsInNewTab(on.id, {
+      const bookedReturn: FlightOffer = {
+        ...r,
+        fareClass: tierRet?.fareClass || r.fareClass || 'Regular',
+        source_type: ssrPayload.returnKeys?.source_type || tierRet?.source || r.source_type,
+        isLCC: ssrPayload.returnKeys?.isLCC ?? r.isLCC,
+        traceOption: ssrPayload.returnKeys?.key,
+        trace_option: ssrPayload.returnKeys?.key,
+        tracePrice: ssrPayload.returnKeys?.traceId,
+        trace_price: ssrPayload.returnKeys?.traceId,
+        price: { ...r.price }
+      };
+      this.flightService.setSelectedReturnFlight(bookedReturn);
+      this.openRoundTripDetailsInNewTab(on.id, {
         fareClass: bookedOnward.fareClass,
-        price: bookedOnward.price.total + r.price.total,
+        price: bookedOnward.price.total + bookedReturn.price.total,
+        returnPrice: bookedReturn.price.total,
         source: bookedOnward.source_type,
-        returnFlightId: r.id,
+        returnFlightId: bookedReturn.id,
         key: ssrPayload.onwardKeys.key,
         traceId: ssrPayload.onwardKeys.traceId,
         isLCC: ssrPayload.onwardKeys.isLCC,
         returnKey: ssrPayload.returnKeys?.key || undefined,
         returnTraceId: ssrPayload.returnKeys?.traceId || undefined,
+        returnSource: ssrPayload.returnKeys?.source_type || bookedReturn.source_type,
+        returnIsLCC: ssrPayload.returnKeys?.isLCC,
+        returnOrigin: ssrPayload.returnKeys?.origin,
+        returnDest: ssrPayload.returnKeys?.destination,
         passengerKey: ssrPayload.passengerDetails?.[0]?.Key || undefined,
         origin: this.origin()?.code || on.segments[0]?.departureAirport?.code || 'DEL',
         dest: this.destination()?.code || on.segments[on.segments.length - 1]?.arrivalAirport?.code || 'BOM',
@@ -1119,7 +1234,26 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   ): void {
     const urlTree = this.router.createUrlTree(['/flights/details', flightId], { queryParams });
     const url = this.router.serializeUrl(urlTree);
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const win = window.open(url, '_blank');
+    if (win) {
+      win.opener = null;
+    } else {
+      this.router.navigate(['/flights/details', flightId], { queryParams });
+    }
+  }
+
+  private openRoundTripDetailsInNewTab(
+    flightId: string,
+    queryParams: Record<string, string | number | boolean | undefined>
+  ): void {
+    const urlTree = this.router.createUrlTree(['/flights/round-trip-details', flightId], { queryParams });
+    const url = this.router.serializeUrl(urlTree);
+    const win = window.open(url, '_blank');
+    if (win) {
+      win.opener = null;
+    } else {
+      this.router.navigate(['/flights/round-trip-details', flightId], { queryParams });
+    }
   }
 
   setOnwardSortBy(sort: SortOptionKey): void {

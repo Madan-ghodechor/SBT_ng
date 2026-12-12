@@ -11,13 +11,20 @@ $primary-dark: var(--color-primary-dark);
 $primary-light: var(--color-primary-light);
 $primary-subtle: var(--color-primary-subtle);
 $primary-gradient: var(--primary-gradient);
+$primary-soft-gradient: var(--primary-soft-gradient);
+$primary-border: var(--color-primary-border);
+$primary-active-sub: var(--color-primary-active-sub);
 $accent: var(--color-accent);
+$color-return: var(--color-return);
+$snackbar-bg: var(--snackbar-bg);
+$snackbar-gradient: var(--snackbar-gradient);
 
 // 2. Backgrounds & Surfaces
 $bg-main: var(--bg-main);
 $bg-card: var(--bg-card);
 $bg-card-hover: var(--bg-card-hover);
 $bg-subtle: var(--bg-subtle);
+$bg-tabs: var(--bg-tabs);
 $bg-active: var(--bg-active);
 $bg-hero-start: var(--bg-hero-start);
 $bg-hero-end: var(--bg-hero-end);
@@ -29,6 +36,8 @@ $text-title: var(--text-title);
 $text-sub: var(--text-sub);
 $text-muted: var(--text-muted);
 $text-light: var(--text-light);
+$bg-tooltip: var(--bg-tooltip);
+$text-tooltip: var(--text-tooltip);
 $text-white: #ffffff;
 $font-family: var(--font-family-base);
 

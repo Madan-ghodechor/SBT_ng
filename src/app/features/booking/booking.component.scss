@@ -1,3 +1,5 @@
+@use 'variables' as *;
+
 .booking-page-container {
   max-width: 1200px;
   margin: 1.5rem auto 3rem;
@@ -58,13 +60,13 @@
       }
 
       &.next {
-        background: linear-gradient(93deg, #0084ff, #0056b3);
-        color: #ffffff;
-        border: 1px solid #0056b3;
+        background: $primary-gradient;
+        color: $text-white;
+        border: 1px solid $primary-dark;
 
         &:hover:not(:disabled) {
-          background: linear-gradient(93deg, #0077e6, #004494);
-          box-shadow: 0 4px 12px rgba(0, 132, 255, 0.3);
+          background: $primary-gradient;
+          box-shadow: $shadow-hover;
         }
       }
 
@@ -130,9 +132,9 @@
 
         &.active {
           .step-num {
-            background: #0084ff;
-            color: #ffffff;
-            box-shadow: 0 0 0 3px rgba(0, 132, 255, 0.2);
+            background: $primary;
+            color: $text-white;
+            box-shadow: 0 0 0 3px color-mix(in srgb, #{$primary} 20%, transparent);
           }
           .step-label {
             color: #0f172a;
@@ -147,7 +149,7 @@
         background: #e2e8f0;
 
         &.active {
-          background: #0084ff;
+          background: $primary;
         }
       }
     }

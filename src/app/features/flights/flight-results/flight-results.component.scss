@@ -16,6 +16,110 @@
     margin: 0 auto;
     padding: 0 1rem;
   }
+
+  .round-trip-leg-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+
+    @media (max-width: 640px) {
+      grid-template-columns: 1fr;
+    }
+
+    .rt-leg-tab {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      border: 1.5px solid #e2e8f0;
+      background: #ffffff;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.18s ease;
+
+      .leg-step-badge {
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 0.78rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .leg-tab-info {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        gap: 0.15rem;
+
+        strong {
+          font-size: 0.88rem;
+          color: #0f172a;
+        }
+
+        small {
+          font-size: 0.75rem;
+          color: #64748b;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+
+      &.active {
+        border-color: $primary;
+        background: $primary-subtle;
+        box-shadow: 0 4px 12px color-mix(in srgb, #{$primary} 12%, transparent);
+
+        .leg-step-badge {
+          background: $primary;
+          color: #ffffff;
+        }
+
+        .leg-tab-info strong {
+          color: $primary-dark;
+        }
+      }
+    }
+  }
+
+  .mmt-flight-card.rt-selected {
+    border-color: $primary;
+    box-shadow: 0 4px 14px color-mix(in srgb, #{$primary} 14%, transparent);
+  }
+
+  .card-cta-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .btn-rt-select {
+    padding: 0.48rem 0.85rem;
+    border-radius: 7px;
+    border: 1.5px solid $primary;
+    background: #ffffff;
+    color: $primary;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &.selected {
+      background: #10b981;
+      border-color: #10b981;
+      color: #ffffff;
+    }
+  }
 }
 
 // =============================================================================
@@ -81,7 +185,7 @@
 
           &.open {
             transform: rotate(180deg);
-            color: #0084ff;
+            color: $primary;
           }
         }
       }
@@ -104,12 +208,12 @@
       justify-content: center;
 
       &:hover {
-        border-color: #0084ff;
+        border-color: $primary;
       }
 
       &.active-tile {
-        border-color: #0084ff;
-        box-shadow: 0 0 0 1px #0084ff;
+        border-color: $primary;
+        box-shadow: 0 0 0 1px $primary;
       }
 
       .tile-label {
@@ -167,7 +271,7 @@
         width: 26px;
         height: 26px;
         background: transparent;
-        color: #0084ff;
+        color: $primary;
         border: none;
         display: flex;
         align-items: center;
@@ -177,7 +281,7 @@
 
         &:hover {
           transform: scale(1.18);
-          color: #0066cc;
+          color: $primary-dark;
         }
 
         .swap-icon {
@@ -201,13 +305,13 @@
       position: relative;
 
       &:hover {
-        border-color: #0084ff;
+        border-color: $primary;
       }
 
       &.active-date-tile,
       &.is-open {
-        border-color: #0084ff;
-        box-shadow: 0 0 0 1px #0084ff;
+        border-color: $primary;
+        box-shadow: 0 0 0 1px $primary;
         z-index: 250 !important;
       }
 
@@ -402,15 +506,15 @@
 
         // When modifications exist and search is enabled
         &:not([disabled]):not(.btn-disabled) {
-          background: linear-gradient(93deg, #53b2fe, #065af3);
+          background: $primary-gradient;
           color: #ffffff;
           cursor: pointer;
           opacity: 1;
-          box-shadow: 0 4px 14px rgba(6, 90, 243, 0.35);
+          box-shadow: $shadow-hover;
 
           &:hover {
-            background: linear-gradient(93deg, #41a5fc, #054ecc);
-            box-shadow: 0 6px 18px rgba(6, 90, 243, 0.45);
+            background: $primary-gradient;
+            box-shadow: $shadow-hover;
             transform: translateY(-1px);
           }
 
@@ -473,14 +577,14 @@
         }
 
         &.active {
-          background: #eff6ff;
-          color: #0084ff;
+          background: $primary-light;
+          color: $primary;
           font-weight: 700;
         }
 
         .check-icon {
           font-size: 13px;
-          color: #0084ff;
+          color: $primary;
           font-weight: 700;
         }
       }
@@ -527,14 +631,14 @@
         }
 
         &.active {
-          background: #eff6ff;
-          color: #0084ff;
+          background: $primary-light;
+          color: $primary;
           font-weight: 700;
         }
 
         .check-icon {
           font-size: 13px;
-          color: #0084ff;
+          color: $primary;
           font-weight: 700;
         }
       }
@@ -608,9 +712,9 @@
           transition: all $transition-fast;
 
           &:hover:not(:disabled) {
-            background: #0084ff;
+            background: $primary;
             color: #ffffff;
-            border-color: #0084ff;
+            border-color: $primary;
           }
 
           &:disabled {
@@ -652,14 +756,14 @@
           transition: all $transition-fast;
 
           &:hover {
-            border-color: #0084ff;
-            color: #0084ff;
+            border-color: $primary;
+            color: $primary;
           }
 
           &.active {
-            background: #e6f3ff;
-            border-color: #0084ff;
-            color: #0084ff;
+            background: $primary-light;
+            border-color: $primary;
+            color: $primary;
             font-weight: 700;
           }
         }
@@ -674,7 +778,7 @@
       .btn-apply-travellers {
         width: 100%;
         padding: 7px;
-        background: #0084ff;
+        background: $primary;
         color: #ffffff;
         border: none;
         border-radius: 6px;
@@ -684,7 +788,7 @@
         transition: background $transition-fast;
 
         &:hover {
-          background: #0066cc;
+          background: $primary-dark;
         }
       }
     }
@@ -737,13 +841,13 @@
         }
 
         &.selected {
-          background: #e6f3ff;
-          border-color: #0084ff;
-          color: #0084ff;
+          background: $primary-light;
+          border-color: $primary;
+          color: $primary;
           font-weight: 700;
 
           .fare-dot {
-            background: #0084ff;
+            background: $primary;
           }
         }
       }
@@ -802,7 +906,7 @@
     .btn-clear-all {
       background: none;
       border: none;
-      color: #0084ff;
+      color: $primary;
       font-size: 10.5px;
       font-weight: 600;
       cursor: pointer;
@@ -880,8 +984,8 @@
         }
 
         input:checked ~ .checkmark {
-          background: #0084ff;
-          border-color: #0084ff;
+          background: $primary;
+          border-color: $primary;
 
           &::after {
             display: block;
@@ -900,7 +1004,7 @@
         }
 
         &:hover .checkmark {
-          border-color: #0084ff;
+          border-color: $primary;
         }
 
         // Airline logo & fallback badge
@@ -996,17 +1100,17 @@
         }
 
         &:hover {
-          border-color: #0084ff;
-          background: #f0f7ff;
+          border-color: $primary;
+          background: $primary-subtle;
         }
 
         &.active {
-          border-color: #0084ff;
-          background: #e6f3ff;
-          box-shadow: 0 0 0 1px #0084ff;
+          border-color: $primary;
+          background: $primary-light;
+          box-shadow: 0 0 0 1px $primary;
 
           .slot-title {
-            color: #0084ff;
+            color: $primary;
           }
         }
       }
@@ -1026,13 +1130,13 @@
 
         .slider-current {
           font-weight: 800;
-          color: #0084ff;
+          color: $primary;
         }
       }
 
       .range-slider {
         width: 100%;
-        accent-color: #0084ff;
+        accent-color: $primary;
         cursor: pointer;
       }
     }
@@ -1088,7 +1192,7 @@
         font-weight: 600;
 
         strong {
-          color: #0084ff;
+          color: $primary;
           font-weight: 700;
         }
       }
@@ -1179,20 +1283,20 @@
         background: #f8fafc;
 
         .tab-title {
-          color: #0084ff;
+          color: $primary;
         }
       }
 
       &.active {
-        background: #f0f7ff;
-        border-bottom: 3px solid #0084ff;
+        background: $primary-subtle;
+        border-bottom: 3px solid $primary;
 
         .tab-title {
-          color: #0084ff;
+          color: $primary;
         }
 
         .tab-sub {
-          color: #0084ff;
+          color: $primary;
           font-weight: 700;
         }
       }
@@ -1227,7 +1331,7 @@
     }
 
     .btn-reset-filters {
-      background: #0084ff;
+      background: $primary;
       color: #ffffff;
       border: none;
       padding: 8px 18px;
@@ -1263,7 +1367,7 @@
   }
 
   &.drawer-open {
-    border-color: #93c5fd;
+    border-color: $primary-border;
   }
 
   // Top Card Row Grid
@@ -1565,7 +1669,7 @@
       }
 
       .btn-book-flight {
-        background: linear-gradient(93deg, #53b2fe, #065af3);
+        background: $primary-gradient;
         color: #ffffff;
         padding: 7px 18px;
         border-radius: 20px;
@@ -1573,7 +1677,7 @@
         font-size: 13px;
         font-weight: 800;
         letter-spacing: 0.5px;
-        box-shadow: 0 2px 10px rgba(6, 90, 243, 0.35);
+        box-shadow: $shadow-hover;
         transition: all $transition-fast;
         cursor: pointer;
         border: none;
@@ -1588,7 +1692,7 @@
 
         &:hover {
           transform: translateY(-1px);
-          box-shadow: 0 4px 14px rgba(6, 90, 243, 0.48);
+          box-shadow: $shadow-hover;
           filter: brightness(1.05);
         }
 
@@ -1621,7 +1725,7 @@
       .btn-toggle-details {
         background: none;
         border: none;
-        color: #0084ff;
+        color: $primary;
         font-weight: 700;
         font-size: 12px;
         cursor: pointer;
@@ -1678,14 +1782,14 @@
       align-items: center;
       gap: 12px;
       padding: 0.75rem 1.25rem;
-      background: #eff6ff;
-      border-bottom: 1px solid #bfdbfe;
+      background: $primary-light;
+      border-bottom: 1px solid $primary-border;
 
       .mini-spinner {
         width: 18px;
         height: 18px;
-        border: 2.5px solid #bfdbfe;
-        border-top-color: #0084ff;
+        border: 2.5px solid $primary-border;
+        border-top-color: $primary;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
         flex-shrink: 0;
@@ -1697,12 +1801,12 @@
 
         strong {
           font-size: 11.5px;
-          color: #1e3a8a;
+          color: $primary-active-sub;
         }
 
         small {
           font-size: 10px;
-          color: #3b82f6;
+          color: $primary;
         }
       }
     }
@@ -1724,12 +1828,12 @@
         transition: all $transition-fast;
 
         &:hover {
-          color: #0084ff;
+          color: $primary;
         }
 
         &.active {
-          color: #0084ff;
-          border-bottom-color: #0084ff;
+          color: $primary;
+          border-bottom-color: $primary;
           background: #ffffff;
         }
       }
@@ -1846,7 +1950,7 @@
               .time {
                 font-size: 18px;
                 font-weight: 900;
-                color: #0084ff;
+                color: $primary;
                 margin: 2px 0;
               }
 
@@ -2108,8 +2212,8 @@
             border-bottom: 1px dashed #e2e8f0;
 
             .fare-class-tag {
-              background: #dbeafe;
-              color: #1e40af;
+              background: $primary-light;
+              color: $primary-active-sub;
               font-weight: 700;
               font-size: 11px;
               padding: 2px 8px;
@@ -2125,7 +2229,7 @@
             color: #0f172a;
 
             .total-amount {
-              color: #0084ff;
+              color: $primary;
               font-size: 16px;
             }
           }
@@ -2139,7 +2243,7 @@
   // =============================================================================
   .view-prices-collapsible-card {
     background: #f8fafc;
-    border-top: 2px solid #0084ff;
+    border-top: 2px solid $primary;
     padding: 1rem 1.25rem;
     animation: drawerSlideDown 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -2177,7 +2281,7 @@
             margin-top: 1px;
 
             strong {
-              color: #0084ff;
+              color: $primary;
             }
           }
         }
@@ -2284,7 +2388,7 @@
         width: 24px;
         height: 24px;
         border: 3px solid #e2e8f0;
-        border-top-color: #0084ff;
+        border-top-color: $primary;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
         flex-shrink: 0;
@@ -2421,12 +2525,12 @@
         }
 
         &.featured {
-          border-color: #0084ff;
-          box-shadow: 0 4px 14px rgba(0, 132, 255, 0.14);
-          background: #fafcff;
+          border-color: $primary;
+          box-shadow: 0 4px 14px color-mix(in srgb, #{$primary} 14%, transparent);
+          background: $primary-subtle;
 
           .tier-badge {
-            background: #0084ff;
+            background: $primary;
             color: #ffffff;
           }
         }
@@ -2509,7 +2613,7 @@
         .btn-select-tier {
           margin-top: 6px;
           width: 100%;
-          background: linear-gradient(93deg, #53b2fe, #065af3);
+          background: $primary-gradient;
           color: #ffffff;
           border: none;
           border-radius: 6px;
@@ -2517,13 +2621,13 @@
           font-size: 11.5px;
           font-weight: 800;
           letter-spacing: 0.5px;
-          box-shadow: 0 2px 8px rgba(6, 90, 243, 0.3);
+          box-shadow: 0 2px 8px color-mix(in srgb, #{$primary-dark} 30%, transparent);
           cursor: pointer;
           transition: all 0.2s ease;
 
           &:hover {
             transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(6, 90, 243, 0.45);
+            box-shadow: $shadow-hover;
             filter: brightness(1.05);
           }
         }
@@ -2558,7 +2662,7 @@
           font-weight: 800;
 
           &.highlight {
-            color: #0084ff;
+            color: $primary;
             font-size: 13px;
           }
         }
@@ -2818,16 +2922,16 @@
     }
 
     &.active {
-      border-color: #0084ff;
-      background: #f0f7ff;
+      border-color: $primary;
+      background: $primary-subtle;
 
       .step-num {
-        background: #0084ff;
+        background: $primary;
         color: #ffffff;
       }
 
       strong {
-        color: #0084ff;
+        color: $primary;
       }
     }
   }
@@ -2957,10 +3061,10 @@
           }
 
           &.active {
-            background: #0084ff;
+            background: $primary;
             color: #ffffff;
-            border-color: #0084ff;
-            box-shadow: 0 2px 6px rgba(0, 132, 255, 0.25);
+            border-color: $primary;
+            box-shadow: 0 2px 6px color-mix(in srgb, #{$primary} 25%, transparent);
           }
 
           &.filter-pill.active {
@@ -3002,9 +3106,9 @@
     }
 
     &.selected {
-      border-color: #0084ff;
-      background: #f8fbff;
-      box-shadow: 0 4px 16px rgba(0, 132, 255, 0.12);
+      border-color: $primary;
+      background: $primary-subtle;
+      box-shadow: 0 4px 16px color-mix(in srgb, #{$primary} 12%, transparent);
     }
 
     .split-card-top {
@@ -3029,13 +3133,13 @@
           transition: all 0.15s ease;
 
           &.checked {
-            border-color: #0084ff;
+            border-color: $primary;
 
             .inner-dot {
               width: 8px;
               height: 8px;
               border-radius: 50%;
-              background: #0084ff;
+              background: $primary;
             }
           }
         }
@@ -3153,9 +3257,9 @@
         }
 
         .btn-select-leg {
-          border: 1.5px solid #0084ff;
+          border: 1.5px solid $primary;
           background: #ffffff;
-          color: #0084ff;
+          color: $primary;
           font-weight: 800;
           font-size: 10.5px;
           border-radius: 20px;
@@ -3165,15 +3269,15 @@
           white-space: nowrap;
 
           &:hover {
-            background: #0084ff;
+            background: $primary;
             color: #ffffff;
           }
 
           &.selected {
-            background: #0084ff;
+            background: $primary;
             color: #ffffff;
-            border-color: #0084ff;
-            box-shadow: 0 2px 8px rgba(0, 132, 255, 0.3);
+            border-color: $primary;
+            box-shadow: 0 2px 8px color-mix(in srgb, #{$primary} 30%, transparent);
           }
         }
       }
@@ -3289,9 +3393,9 @@
       }
 
       .btn-view-split-prices {
-        background: #f0f7ff;
-        border: 1px solid #bae0ff;
-        color: #0084ff;
+        background: $primary-subtle;
+        border: 1px solid $primary-border;
+        color: $primary;
         font-size: 11px;
         font-weight: 700;
         padding: 2px 8px;
@@ -3301,13 +3405,13 @@
 
         &:hover {
           background: #e0f2fe;
-          border-color: #0084ff;
+          border-color: $primary;
         }
 
         &.active {
-          background: #0084ff;
+          background: $primary;
           color: #ffffff;
-          border-color: #0084ff;
+          border-color: $primary;
         }
       }
 
@@ -3316,7 +3420,7 @@
         border: none;
         font-size: 11px;
         font-weight: 700;
-        color: #0084ff;
+        color: $primary;
         cursor: pointer;
         padding: 2px 4px;
 
@@ -3348,9 +3452,9 @@
           color: #475569;
 
           &.active {
-            background: #0084ff;
+            background: $primary;
             color: #ffffff;
-            border-color: #0084ff;
+            border-color: $primary;
           }
         }
       }
@@ -3371,8 +3475,8 @@
       margin-top: 0.65rem;
       padding: 0.65rem 0.75rem;
       background: #f8fafc;
-      border: 1px solid #bae0ff;
-      border-top: 2px solid #0084ff;
+      border: 1px solid $primary-border;
+      border-top: 2px solid $primary;
       border-radius: 6px;
       animation: drawerSlideDown 0.2s ease-out;
 
@@ -3461,7 +3565,7 @@
           width: 14px;
           height: 14px;
           border: 2px solid #e2e8f0;
-          border-top-color: #0084ff;
+          border-top-color: $primary;
           border-radius: 50%;
           animation: spin 0.8s linear infinite;
         }
@@ -3536,7 +3640,7 @@
           transition: border-color 0.15s ease;
 
           &:hover {
-            border-color: #0084ff;
+            border-color: $primary;
           }
 
           .tier-info {
@@ -3576,7 +3680,7 @@
             .tier-cost {
               font-size: 12px;
               font-weight: 800;
-              color: #0084ff;
+              color: $primary;
             }
           }
 
@@ -3589,7 +3693,7 @@
 
           .btn-select-sm {
             align-self: flex-end;
-            background: linear-gradient(93deg, #53b2fe, #065af3);
+            background: $primary-gradient;
             color: #ffffff;
             border: none;
             border-radius: 4px;
@@ -3597,12 +3701,12 @@
             font-size: 10px;
             font-weight: 800;
             cursor: pointer;
-            box-shadow: 0 2px 6px rgba(6, 90, 243, 0.25);
+            box-shadow: 0 2px 6px color-mix(in srgb, #{$primary-dark} 25%, transparent);
             transition: all 0.15s ease;
 
             &:hover {
               filter: brightness(1.06);
-              box-shadow: 0 3px 8px rgba(6, 90, 243, 0.38);
+              box-shadow: $shadow-hover;
             }
           }
         }
@@ -3623,7 +3727,7 @@
           padding: 0;
 
           &:hover {
-            color: #0084ff;
+            color: $primary;
             text-decoration: underline;
           }
         }
@@ -3801,7 +3905,7 @@
       .combo-total-amount {
         font-size: 22px;
         font-weight: 900;
-        color: #0084ff;
+        color: $primary;
         line-height: 1.1;
       }
 
@@ -3812,7 +3916,7 @@
     }
 
     .btn-book-combo {
-      background: linear-gradient(93deg, #53b2fe, #065af3);
+      background: $primary-gradient;
       color: #ffffff;
       border: none;
       padding: 0.75rem 1.85rem;
@@ -3820,13 +3924,13 @@
       font-weight: 900;
       border-radius: 30px;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(6, 90, 243, 0.35);
+      box-shadow: $shadow-hover;
       transition: all 0.2s ease;
       letter-spacing: 0.5px;
 
       &:hover {
         transform: translateY(-1px);
-        box-shadow: 0 6px 18px rgba(6, 90, 243, 0.48);
+        box-shadow: $shadow-hover;
         filter: brightness(1.05);
       }
     }

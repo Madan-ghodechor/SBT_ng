@@ -22,6 +22,11 @@ export const FLIGHTS_ROUTES: Routes = [
     component: FlightDetailsComponent
   },
   {
+    path: 'round-trip-details/:id',
+    loadComponent: () =>
+      import('./round-trip-details/round-trip-details.component').then((m) => m.RoundTripDetailsComponent)
+  },
+  {
     path: 'passenger-details/:id',
     component: PassengerDetailsComponent
   },
@@ -34,6 +39,16 @@ export const FLIGHTS_ROUTES: Routes = [
     path: 'booking-final/:traceId',
     loadComponent: () =>
       import('./booking-final/booking-final.component').then((m) => m.BookingFinalComponent)
+  },
+  {
+    path: 'round-trip-booking-final',
+    loadComponent: () =>
+      import('./round-trip-booking-final/round-trip-booking-final.component').then((m) => m.RoundTripBookingFinalComponent)
+  },
+  {
+    path: 'round-trip-booking-final/:traceId',
+    loadComponent: () =>
+      import('./round-trip-booking-final/round-trip-booking-final.component').then((m) => m.RoundTripBookingFinalComponent)
   },
   {
     path: 'booking-confirmation',

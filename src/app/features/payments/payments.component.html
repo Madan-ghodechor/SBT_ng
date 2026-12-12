@@ -191,14 +191,15 @@
     <!-- Right: Shared Booking & Fare Summary Card with Timer -->
     <div class="payment-sidebar-stack">
       <app-fare-summary-sidebar
-        title="Booking Summary"
+        title="Fare Summary"
         [badgeText]="paymentBadgeText()"
-        [flightInfo]="paymentFlightInfo()"
-        [travellersSummary]="paymentTravellersSummary()"
+        baseFareLabel="Base Fare"
+        [baseFare]="paymentBaseFare()"
+        [taxes]="paymentTaxes()"
         [addonSegments]="paymentAddonSegments()"
-        [showFareBreakdown]="false"
-        totalLabel="Total Amount Payable"
-        totalSub="Includes all taxes, fees & selected add-ons"
+        [showFareBreakdown]="true"
+        totalLabel="Grand Total"
+        totalSub="All taxes & fees included"
         [grandTotal]="totalPayable()"
       />
     </div>

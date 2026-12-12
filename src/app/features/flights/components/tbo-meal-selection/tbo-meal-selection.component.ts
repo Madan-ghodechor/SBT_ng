@@ -1,7 +1,8 @@
-import { Component, input, model, signal, computed, output } from '@angular/core';
+import { Component, input, model, signal, computed, output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CurrencyFormatPipe } from '../../../../shared/pipes/currency-format.pipe';
+import { SnackbarService } from '../../../../core/services/snackbar.service';
 import { SsrMealOption, MealSelectionPassenger } from '../../models/flight.model';
 
 export type TboDietFilter = 'ALL' | 'VEG' | 'NON_VEG';
@@ -14,6 +15,8 @@ export type TboDietFilter = 'ALL' | 'VEG' | 'NON_VEG';
   styleUrl: './tbo-meal-selection.component.scss'
 })
 export class TboMealSelectionComponent {
+  private readonly snackbar = inject(SnackbarService);
+
   /**
    * Raw or normalized TBO Meal data.
    * Accepts:
@@ -45,14 +48,19 @@ export class TboMealSelectionComponent {
   readonly isLoading = input<boolean>(false);
 
   /**
-   * Two-way bound map of passenger index -> selected meal item.
+   * Two-way bound map of `${segIdx}_${paxIdx}` (or `paxIdx` for single-segment) -> selected meal item.
    */
-  readonly assignedMeals = model<Record<number, SsrMealOption | null>>({});
+  readonly assignedMeals = model<Record<string | number, SsrMealOption | null>>({});
 
   /**
    * Active passenger index for whom meals are currently being chosen.
    */
   readonly activePassengerIndex = signal<number>(0);
+
+  /**
+   * Active flight segment index for multi-segment TBO flights.
+   */
+  readonly activeSegmentIndex = signal<number>(0);
 
   /**
    * Active dietary filter tab.
@@ -69,47 +77,92 @@ export class TboMealSelectionComponent {
    */
   readonly mealSelectionChanged = output<{
     passengerIndex: number;
+    segmentIndex?: number;
     meal: SsrMealOption | null;
-    allMeals: Record<number, SsrMealOption | null>;
+    allMeals: Record<string | number, SsrMealOption | null>;
     totalMealPrice: number;
   }>();
 
   /**
-   * Normalized meal options extracted from TBO FlightSSR_Response.MealDynamic or Meal
+   * Segments extracted and grouped by Origin -> Destination from TBO MealDynamic / Meal.
    */
-  readonly normalizedMeals = computed<SsrMealOption[]>(() => {
+  readonly segmentsList = computed<{
+    index: number;
+    key: string;
+    origin: string;
+    destination: string;
+    flightNumber: string;
+    airlineCode: string;
+    meals: SsrMealOption[];
+  }[]>(() => {
     const raw = this.mealsData();
     if (!raw) return [];
 
+    const flattenLists = (source: any): any[] => {
+      if (!Array.isArray(source)) return [];
+      const out: any[] = [];
+      for (const entry of source) {
+        if (Array.isArray(entry)) {
+          out.push(...entry);
+        } else if (entry) {
+          out.push(entry);
+        }
+      }
+      return out;
+    };
+
     let list: any[] = [];
     if (Array.isArray(raw)) {
-      list = Array.isArray(raw[0]) ? raw[0] : raw;
+      list = flattenLists(raw);
     } else if (raw.MealDynamic) {
-      list = Array.isArray(raw.MealDynamic[0]) ? raw.MealDynamic[0] : (Array.isArray(raw.MealDynamic) ? raw.MealDynamic : []);
+      list = Array.isArray(raw.MealDynamic) ? flattenLists(raw.MealDynamic) : [];
     } else if (raw.Meal) {
-      list = Array.isArray(raw.Meal[0]) ? raw.Meal[0] : (Array.isArray(raw.Meal) ? raw.Meal : []);
+      list = Array.isArray(raw.Meal) ? flattenLists(raw.Meal) : [];
     }
 
-    const parsed: SsrMealOption[] = [];
-    const seenCodes = new Set<string>();
+    const segmentMap = new Map<string, {
+      key: string;
+      origin: string;
+      destination: string;
+      flightNumber: string;
+      airlineCode: string;
+      meals: SsrMealOption[];
+      seenCodes: Set<string>;
+    }>();
 
     list.forEach((item: any) => {
       const m = item?.Meal || item;
       if (!m || !m.Code) return;
 
       const code = String(m.Code).trim();
-      // Skip TBO's dummy "NoMeal" placeholder - it is not a free meal
       if (code.toUpperCase() === 'NOMEAL' || code.toUpperCase() === 'NO_MEAL') return;
 
-      if (seenCodes.has(code)) return;
-      seenCodes.add(code);
+      const origin = String(m.Origin || this.flightMeta().origin || '').trim();
+      const destination = String(m.Destination || this.flightMeta().destination || '').trim();
+      const segKey = (origin || destination) ? `${origin}_${destination}` : 'DEFAULT_SEG';
+
+      if (!segmentMap.has(segKey)) {
+        segmentMap.set(segKey, {
+          key: segKey,
+          origin: origin || 'ORIG',
+          destination: destination || 'DEST',
+          flightNumber: String(m.FlightNumber || this.flightMeta().flightNumber || ''),
+          airlineCode: String(m.AirlineCode || this.flightMeta().airlineCode || this.flightMeta().airlineName || ''),
+          meals: [],
+          seenCodes: new Set<string>()
+        });
+      }
+
+      const segGroup = segmentMap.get(segKey)!;
+      if (segGroup.seenCodes.has(code)) return;
+      segGroup.seenCodes.add(code);
 
       const desc = String(m.AirlineDescription || m.Code || '');
       const isVeg = !this.isNonVegRaw(code, desc);
 
-      parsed.push({
-        AirlineCode: m.AirlineCode || this.flightMeta().airlineCode || this.flightMeta().airlineName || '',
-        FlightNumber: m.FlightNumber || this.flightMeta().flightNumber || '',
+      segGroup.meals.push({
+        AirlineCode: m.AirlineCode || segGroup.airlineCode || '',
+        FlightNumber: m.FlightNumber || segGroup.flightNumber || '',
         WayType: m.WayType,
         Code: code,
         Description: m.Description,
@@ -117,13 +170,34 @@ export class TboMealSelectionComponent {
         Quantity: m.Quantity || 1,
         Price: Number(m.Price) || 0,
         Currency: m.Currency || 'INR',
-        Origin: m.Origin || this.flightMeta().origin || '',
-        Destination: m.Destination || this.flightMeta().destination || '',
+        Origin: origin,
+        Destination: destination,
         isVeg
       });
     });
 
-    return parsed;
+    return Array.from(segmentMap.values()).map((g, idx) => ({
+      index: idx,
+      key: g.key,
+      origin: g.origin,
+      destination: g.destination,
+      flightNumber: g.flightNumber,
+      airlineCode: g.airlineCode,
+      meals: g.meals
+    }));
+  });
+
+  readonly currentSegmentMeta = computed(() => {
+    const list = this.segmentsList();
+    if (list.length === 0) return null;
+    return list[this.activeSegmentIndex()] || list[0];
+  });
+
+  /**
+   * Meal options for the currently active segment
+   */
+  readonly normalizedMeals = computed<SsrMealOption[]>(() => {
+    return this.currentSegmentMeta()?.meals || [];
   });
 
   readonly activePassenger = computed<MealSelectionPassenger | null>(() => {
@@ -135,10 +209,21 @@ export class TboMealSelectionComponent {
     return list?.[0] || { index: 0, name: 'Passenger 1', title: 'Mr', type: 'ADULT' };
   });
 
-  readonly currentActivePaxMeal = computed<SsrMealOption | null>(() => {
+  private getMealKey(paxIdx: number, segIdx: number): string | number {
+    return this.segmentsList().length > 1 ? `${segIdx}_${paxIdx}` : paxIdx;
+  }
+
+  getAssignedMeal(paxIdx: number, segIdx?: number): SsrMealOption | null {
+    const sIdx = segIdx !== undefined ? segIdx : this.activeSegmentIndex();
     const map = this.assignedMeals();
-    const idx = this.activePassengerIndex();
-    return map[idx] || null;
+    if (this.segmentsList().length > 1) {
+      return map[`${sIdx}_${paxIdx}`] || null;
+    }
+    return map[paxIdx] || map[`0_${paxIdx}`] || null;
+  }
+
+  readonly currentActivePaxMeal = computed<SsrMealOption | null>(() => {
+    return this.getAssignedMeal(this.activePassengerIndex(), this.activeSegmentIndex());
   });
 
   isNonVegMeal(meal: SsrMealOption): boolean {
@@ -223,6 +308,27 @@ export class TboMealSelectionComponent {
     }
   }
 
+  setActiveSegment(index: number): void {
+    if (index >= 0 && index < this.segmentsList().length) {
+      this.activeSegmentIndex.set(index);
+      this.activePassengerIndex.set(0);
+    }
+  }
+
+  getSegmentSelectedCount(segIdx: number): number {
+    const paxCount = this.passengers().length || 1;
+    let count = 0;
+    for (let i = 0; i < paxCount; i++) {
+      if (this.getAssignedMeal(i, segIdx)) count++;
+    }
+    return count;
+  }
+
+  isSegmentComplete(segIdx: number): boolean {
+    const paxCount = this.passengers().length || 1;
+    return this.getSegmentSelectedCount(segIdx) === paxCount;
+  }
+
   setFilter(filter: TboDietFilter): void {
     this.activeFilter.set(filter);
   }
@@ -234,57 +340,117 @@ export class TboMealSelectionComponent {
 
   selectMeal(meal: SsrMealOption): void {
     const activeIdx = this.activePassengerIndex();
-    const current = this.assignedMeals()[activeIdx];
+    const segIdx = this.activeSegmentIndex();
+    const key = this.getMealKey(activeIdx, segIdx);
+    const current = this.getAssignedMeal(activeIdx, segIdx);
     const updated = { ...this.assignedMeals() };
 
     let newMeal: SsrMealOption | null = null;
     if (current?.Code === meal.Code) {
       // Toggle off / deselect
-      updated[activeIdx] = null;
+      updated[key] = null;
       newMeal = null;
     } else {
-      updated[activeIdx] = meal;
+      updated[key] = meal;
       newMeal = meal;
     }
 
     this.assignedMeals.set(updated);
     this.mealSelectionChanged.emit({
       passengerIndex: activeIdx,
+      segmentIndex: segIdx,
       meal: newMeal,
       allMeals: updated,
       totalMealPrice: this.totalMealPrice()
     });
+
+    const paxName = this.getPassengerLabel(activeIdx);
+    const mealLabel = meal.AirlineDescription || meal.Code;
+    const routeLabel = this.getSegmentLabel(segIdx);
+    if (newMeal) {
+      const priceLabel = meal.Price > 0 ? `${meal.Currency || 'INR'} ${meal.Price}` : 'FREE';
+      this.snackbar.show({
+        tone: 'success',
+        icon: '🍱',
+        message: `Meal selected for ${paxName}`,
+        annotation: `${mealLabel}${routeLabel ? ' • ' + routeLabel : ''} • ${priceLabel}`,
+        actionLabel: 'Undo',
+        onAction: () => this.clearMealForPassenger(activeIdx, segIdx)
+      });
+
+      const paxCount = this.passengers().length || 1;
+      if (paxCount > 1) {
+        for (let offset = 1; offset < paxCount; offset++) {
+          const nextIdx = (activeIdx + offset) % paxCount;
+          if (!updated[this.getMealKey(nextIdx, segIdx)]) {
+            this.activePassengerIndex.set(nextIdx);
+            break;
+          }
+        }
+      }
+    } else {
+      this.snackbar.show({
+        tone: 'info',
+        icon: '✕',
+        message: `Meal removed for ${paxName}`,
+        annotation: `${mealLabel}${routeLabel ? ' • ' + routeLabel : ''}`
+      });
+    }
   }
 
-  clearMealForPassenger(paxIdx: number, event?: Event): void {
+  clearMealForPassenger(paxIdx: number, segIdx?: number, event?: Event): void {
     if (event) event.stopPropagation();
+    const sIdx = segIdx !== undefined ? segIdx : this.activeSegmentIndex();
+    const key = this.getMealKey(paxIdx, sIdx);
+    const previous = this.assignedMeals()[key];
     const updated = { ...this.assignedMeals() };
-    updated[paxIdx] = null;
+    updated[key] = null;
     this.assignedMeals.set(updated);
 
     this.mealSelectionChanged.emit({
       passengerIndex: paxIdx,
+      segmentIndex: sIdx,
       meal: null,
       allMeals: updated,
       totalMealPrice: this.totalMealPrice()
     });
+
+    if (previous) {
+      const routeLabel = this.getSegmentLabel(sIdx);
+      this.snackbar.show({
+        tone: 'info',
+        icon: '✕',
+        message: `Meal removed for ${this.getPassengerLabel(paxIdx)}`,
+        annotation: `${previous.AirlineDescription || previous.Code}${routeLabel ? ' • ' + routeLabel : ''}`
+      });
+    }
   }
 
   applyToAllPassengers(meal: SsrMealOption): void {
     const paxList = this.passengers();
     const count = paxList.length > 0 ? paxList.length : 1;
-    const updated: Record<number, SsrMealOption | null> = {};
+    const segIdx = this.activeSegmentIndex();
+    const updated: Record<string | number, SsrMealOption | null> = { ...this.assignedMeals() };
 
     for (let i = 0; i < count; i++) {
-      updated[i] = meal;
+      updated[this.getMealKey(i, segIdx)] = meal;
     }
 
     this.assignedMeals.set(updated);
     this.mealSelectionChanged.emit({
       passengerIndex: this.activePassengerIndex(),
+      segmentIndex: segIdx,
       meal,
       allMeals: updated,
       totalMealPrice: this.totalMealPrice()
+    });
+
+    const routeLabel = this.getSegmentLabel(segIdx);
+    this.snackbar.show({
+      tone: 'success',
+      icon: '🍱',
+      message: `Meal applied to all ${count} travellers`,
+      annotation: `${meal.AirlineDescription || meal.Code}${routeLabel ? ' • ' + routeLabel : ''}`
     });
   }
 
@@ -296,5 +462,20 @@ export class TboMealSelectionComponent {
       allMeals: {},
       totalMealPrice: 0
     });
+
+    this.snackbar.show({
+      tone: 'info',
+      icon: '🧹',
+      message: 'Cleared all meal selections'
+    });
+  }
+
+  private getPassengerLabel(index: number): string {
+    return this.passengers()[index]?.name || `Passenger ${index + 1}`;
+  }
+
+  private getSegmentLabel(segIdx: number): string {
+    const seg = this.segmentsList()[segIdx];
+    return seg ? `${seg.origin}→${seg.destination}` : '';
   }
 }

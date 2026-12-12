@@ -55,14 +55,14 @@ import { isPlatformBrowser } from '@angular/common';
       &:hover,
       &.is-active {
         opacity: 1;
-        background: rgba(0, 132, 255, 0.06);
+        background: color-mix(in srgb, var(--color-primary) 6%, transparent);
       }
 
       &:hover .floating-scrollbar-thumb,
       &.is-dragging .floating-scrollbar-thumb {
         width: 6px;
-        background: rgba(0, 132, 255, 0.72);
-        box-shadow: 0 2px 8px rgba(0, 132, 255, 0.28);
+        background: color-mix(in srgb, var(--color-primary) 72%, transparent);
+        box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 28%, transparent);
       }
     }
 
@@ -72,8 +72,8 @@ import { isPlatformBrowser } from '@angular/common';
       right: 1px;
       width: 4px;
       border-radius: 999px;
-      background: rgba(0, 132, 255, 0.42);
-      box-shadow: 0 1px 4px rgba(0, 132, 255, 0.2);
+      background: color-mix(in srgb, var(--color-primary) 42%, transparent);
+      box-shadow: 0 1px 4px color-mix(in srgb, var(--color-primary) 20%, transparent);
       cursor: grab;
       transition: width 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
       will-change: transform, height;

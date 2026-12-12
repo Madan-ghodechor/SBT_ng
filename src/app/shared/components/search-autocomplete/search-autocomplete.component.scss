@@ -1,3 +1,5 @@
+@use 'variables' as *;
+
 :host {
   display: block;
   position: absolute;
@@ -34,7 +36,7 @@
     .search-icon {
       font-size: 15px;
       margin-right: 10px;
-      color: #0084ff;
+      color: $primary;
       user-select: none;
     }
 
@@ -111,12 +113,12 @@
 
       &:hover,
       &.item-highlighted {
-        background: #f0f7ff;
+        background: $primary-subtle;
       }
 
       &.item-selected {
-        background: #eaf5ff;
-        border-left: 3px solid #0084ff;
+        background: $primary-light;
+        border-left: 3px solid $primary;
       }
 
       .item-left {
@@ -154,8 +156,8 @@
         flex-shrink: 0;
 
         .airport-badge {
-          background: #f1f5f9;
-          color: #0369a1;
+          background: $bg-tabs;
+          color: $primary-dark;
           font-weight: 800;
           font-size: 12px;
           padding: 3px 8px;

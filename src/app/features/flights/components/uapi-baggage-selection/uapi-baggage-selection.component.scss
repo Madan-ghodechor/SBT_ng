@@ -1,8 +1,18 @@
+@use 'variables' as *;
+
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .uapi-baggage-container {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* 1. Passenger Selector Strip */
@@ -12,6 +22,8 @@
   border-radius: 10px;
   padding: 0.65rem 0.9rem;
   box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.05));
+  min-width: 0;
+  max-width: 100%;
 
   .strip-header {
     display: flex;
@@ -46,18 +58,11 @@
   }
 
   .passenger-pills-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
     gap: 0.55rem;
-    overflow-x: auto;
-    padding-bottom: 0.2rem;
-
-    &::-webkit-scrollbar {
-      height: 4px;
-    }
-    &::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 4px;
-    }
+    width: 100%;
+    min-width: 0;
   }
 
   .pax-pill {
@@ -71,30 +76,79 @@
     border-radius: 8px;
     cursor: pointer;
     transition: all 0.2s ease;
-    flex: 1 1 200px;
-    min-width: 185px;
+    width: 100%;
+    min-width: 0;
     text-align: left;
 
     &:hover {
-      border-color: var(--color-primary, #0084ff);
-      background: var(--color-primary-subtle, #f0f7ff);
+      border-color: $primary;
+      background: var(--color-primary-subtle, $primary-subtle);
     }
 
     &.active {
-      border: 1.5px solid var(--color-primary, #0084ff);
+      border: 1.5px solid $primary;
       background: var(--bg-card, #ffffff);
-      box-shadow: 0 0 0 2px rgba(0, 132, 255, 0.14);
+      box-shadow: 0 0 0 2px color-mix(in srgb, #{$primary} 20%, transparent);
     }
 
     &.has-baggage {
-      border-color: var(--color-primary, #0084ff);
-      background: var(--color-primary-subtle, #f0f7ff);
+      border-color: $primary;
+      background: var(--color-primary-subtle, $primary-subtle);
     }
 
     &.active.has-baggage {
-      border: 1.5px solid var(--color-primary, #0084ff);
-      background: var(--color-primary-light, #eaf5ff);
-      box-shadow: 0 0 0 2px rgba(0, 132, 255, 0.14);
+      border: 1.5px solid $primary;
+      background: var(--color-primary-light, $primary-light);
+      box-shadow: 0 0 0 2px color-mix(in srgb, #{$primary} 20%, transparent);
+    }
+
+    :host-context(app-round-trip-details) &.has-baggage:not(.active) {
+      border-color: var(--border-light, #e2e8f0);
+      background: var(--bg-card, #ffffff);
+    }
+
+    :host-context(app-round-trip-details) &.active,
+    :host-context(app-round-trip-details) &.active.has-baggage {
+      background: $primary-soft-gradient;
+      border-color: $primary-border;
+      color: $primary-dark;
+      box-shadow: 0 2px 8px color-mix(in srgb, #{$primary} 20%, transparent);
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: pax-active-pop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+
+      .pax-meta strong,
+      .pax-meta small,
+      .bag-assigned-tag,
+      .no-bag-tag {
+        color: $primary-dark;
+      }
+
+      .pax-avatar-badge {
+        background: $primary;
+        color: $text-white;
+
+        &.has-baggage {
+          background: $color-success;
+          color: $text-white;
+        }
+      }
+
+      .btn-remove-pill-bag {
+        color: $primary-dark;
+        background: $bg-card;
+      }
+    }
+
+    @keyframes pax-active-pop {
+      0% {
+        transform: scale(0.98);
+      }
+      60% {
+        transform: scale(1.015);
+      }
+      100% {
+        transform: scale(1);
+      }
     }
 
     .pax-pill-left {
@@ -130,7 +184,7 @@
         margin-top: 0.05rem;
 
         .bag-assigned-tag {
-          color: var(--color-primary-dark, #0066cc);
+          color: $primary-dark;
           font-weight: 700;
         }
 
@@ -204,9 +258,9 @@
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
-        background: var(--color-primary-subtle, #f0f7ff);
-        border: 1px solid var(--color-primary-light, #bfdbfe);
-        color: var(--color-primary-dark, #0066cc);
+        background: var(--color-primary-subtle, $primary-subtle);
+        border: 1px solid var(--color-primary-light, $primary-border);
+        color: $primary-dark;
         padding: 0.15rem 0.5rem;
         border-radius: 6px;
         font-size: 0.76rem;
@@ -214,7 +268,7 @@
 
         .bag-pill-price {
           font-weight: 700;
-          color: var(--color-primary-dark, #0066cc);
+          color: $primary-dark;
         }
 
         .btn-remove-active-bag {
@@ -236,9 +290,9 @@
   }
 
   .btn-apply-all {
-    background: var(--color-primary-subtle, #f0f7ff);
-    border: 1px solid var(--color-primary, #0084ff);
-    color: var(--color-primary-dark, #0066cc);
+    background: var(--color-primary-subtle, $primary-subtle);
+    border: 1px solid $primary;
+    color: $primary-dark;
     padding: 0.3rem 0.65rem;
     border-radius: 6px;
     font-size: 0.76rem;
@@ -250,7 +304,7 @@
     transition: all 0.2s ease;
 
     &:hover {
-      background: var(--color-primary-light, #eaf5ff);
+      background: var(--color-primary-light, $primary-light);
     }
   }
 }
@@ -287,15 +341,15 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 
   &:hover {
-    border-color: var(--color-primary, #0084ff);
+    border-color: $primary;
     transform: translateY(-1px);
-    box-shadow: var(--shadow-hover, 0 4px 12px rgba(0, 132, 255, 0.12));
+    box-shadow: var(--shadow-hover, 0 4px 12px color-mix(in srgb, #{$primary} 20%, transparent));
   }
 
   &.selected {
-    border-color: var(--color-primary, #0084ff);
-    background: var(--color-primary-subtle, #f0f7ff);
-    box-shadow: 0 0 0 2px rgba(0, 132, 255, 0.16);
+    border-color: $primary;
+    background: var(--color-primary-subtle, $primary-subtle);
+    box-shadow: 0 0 0 2px color-mix(in srgb, #{$primary} 20%, transparent);
   }
 
   .bag-card-top {
@@ -318,8 +372,8 @@
       flex-wrap: wrap;
 
       .weight-badge {
-        background: var(--color-primary-light, #eaf5ff);
-        color: var(--color-primary-dark, #0066cc);
+        background: var(--color-primary-light, $primary-light);
+        color: $primary-dark;
         font-size: 0.76rem;
         font-weight: 700;
         padding: 0.15rem 0.45rem;
@@ -371,8 +425,8 @@
     flex-shrink: 0;
 
     &.checked {
-      border-color: var(--color-primary, #0084ff);
-      background: var(--color-primary, #0084ff);
+      border-color: $primary;
+      background: $primary;
     }
   }
 
@@ -404,19 +458,19 @@
       border-radius: 6px;
       font-size: 0.78rem;
       font-weight: 700;
-      border: 1px solid var(--color-primary, #0084ff);
+      border: 1px solid $primary;
       background: var(--bg-card, #ffffff);
-      color: var(--color-primary, #0084ff);
+      color: $primary;
       cursor: pointer;
       transition: all 0.2s ease;
 
       &.added {
-        background: var(--color-primary, #0084ff);
+        background: $primary;
         color: #ffffff;
       }
 
       &:hover:not(.added) {
-        background: var(--color-primary-subtle, #f0f7ff);
+        background: var(--color-primary-subtle, $primary-subtle);
       }
     }
   }
@@ -483,7 +537,7 @@
     width: 32px;
     height: 32px;
     border: 3px solid #e2e8f0;
-    border-top-color: #3b82f6;
+    border-top-color: $primary;
     border-radius: 50%;
     margin: 0 auto 0.75rem;
     animation: spin 0.8s linear infinite;
@@ -498,61 +552,77 @@
 
 /* 6. Multi-Passenger Summary Strip */
 .baggage-summary-bar {
-  background: var(--color-primary-subtle, #f0f7ff);
-  border: 1px solid var(--color-primary-light, #bfdbfe);
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, #e2e8f0);
+  border-top: 3px solid $primary;
   border-radius: 10px;
-  padding: 0.55rem 0.9rem;
+  padding: 0.75rem 0.95rem;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  box-shadow: var(--shadow-sm, 0 1px 7px rgba(0, 0, 0, 0.08));
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 
   .summary-left {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.55rem;
     min-width: 0;
-    flex: 1;
+    width: 100%;
 
     .summary-icon {
-      font-size: 1.15rem;
+      font-size: 1.1rem;
       line-height: 1;
       flex-shrink: 0;
+      margin-top: 2px;
     }
 
     .summary-details {
       display: flex;
-      flex-direction: row;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.4rem;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.45rem;
+      min-width: 0;
+      flex: 1;
 
       strong {
         font-size: 0.82rem;
+        font-weight: 800;
         color: var(--text-title, #0f172a);
         white-space: nowrap;
       }
 
       .pax-bag-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.35rem;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+        gap: 0.4rem;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
 
         .pax-tag {
-          background: var(--bg-card, #ffffff);
+          background: var(--bg-subtle, #f8fafc);
           border: 1px solid var(--border-light, #e2e8f0);
           color: var(--text-main, #1e293b);
-          font-size: 0.74rem;
+          font-size: 0.73rem;
           font-weight: 600;
-          padding: 0.15rem 0.45rem;
+          padding: 0.3rem 0.55rem;
           border-radius: 6px;
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0.28rem;
+          min-width: 0;
+          max-width: 100%;
 
           .tag-price {
-            color: var(--color-primary-dark, #0066cc);
+            color: $primary-dark;
             font-weight: 700;
-            margin-left: 0.15rem;
+            margin-left: auto;
+            flex-shrink: 0;
           }
         }
       }
@@ -562,12 +632,16 @@
   .summary-right {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 0.75rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--border-light, #e2e8f0);
+    width: 100%;
 
     .total-price-wrap {
       display: flex;
       flex-direction: column;
-      text-align: right;
+      text-align: left;
       line-height: 1.2;
 
       .label {
@@ -580,7 +654,7 @@
       .amount {
         font-size: 0.98rem;
         font-weight: 800;
-        color: var(--color-primary-dark, #0066cc);
+        color: $primary-dark;
       }
     }
 

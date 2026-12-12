@@ -1,0 +1,465 @@
+<div class="rt-booking-final-container">
+  <!-- Loading State -->
+  @if (isLoading()) {
+    <div class="booking-loading-card">
+      <div class="loading-spinner"></div>
+      <h3>Fetching Live Round-Trip E-Tickets...</h3>
+      <p>
+        Calling <code>/getTicketData</code> for Onward (<code>{{ onwardTraceId() }}</code>)
+        @if (returnTraceId() && returnTraceId() !== onwardTraceId()) {
+          &amp; Return (<code>{{ returnTraceId() }}</code>)
+        }
+      </p>
+    </div>
+  }
+
+  <!-- Error State -->
+  @if (!isLoading() && errorMessage()) {
+    <div class="booking-error-banner">
+      <span class="error-icon">⚠️</span>
+      <div class="error-content">
+        <h4>Unable to Fetch Round-Trip Ticket Confirmation</h4>
+        <p>{{ errorMessage() }}</p>
+      </div>
+      <button type="button" class="btn-retry" (click)="setSampleTraceId()">
+        Retry with Sample Trace ID
+      </button>
+    </div>
+  }
+
+  <!-- Success Main Content -->
+  @if (!isLoading() && onwardLeg(); as onw) {
+    <!-- 1. Confirmation Header Banner -->
+    <div class="confirmation-hero-banner">
+      <div class="hero-status-row">
+        <div class="status-check-circle">✓</div>
+        <div class="hero-titles">
+          <div class="badge-row">
+            <span class="status-badge success">Round-Trip {{ onw.reservationStatus }}</span>
+            <span class="portal-badge">E-Tickets Issued</span>
+          </div>
+          <h1>Round-Trip Booking Confirmed &amp; E-Tickets Issued!</h1>
+          <p class="hero-subtitle">
+            Both your onward and return journey details are confirmed below. Please carry a valid government-issued photo ID at the airport.
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Reference Highlights Bar -->
+      <div class="quick-ref-strip">
+        @if (onw.pnr) {
+          <div class="ref-item pnr-item">
+            <span class="ref-label">Onward PNR</span>
+            <div class="pnr-val-row">
+              <strong class="pnr-code">{{ onw.pnr }}</strong>
+              <button type="button" class="btn-copy-pnr" (click)="copyPnr('onward', onw.pnr)" title="Copy Onward PNR">
+                {{ copiedPnrLeg() === 'onward' ? '✓ Copied' : '📋 Copy' }}
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (returnLeg(); as ret) {
+          @if (ret.pnr) {
+            <div class="ref-item pnr-item">
+              <span class="ref-label">Return PNR</span>
+              <div class="pnr-val-row">
+                <strong class="pnr-code">{{ ret.pnr }}</strong>
+                <button type="button" class="btn-copy-pnr" (click)="copyPnr('return', ret.pnr)" title="Copy Return PNR">
+                  {{ copiedPnrLeg() === 'return' ? '✓ Copied' : '📋 Copy' }}
+                </button>
+              </div>
+            </div>
+          }
+        }
+
+        @if (onw.bookingId) {
+          <div class="ref-item">
+            <span class="ref-label">Onward Booking ID</span>
+            <span class="ref-val mono">#{{ onw.bookingId }}</span>
+          </div>
+        }
+
+        @if (returnLeg()?.bookingId; as retBid) {
+          <div class="ref-item">
+            <span class="ref-label">Return Booking ID</span>
+            <span class="ref-val mono">#{{ retBid }}</span>
+          </div>
+        }
+
+        <div class="ref-item total-item">
+          <span class="ref-label">Total Amount Paid</span>
+          <strong class="ref-val price">{{ combinedFare().publishedFare | currencyFormat: combinedFare().currency }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Action Controls Toolbar -->
+    <div class="ticket-action-bar">
+      <div class="left-actions">
+        <button type="button" class="btn-action primary" (click)="printTicket()">
+          🖨️ Print Round-Trip E-Ticket
+        </button>
+        @if (onw.pnr) {
+          <button type="button" class="btn-action secondary" (click)="copyPnr('onward', onw.pnr)">
+            📋 {{ copiedPnrLeg() === 'onward' ? 'Onward PNR Copied!' : 'Copy Onward PNR' }}
+          </button>
+        }
+      </div>
+      <div class="right-actions">
+        <button type="button" class="btn-action outline" (click)="goToSearch()">
+          🔍 Book Another Flight
+        </button>
+        <button type="button" class="btn-action outline" (click)="goToMyTrips()">
+          🧳 View My Trips
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. Leg Filter Tabs (All / Onward / Return) -->
+    <div class="sector-tabs-bar">
+      <button
+        type="button"
+        class="btn-sector-tab"
+        [class.active]="activeLegTab() === 'all'"
+        (click)="activeLegTab.set('all')"
+      >
+        <span>🔄 Both Journeys</span>
+      </button>
+      <button
+        type="button"
+        class="btn-sector-tab"
+        [class.active]="activeLegTab() === 'onward'"
+        (click)="activeLegTab.set('onward')"
+      >
+        <span>🛫 Onward Journey</span>
+        <span class="sector-badge">{{ onw.portalUsed }}</span>
+      </button>
+      <button
+        type="button"
+        class="btn-sector-tab"
+        [class.active]="activeLegTab() === 'return'"
+        (click)="activeLegTab.set('return')"
+      >
+        <span>🛬 Return Journey</span>
+        <span class="sector-badge">{{ returnLeg()?.portalUsed || onw.portalUsed }}</span>
+      </button>
+    </div>
+
+    <!-- 4. Two-Column Round-Trip Layout -->
+    <div class="booking-layout-grid">
+      <div class="layout-main-column">
+        <!-- ONWARD JOURNEY SECTION -->
+        @if (activeLegTab() === 'all' || activeLegTab() === 'onward') {
+          <div class="journey-section-header">
+            <span class="journey-pill onward">🛫 Onward Journey</span>
+            @if (onw.pnr) {
+              <span class="journey-pnr">PNR: <strong>{{ onw.pnr }}</strong></span>
+            }
+          </div>
+
+          @for (flight of onw.flightDetails; track flight.flight_no + $index) {
+            <div class="booking-card flight-card">
+              <div class="card-header">
+                <div class="airline-brand">
+                  <span class="airline-icon">✈️</span>
+                  <div>
+                    <h3 class="airline-name">{{ flight.flight }} ({{ flight.flight_no }})</h3>
+                    <span class="flight-meta-sub">
+                      {{ flight.CabinClass }} &bull; {{ flight.seat_type }} &bull; {{ formatDuration(flight.FlightTime) }}
+                    </span>
+                  </div>
+                </div>
+                <span class="confirmed-tag">✓ {{ onw.reservationStatus }}</span>
+              </div>
+
+              <div class="route-timeline">
+                <div class="stop-point departure">
+                  <span class="stop-time">{{ flight.departure_datetime | date:'HH:mm' }}</span>
+                  <span class="stop-date">{{ flight.departure_datetime | date:'EEE, dd MMM yyyy' }}</span>
+                  <strong class="stop-city">{{ flight.from_city }}</strong>
+                </div>
+
+                <div class="flight-duration-track">
+                  <span class="duration-label">{{ formatDuration(flight.TravelTime) }}</span>
+                  <div class="duration-line">
+                    <span class="plane-icon">✈</span>
+                  </div>
+                  <span class="nonstop-pill">Onward Sector {{ $index + 1 }}</span>
+                </div>
+
+                <div class="stop-point arrival">
+                  <span class="stop-time">{{ flight.arrival_datetime | date:'HH:mm' }}</span>
+                  <span class="stop-date">{{ flight.arrival_datetime | date:'EEE, dd MMM yyyy' }}</span>
+                  <strong class="stop-city">{{ flight.to_city }}</strong>
+                </div>
+              </div>
+
+              <div class="baggage-allowance-bar">
+                <div class="bag-pill">
+                  <span class="bag-icon">🧳</span>
+                  <span>Cabin Baggage: <strong>{{ flight.cabin_bg }}</strong></span>
+                </div>
+                <div class="bag-pill">
+                  <span class="bag-icon">🛄</span>
+                  <span>Check-in Baggage: <strong>{{ flight.checked_bg }}</strong></span>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- Onward Travellers & Add-ons -->
+          <div class="booking-card passengers-card">
+            <div class="card-header">
+              <h3>👥 Onward Travellers &amp; Seat / Meal / Baggage</h3>
+              <span class="pax-count-badge">{{ onw.passengers.length }} Traveller(s)</span>
+            </div>
+            <div class="passengers-list">
+              @for (pax of onw.passengers; track pax.PaxId || $index) {
+                <div class="pax-detail-box">
+                  <div class="pax-top-bar">
+                    <div class="pax-identity">
+                      <span class="pax-avatar">{{ (pax.FirstName || 'P')[0] }}</span>
+                      <div>
+                        <strong class="pax-fullname">{{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}</strong>
+                        <span class="pax-type-tag">
+                          {{ pax.PaxType === 1 ? 'Adult' : (pax.PaxType === 2 ? 'Child' : 'Infant') }}
+                          &bull; {{ pax.Gender === 1 ? 'Male' : 'Female' }}
+                        </span>
+                      </div>
+                    </div>
+                    @if (pax.Ticket?.TicketNumber) {
+                      <div class="ticket-num-badge">
+                        <span class="t-lbl">Ticket No:</span>
+                        <strong class="t-val mono">{{ pax.Ticket.TicketNumber }}</strong>
+                      </div>
+                    }
+                  </div>
+                  <div class="pax-ssr-grid">
+                    <div class="ssr-pill" [class.assigned]="getPaxSeatSummary(pax).assigned">
+                      <span class="ssr-ico">💺</span>
+                      <div>
+                        <span class="ssr-lbl">Seat</span>
+                        <strong class="ssr-val">{{ getPaxSeatSummary(pax).text }}</strong>
+                      </div>
+                    </div>
+                    <div class="ssr-pill" [class.assigned]="getPaxBaggageSummary(pax).assigned">
+                      <span class="ssr-ico">🧳</span>
+                      <div>
+                        <span class="ssr-lbl">Baggage</span>
+                        <strong class="ssr-val">{{ getPaxBaggageSummary(pax).text }}</strong>
+                      </div>
+                    </div>
+                    <div class="ssr-pill" [class.assigned]="getPaxMealSummary(pax).assigned">
+                      <span class="ssr-ico">🍱</span>
+                      <div>
+                        <span class="ssr-lbl">Meal</span>
+                        <strong class="ssr-val">{{ getPaxMealSummary(pax).text }}</strong>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- RETURN JOURNEY SECTION -->
+        @if (activeLegTab() === 'all' || activeLegTab() === 'return') {
+          @if (returnLeg(); as ret) {
+            <div class="journey-section-header return">
+              <span class="journey-pill return">🛬 Return Journey</span>
+              @if (ret.pnr) {
+                <span class="journey-pnr">PNR: <strong>{{ ret.pnr }}</strong></span>
+              }
+            </div>
+
+            @for (flight of ret.flightDetails; track flight.flight_no + $index) {
+              <div class="booking-card flight-card">
+                <div class="card-header">
+                  <div class="airline-brand">
+                    <span class="airline-icon">✈️</span>
+                    <div>
+                      <h3 class="airline-name">{{ flight.flight }} ({{ flight.flight_no }})</h3>
+                      <span class="flight-meta-sub">
+                        {{ flight.CabinClass }} &bull; {{ flight.seat_type }} &bull; {{ formatDuration(flight.FlightTime) }}
+                      </span>
+                    </div>
+                  </div>
+                  <span class="confirmed-tag">✓ {{ ret.reservationStatus }}</span>
+                </div>
+
+                <div class="route-timeline">
+                  <div class="stop-point departure">
+                    <span class="stop-time">{{ flight.departure_datetime | date:'HH:mm' }}</span>
+                    <span class="stop-date">{{ flight.departure_datetime | date:'EEE, dd MMM yyyy' }}</span>
+                    <strong class="stop-city">{{ flight.from_city }}</strong>
+                  </div>
+
+                  <div class="flight-duration-track">
+                    <span class="duration-label">{{ formatDuration(flight.TravelTime) }}</span>
+                    <div class="duration-line">
+                      <span class="plane-icon">✈</span>
+                    </div>
+                    <span class="nonstop-pill">Return Sector {{ $index + 1 }}</span>
+                  </div>
+
+                  <div class="stop-point arrival">
+                    <span class="stop-time">{{ flight.arrival_datetime | date:'HH:mm' }}</span>
+                    <span class="stop-date">{{ flight.arrival_datetime | date:'EEE, dd MMM yyyy' }}</span>
+                    <strong class="stop-city">{{ flight.to_city }}</strong>
+                  </div>
+                </div>
+
+                <div class="baggage-allowance-bar">
+                  <div class="bag-pill">
+                    <span class="bag-icon">🧳</span>
+                    <span>Cabin Baggage: <strong>{{ flight.cabin_bg }}</strong></span>
+                  </div>
+                  <div class="bag-pill">
+                    <span class="bag-icon">🛄</span>
+                    <span>Check-in Baggage: <strong>{{ flight.checked_bg }}</strong></span>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <div class="booking-card passengers-card">
+              <div class="card-header">
+                <h3>👥 Return Travellers &amp; Seat / Meal / Baggage</h3>
+                <span class="pax-count-badge">{{ ret.passengers.length }} Traveller(s)</span>
+              </div>
+              <div class="passengers-list">
+                @for (pax of ret.passengers; track pax.PaxId || $index) {
+                  <div class="pax-detail-box">
+                    <div class="pax-top-bar">
+                      <div class="pax-identity">
+                        <span class="pax-avatar">{{ (pax.FirstName || 'P')[0] }}</span>
+                        <div>
+                          <strong class="pax-fullname">{{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}</strong>
+                          <span class="pax-type-tag">
+                            {{ pax.PaxType === 1 ? 'Adult' : (pax.PaxType === 2 ? 'Child' : 'Infant') }}
+                            &bull; {{ pax.Gender === 1 ? 'Male' : 'Female' }}
+                          </span>
+                        </div>
+                      </div>
+                      @if (pax.Ticket?.TicketNumber) {
+                        <div class="ticket-num-badge">
+                          <span class="t-lbl">Ticket No:</span>
+                          <strong class="t-val mono">{{ pax.Ticket.TicketNumber }}</strong>
+                        </div>
+                      }
+                    </div>
+                    <div class="pax-ssr-grid">
+                      <div class="ssr-pill" [class.assigned]="getPaxSeatSummary(pax).assigned">
+                        <span class="ssr-ico">💺</span>
+                        <div>
+                          <span class="ssr-lbl">Seat</span>
+                          <strong class="ssr-val">{{ getPaxSeatSummary(pax).text }}</strong>
+                        </div>
+                      </div>
+                      <div class="ssr-pill" [class.assigned]="getPaxBaggageSummary(pax).assigned">
+                        <span class="ssr-ico">🧳</span>
+                        <div>
+                          <span class="ssr-lbl">Baggage</span>
+                          <strong class="ssr-val">{{ getPaxBaggageSummary(pax).text }}</strong>
+                        </div>
+                      </div>
+                      <div class="ssr-pill" [class.assigned]="getPaxMealSummary(pax).assigned">
+                        <span class="ssr-ico">🍱</span>
+                        <div>
+                          <span class="ssr-lbl">Meal</span>
+                          <strong class="ssr-val">{{ getPaxMealSummary(pax).text }}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="booking-card empty-return-card">
+              <h3>🛬 Return Journey Details</h3>
+              <p>
+                Return ticket details were not returned separately by <code>/getTicketData</code>.
+                @if (returnTraceId()) {
+                  <span>Return Trace ID: <code>{{ returnTraceId() }}</code></span>
+                }
+              </p>
+            </div>
+          }
+        }
+      </div>
+
+      <!-- Right Sidebar: Combined Fare Summary & Developer Payload -->
+      <aside class="layout-sidebar">
+        <div class="booking-card fare-card">
+          <h3>💳 Round-Trip Fare Summary</h3>
+          <div class="fare-rows">
+            <div class="fare-row">
+              <span>Base Fare (Onward + Return)</span>
+              <strong>{{ combinedFare().baseFare | currencyFormat: combinedFare().currency }}</strong>
+            </div>
+            <div class="fare-row">
+              <span>Taxes &amp; Surcharges</span>
+              <strong>{{ combinedFare().tax | currencyFormat: combinedFare().currency }}</strong>
+            </div>
+            @if (combinedFare().extraBaggage > 0) {
+              <div class="fare-row">
+                <span>Excess Baggage</span>
+                <strong>{{ combinedFare().extraBaggage | currencyFormat: combinedFare().currency }}</strong>
+              </div>
+            }
+            @if (combinedFare().mealCharges > 0) {
+              <div class="fare-row">
+                <span>In-Flight Meals</span>
+                <strong>{{ combinedFare().mealCharges | currencyFormat: combinedFare().currency }}</strong>
+              </div>
+            }
+            @if (combinedFare().seatCharges > 0) {
+              <div class="fare-row">
+                <span>Seat Selection</span>
+                <strong>{{ combinedFare().seatCharges | currencyFormat: combinedFare().currency }}</strong>
+              </div>
+            }
+            @if (combinedFare().discount > 0) {
+              <div class="fare-row discount">
+                <span>Discount</span>
+                <strong>-{{ combinedFare().discount | currencyFormat: combinedFare().currency }}</strong>
+              </div>
+            }
+            <div class="fare-total-row">
+              <span>Total Paid</span>
+              <strong>{{ combinedFare().publishedFare | currencyFormat: combinedFare().currency }}</strong>
+            </div>
+          </div>
+
+          @if (onw.gst; as gst) {
+            <div class="gst-summary-box">
+              <h4>🏢 GST Details</h4>
+              <p><strong>{{ gst.companyName }}</strong></p>
+              <p class="mono">GSTIN: {{ gst.gstNumber }}</p>
+            </div>
+          }
+        </div>
+
+        <div class="booking-card debug-card">
+          <div class="debug-header">
+            <span>🔍 Raw Ticket Response</span>
+            <button type="button" class="btn-mini" (click)="toggleJson()">
+              {{ showRawJson() ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          @if (showRawJson()) {
+            <div class="debug-actions">
+              <button type="button" class="btn-mini" (click)="copyJson()">
+                {{ copiedJson() ? '✓ Copied' : 'Copy JSON' }}
+              </button>
+            </div>
+            <pre class="json-pre"><code>{{ rawJsonString() }}</code></pre>
+          }
+        </div>
+      </aside>
+    </div>
+  }
+</div>

@@ -479,12 +479,36 @@
 
           <!-- Interactive Aircraft Seat Map Card -->
           <div id="seat-map-section" class="card seat-map-card">
-            @if (!hasSeatsAvailable()) {
+            @if (!hasActiveSectorSeatsAvailable()) {
               <div class="seat-map-section-header">
                 <div class="title-group">
                   <h3>Seat Selection Status</h3>
                   <p>Review seat allocation policy for this flight sector before proceeding to payment.</p>
                 </div>
+              </div>
+            }
+
+            <!-- Sector Switcher for Round Trip (Onward vs Return) - same as Meals & Baggages -->
+            @if (returnFlight()) {
+              <div class="sector-tabs-bar">
+                <button
+                  type="button"
+                  class="btn-sector-tab"
+                  [class.active]="activeSeatSector() === 'onward'"
+                  (click)="activeSeatSector.set('onward')"
+                >
+                  <span>🛫 Onward: {{ flightMeta().origin }} &rarr; {{ flightMeta().destination }}</span>
+                  <span class="sector-badge">{{ isOnwardUapi() ? 'UAPI' : 'TBO' }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-sector-tab"
+                  [class.active]="activeSeatSector() === 'return'"
+                  (click)="activeSeatSector.set('return')"
+                >
+                  <span>🛬 Return: {{ returnFlightMeta().origin }} &rarr; {{ returnFlightMeta().destination }}</span>
+                  <span class="sector-badge">{{ isReturnUapi() ? 'UAPI' : 'TBO' }}</span>
+                </button>
               </div>
             }
 
@@ -495,22 +519,42 @@
                 <p>Querying real-time aircraft seat availability from seatMapRequest API...</p>
               </div>
             } @else {
-              @if (isUapi()) {
-                <app-uapi-seat-map
-                  [seatMapData]="seatMapResponse()"
-                  [passengers]="passengersForSeatMap()"
-                  [flightMeta]="flightMeta()"
-                  [(assignedSeats)]="assignedSeats"
-                  (seatSelectionChanged)="onSeatSelectionChanged($event)"
-                />
-              } @else {
-                <app-seat-map
-                  [seatMapData]="seatMapResponse()"
-                  [passengers]="passengersForSeatMap()"
-                  [flightMeta]="flightMeta()"
-                  [(assignedSeats)]="assignedSeats"
-                  (seatSelectionChanged)="onSeatSelectionChanged($event)"
-                />
+              @if (activeSeatSector() === 'onward') {
+                @if (isOnwardUapi()) {
+                  <app-uapi-seat-map
+                    [seatMapData]="onwardSeatMapData()"
+                    [passengers]="passengersForSeatMap()"
+                    [flightMeta]="flightMeta()"
+                    [(assignedSeats)]="assignedSeats"
+                    (seatSelectionChanged)="onSeatSelectionChanged($event)"
+                  />
+                } @else {
+                  <app-seat-map
+                    [seatMapData]="onwardSeatMapData()"
+                    [passengers]="passengersForSeatMap()"
+                    [flightMeta]="flightMeta()"
+                    [(assignedSeats)]="assignedSeats"
+                    (seatSelectionChanged)="onSeatSelectionChanged($event)"
+                  />
+                }
+              } @else if (returnFlight()) {
+                @if (isReturnUapi()) {
+                  <app-uapi-seat-map
+                    [seatMapData]="returnSeatMapData()"
+                    [passengers]="passengersForSeatMap()"
+                    [flightMeta]="returnFlightMeta()"
+                    [(assignedSeats)]="assignedReturnSeats"
+                    (seatSelectionChanged)="onReturnSeatSelectionChanged($event)"
+                  />
+                } @else {
+                  <app-seat-map
+                    [seatMapData]="returnSeatMapData()"
+                    [passengers]="passengersForSeatMap()"
+                    [flightMeta]="returnFlightMeta()"
+                    [(assignedSeats)]="assignedReturnSeats"
+                    (seatSelectionChanged)="onReturnSeatSelectionChanged($event)"
+                  />
+                }
               }
             }
 
@@ -577,7 +621,7 @@
         [baseFare]="baseFare()"
         [taxes]="taxes()"
         [otherAddons]="otherAddons()"
-        [seatCharges]="totalSeatCharges()"
+        [seatCharges]="totalCombinedSeatCharges()"
         [seatPaxCount]="passengersArray.length"
         [assignedSeatsSummary]="assignedSeatsSummaryList()"
         [addonSegments]="addonSegmentsList()"
