@@ -581,14 +581,22 @@ export class RoundTripDetailsComponent implements OnInit, OnDestroy {
 
   // Normalized passenger list for multi-traveller add-on assignments (Baggage, Meals, Seats)
   readonly passengersList = computed<MealSelectionPassenger[]>(() => {
+    this.formValidityTick();
     const formPassengers = this.passengersArray?.value;
     const carried = this.groupedPassengerKeys().all;
     if (Array.isArray(formPassengers) && formPassengers.length > 0) {
       return formPassengers.map((p: any, idx: number) => {
         const matchingCarried = Array.isArray(carried) ? carried[idx] : null;
+        const firstName = String(p.firstName || '').trim();
+        const lastName = String(p.lastName || '').trim();
+        const hasRealName = Boolean(firstName || lastName);
+        const fullName = [p.title, firstName, lastName]
+          .map((part) => String(part || '').trim())
+          .filter(Boolean)
+          .join(' ');
         return {
           index: idx,
-          name: `${p.title || 'Mr'} ${p.firstName || ('Passenger ' + (idx + 1))} ${p.lastName || ''}`.trim(),
+          name: hasRealName ? fullName : `Passenger ${idx + 1}`,
           title: p.title || 'Mr',
           type: p.type || 'ADULT',
           key: p.passengerKey || matchingCarried?.Key || matchingCarried?.key || '',
@@ -1336,30 +1344,57 @@ export class RoundTripDetailsComponent implements OnInit, OnDestroy {
     const legPrefix = (leg: 'Onward' | 'Return', sector: string): string =>
       hasReturnFlight ? `${leg} · ${sector}` : sector;
 
+    const paxList = this.passengersList();
+    const paxLabel = (idx: number): string => paxList[idx]?.name || `Passenger ${idx + 1}`;
+    const resolveMealPaxIdx = (key: string, isUapi: boolean): number => {
+      if (!key.includes('_')) return Number(key) || 0;
+      const parts = key.split('_');
+      return Number(isUapi ? parts[0] : parts[1]) || 0;
+    };
+    const resolveMealSegIdx = (key: string, isUapi: boolean): number => {
+      if (!key.includes('_')) return 0;
+      const parts = key.split('_');
+      return Number(isUapi ? parts[1] : parts[0]) || 0;
+    };
+    const resolveSegmentSector = (segs: any[], segIdx: number, item: any, fallback?: string): string => {
+      if (item?.Origin && item?.Destination) {
+        return `${item.Origin} → ${item.Destination}`;
+      }
+      const seg = segs?.[segIdx];
+      if (seg?.departureAirport?.code && seg?.arrivalAirport?.code) {
+        return `${seg.departureAirport.code} → ${seg.arrivalAirport.code}`;
+      }
+      return fallback || defaultSector;
+    };
+
     Object.entries(this.selectedBaggageMap()).forEach(([paxIdx, b]: [string, any]) => {
       if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
-      const weightOrDesc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
-      pushItem(legPrefix('Onward', resolveSector(b)), 'Baggage', `Pax ${Number(paxIdx) + 1} · ${weightOrDesc}`, Number(b.Price || 0));
+      const weightOrDesc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
+      pushItem(legPrefix('Onward', resolveSector(b)), 'Baggage', `${paxLabel(Number(paxIdx))} · ${weightOrDesc}`, Number(b.Price || 0));
     });
 
     Object.entries(this.selectedReturnBaggageMap()).forEach(([paxIdx, b]: [string, any]) => {
       if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
-      const weightOrDesc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
-      pushItem(legPrefix('Return', resolveSector(b, defaultReturnSector)), 'Baggage', `Pax ${Number(paxIdx) + 1} · ${weightOrDesc}`, Number(b.Price || 0));
+      const weightOrDesc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
+      pushItem(legPrefix('Return', resolveSector(b, defaultReturnSector)), 'Baggage', `${paxLabel(Number(paxIdx))} · ${weightOrDesc}`, Number(b.Price || 0));
     });
 
     Object.entries(this.selectedMealMap()).forEach(([key, m]: [string, any]) => {
       if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
-      const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
-      const mealName = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
-      pushItem(legPrefix('Onward', resolveSector(m)), 'Meal', `Pax ${paxIdx + 1} · ${mealName}`, Number(m.Price || 0));
+      const isUapi = this.isOnwardUapi();
+      const paxIdx = resolveMealPaxIdx(key, isUapi);
+      const segIdx = resolveMealSegIdx(key, isUapi);
+      const mealName = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
+      pushItem(legPrefix('Onward', resolveSegmentSector(flightSegs, segIdx, m)), 'Meal', `${paxLabel(paxIdx)} · ${mealName}`, Number(m.Price || 0));
     });
 
     Object.entries(this.selectedReturnMealMap()).forEach(([key, m]: [string, any]) => {
       if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
-      const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
-      const mealName = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
-      pushItem(legPrefix('Return', resolveSector(m, defaultReturnSector)), 'Meal', `Pax ${paxIdx + 1} · ${mealName}`, Number(m.Price || 0));
+      const isUapi = this.isReturnUapi();
+      const paxIdx = resolveMealPaxIdx(key, isUapi);
+      const segIdx = resolveMealSegIdx(key, isUapi);
+      const mealName = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
+      pushItem(legPrefix('Return', resolveSegmentSector(retSegs, segIdx, m, defaultReturnSector)), 'Meal', `${paxLabel(paxIdx)} · ${mealName}`, Number(m.Price || 0));
     });
 
     this.selectedSpecialServices().forEach((srv: any) => {

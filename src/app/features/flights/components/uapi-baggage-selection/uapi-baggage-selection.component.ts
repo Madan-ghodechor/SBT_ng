@@ -1,7 +1,9 @@
-import { Component, input, model, signal, computed, output } from '@angular/core';
+import { Component, inject, input, model, signal, computed, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { CurrencyFormatPipe } from '../../../../shared/pipes/currency-format.pipe';
 import { MealSelectionPassenger } from '../../models/flight.model';
+import { SnackbarService } from '../../../../core/services/snackbar.service';
 
 export interface UapiPassengerItem {
   index: number;
@@ -32,11 +34,12 @@ export interface UapiBaggageOption {
 @Component({
   selector: 'app-uapi-baggage-selection',
   standalone: true,
-  imports: [CommonModule, CurrencyFormatPipe],
+  imports: [CommonModule, FormsModule, CurrencyFormatPipe],
   templateUrl: './uapi-baggage-selection.component.html',
   styleUrl: './uapi-baggage-selection.component.scss'
 })
 export class UapiBaggageSelectionComponent {
+  private readonly snackbar = inject(SnackbarService);
   /**
    * OptionalServices array from makePriceRequest response:
    * data?.onward?.priceRequestResponse?.AirPriceResult?.OptionalServices[]
@@ -82,6 +85,11 @@ export class UapiBaggageSelectionComponent {
    * Active passenger index currently selected in the tab strip.
    */
   readonly activePassengerIndex = signal<number>(0);
+
+  /**
+   * Search filter for baggage options.
+   */
+  readonly searchQuery = signal<string>('');
 
   /**
    * Emitted whenever baggage is selected, cleared or applied to all passengers.
@@ -486,6 +494,19 @@ export class UapiBaggageSelectionComponent {
     });
   });
 
+  readonly filteredBaggageOptions = computed<UapiBaggageOption[]>(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    const list = this.excessBaggageOptions();
+    if (!q) return list;
+    return list.filter((bag) =>
+      String(bag.DisplayText || '').toLowerCase().includes(q) ||
+      String(bag.Description || '').toLowerCase().includes(q) ||
+      String(bag.ProviderDefinedType || '').toLowerCase().includes(q) ||
+      String(bag.Key || '').toLowerCase().includes(q) ||
+      `${bag.WeightKg} kg`.includes(q)
+    );
+  });
+
   readonly currentActivePaxBaggage = computed<UapiBaggageOption | null>(() => {
     const map = this.assignedBaggage();
     const idx = this.activePassengerIndex();
@@ -540,10 +561,43 @@ export class UapiBaggageSelectionComponent {
       allBaggage: updated,
       totalBaggagePrice: this.totalBaggagePrice()
     });
+
+    const paxName = this.getPassengerLabel(activeIdx);
+    const bagLabel = bag.WeightKg > 0 ? `+${bag.WeightKg} Kg` : (bag.DisplayText || 'Excess Baggage');
+    if (newBag) {
+      const priceLabel = bag.Price > 0 ? `${bag.Currency || 'INR'} ${bag.Price}` : 'FREE';
+      this.snackbar.show({
+        tone: 'success',
+        icon: '🧳',
+        message: `Baggage selected for ${paxName}`,
+        annotation: `${bagLabel} • ${priceLabel}`,
+        actionLabel: 'Undo',
+        onAction: () => this.clearBaggageForPassenger(activeIdx)
+      });
+
+      const paxCount = this.effectivePassengers().length || 1;
+      if (paxCount > 1) {
+        for (let offset = 1; offset < paxCount; offset++) {
+          const nextIdx = (activeIdx + offset) % paxCount;
+          if (!updated[nextIdx]) {
+            this.activePassengerIndex.set(nextIdx);
+            break;
+          }
+        }
+      }
+    } else {
+      this.snackbar.show({
+        tone: 'info',
+        icon: '✕',
+        message: `Baggage removed for ${paxName}`,
+        annotation: bagLabel
+      });
+    }
   }
 
   clearBaggageForPassenger(paxIdx: number, event?: Event): void {
     if (event) event.stopPropagation();
+    const previous = this.assignedBaggage()[paxIdx];
     const updated = { ...this.assignedBaggage() };
     updated[paxIdx] = null;
     this.assignedBaggage.set(updated);
@@ -554,6 +608,16 @@ export class UapiBaggageSelectionComponent {
       allBaggage: updated,
       totalBaggagePrice: this.totalBaggagePrice()
     });
+
+    if (previous) {
+      const bagLabel = previous.WeightKg > 0 ? `+${previous.WeightKg} Kg` : (previous.DisplayText || 'Excess Baggage');
+      this.snackbar.show({
+        tone: 'info',
+        icon: '✕',
+        message: `Baggage removed for ${this.getPassengerLabel(paxIdx)}`,
+        annotation: bagLabel
+      });
+    }
   }
 
   private findMatchingBaggageForPassenger(paxIdx: number, targetBag: UapiBaggageOption): UapiBaggageOption {
@@ -619,6 +683,14 @@ export class UapiBaggageSelectionComponent {
       allBaggage: updated,
       totalBaggagePrice: this.totalBaggagePrice()
     });
+
+    const bagLabel = bag.WeightKg > 0 ? `+${bag.WeightKg} Kg` : (bag.DisplayText || 'Excess Baggage');
+    this.snackbar.show({
+      tone: 'success',
+      icon: '🧳',
+      message: `Baggage applied to all ${count} travellers`,
+      annotation: bagLabel
+    });
   }
 
   clearAllBaggage(): void {
@@ -629,5 +701,15 @@ export class UapiBaggageSelectionComponent {
       allBaggage: {},
       totalBaggagePrice: 0
     });
+
+    this.snackbar.show({
+      tone: 'info',
+      icon: '🧹',
+      message: 'Cleared all baggage selections'
+    });
+  }
+
+  private getPassengerLabel(index: number): string {
+    return this.effectivePassengers()[index]?.name || `Passenger ${index + 1}`;
   }
 }

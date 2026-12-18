@@ -1,13 +1,14 @@
-import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { FlightService } from '../services/flight.service';
 import { SnackbarService } from '../../../core/services/snackbar.service';
+import { EnvironmentService } from '../../../core/services/environment.service';
 import { FlightOffer, FlightSegment, TripType, AirportOption, SearchFlightsResult } from '../models/flight.model';
 import { CurrencyFormatPipe } from '../../../shared/pipes/currency-format.pipe';
-import { FullscreenFlightLoaderComponent } from '../../../shared/components/fullscreen-flight-loader/fullscreen-flight-loader.component';
+import { FullscreenBookingLoaderComponent } from '../../../shared/components/fullscreen-booking-loader/fullscreen-booking-loader.component';
 import {
   SearchAutocompleteComponent,
   AutocompleteOption
@@ -40,7 +41,7 @@ export interface AppliedSearchState {
     CommonModule,
     FormsModule,
     CurrencyFormatPipe,
-    FullscreenFlightLoaderComponent,
+    FullscreenBookingLoaderComponent,
     SearchAutocompleteComponent,
     DatePickerComponent,
     ClickOutsideDirective,
@@ -50,10 +51,12 @@ export interface AppliedSearchState {
   styleUrl: './flight-results.component.scss'
 })
 export class FlightResultsComponent implements OnInit, OnDestroy {
+  private readonly flightRenderBatchSize = 20;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly flightService = inject(FlightService);
   private readonly snackbar = inject(SnackbarService);
+  private readonly environmentService = inject(EnvironmentService);
 
   readonly todayIso = new Date().toISOString().split('T')[0];
 
@@ -258,7 +261,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly policyLoadingFlightId = this.flightService.policyLoadingFlightId;
 
   // Dev Mode Only State: Floating button to trigger new flights API & store in state
-  readonly isDevMode = signal<boolean>(true);
+  readonly isDevMode = this.environmentService.showTestButtons;
   readonly isDevApiCalling = signal<boolean>(false);
   readonly devApiStatus = signal<string | null>(null);
   private devStatusTimer?: any;
@@ -472,19 +475,13 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     return list;
   });
 
-  // Active selections for round trip combinations (no auto-selection)
+  // Active selections for round trip combinations (persist across result filters)
   readonly activeSelectedOnward = computed<FlightOffer | null>(() => {
-    const sel = this.selectedOnwardFlight();
-    const list = this.filteredFlights();
-    if (!sel || !list.length) return null;
-    return list.some((f) => f.id === sel.id) ? sel : null;
+    return this.selectedOnwardFlight();
   });
 
   readonly activeSelectedReturn = computed<FlightOffer | null>(() => {
-    const sel = this.selectedReturnFlight();
-    const list = this.filteredReturnFlights();
-    if (!sel || !list.length) return null;
-    return list.some((f) => f.id === sel.id) ? sel : null;
+    return this.selectedReturnFlight();
   });
 
   readonly totalRoundTripPrice = computed<number>(() => {
@@ -499,6 +496,24 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     }
     return this.filteredReturnFlights();
   });
+
+  readonly visibleFlightCount = signal(this.flightRenderBatchSize);
+  readonly renderedDisplayedFlights = computed(() =>
+    this.activeDisplayedFlights().slice(0, this.visibleFlightCount())
+  );
+  readonly hasMoreDisplayedFlights = computed(
+    () => this.renderedDisplayedFlights().length < this.activeDisplayedFlights().length
+  );
+
+  private readonly resetVisibleFlightsOnResultChange = effect(() => {
+    // Reset the batch when filtering, sorting, or switching round-trip legs changes the result set.
+    this.activeDisplayedFlights();
+    this.visibleFlightCount.set(this.flightRenderBatchSize);
+  });
+
+  showMoreFlights(): void {
+    this.visibleFlightCount.update((count) => count + this.flightRenderBatchSize);
+  }
 
   isFlightSelectedForActiveLeg(flight: FlightOffer): boolean {
     if (!this.isRoundTrip()) return false;
@@ -1554,10 +1569,14 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
 
   setDepartureDate(dateStr: string): void {
     this.departureDate.set(dateStr);
+    if (this.returnDate() && this.returnDate() < dateStr) {
+      this.returnDate.set('');
+    }
     this.closeAllPickers();
   }
 
   setReturnDate(dateStr: string): void {
+    if (this.departureDate() && dateStr < this.departureDate()) return;
     this.returnDate.set(dateStr);
     this.tripType.set('ROUND_TRIP');
     this.closeAllPickers();

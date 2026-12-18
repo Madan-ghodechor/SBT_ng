@@ -1,9 +1,11 @@
 <div class="mmt-results-page" [class.has-round-trip-bar]="isRoundTrip() && (activeSelectedOnward() || activeSelectedReturn())">
-  <app-fullscreen-flight-loader
+  <app-fullscreen-booking-loader
     [visible]="isLoading() && !isCachedSearch()"
-    [maxDuration]="45000"
-    message="Searching Flights"
+    badgeText="Flight Search"
+    message="Searching for Best Fares..."
     [subMessages]="loaderSubMessages()"
+    [originCode]="appliedSearch().origin.code || origin().code || 'DEL'"
+    [destinationCode]="appliedSearch().destination.code || destination().code || 'BOM'"
   />
 
   <!-- ------------------------------------------------------------- -->
@@ -668,20 +670,35 @@
             </div>
           } @else {
             <div class="banner-left">
-              <h2 class="route-heading">
+              <div class="route-heading-row">
+                <span class="trip-type-chip">{{ isRoundTrip() ? 'Round Trip' : 'One Way' }}</span>
+                <h2 class="route-heading">
+                  <span class="city-name">{{ appliedSearch().origin.city }}</span>
+                  <span class="city-code">({{ appliedSearch().origin.code }})</span>
+                  <span class="route-sep" aria-hidden="true">{{ isRoundTrip() ? '⇄' : '→' }}</span>
+                  <span class="city-name">{{ appliedSearch().destination.city }}</span>
+                  <span class="city-code">({{ appliedSearch().destination.code }})</span>
+                </h2>
+              </div>
+
+              <div class="search-meta-pills">
+                <span class="meta-pill">
+                  <span class="meta-label">Depart:</span>
+                  <strong>{{ formatDateDisplay(appliedSearch().departureDate) }}</strong>
+                </span>
                 @if (isRoundTrip()) {
-                  Round Trip Flights: {{ appliedSearch().origin.city }} ⇄ {{ appliedSearch().destination.city }}
-                } @else {
-                  Flights from {{ appliedSearch().origin.city }} to {{ appliedSearch().destination.city }}
+                  <span class="meta-pill">
+                    <span class="meta-label">Return:</span>
+                    <strong>{{ formatDateDisplay(appliedSearch().returnDate) }}</strong>
+                  </span>
                 }
-              </h2>
-              <p class="search-meta">
-                @if (isRoundTrip()) {
-                  Departure: {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; Return: {{ formatDateDisplay(appliedSearch().returnDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
-                } @else {
-                  {{ formatDateDisplay(appliedSearch().departureDate) }} &bull; {{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }} &bull; {{ appliedSearch().cabinClass }}
-                }
-              </p>
+                <span class="meta-pill">
+                  <strong>{{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }}</strong>
+                </span>
+                <span class="meta-pill">
+                  <strong>{{ appliedSearch().cabinClass }}</strong>
+                </span>
+              </div>
             </div>
             <div class="banner-right">
               <span class="available-badge">
@@ -813,12 +830,40 @@
           </div>
         } @else if (filteredFlights().length === 0 && (!isRoundTrip() || filteredReturnFlights().length === 0)) {
           <div class="empty-results-card">
-            <span class="empty-icon">✈️</span>
-            <h3>No flights found matching your filter criteria</h3>
-            <p>Try clearing some filters or selecting another date from the calendar strip.</p>
-            <button type="button" class="btn-reset-filters" (click)="clearAllFilters()">
-              Reset All Filters
-            </button>
+            <div class="empty-card-accent" aria-hidden="true"></div>
+            <div class="empty-ambient-glow" aria-hidden="true"></div>
+
+            <div class="empty-illustration" aria-hidden="true">
+              <div class="empty-orbit-ring"></div>
+              <div class="empty-icon-circle">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+                </svg>
+              </div>
+            </div>
+
+            @if (appliedSearch().origin.code && appliedSearch().destination.code) {
+              <div class="empty-route-pill">
+                <span>{{ appliedSearch().origin.code }}</span>
+                <span class="route-arrow">→</span>
+                <span>{{ appliedSearch().destination.code }}</span>
+              </div>
+            }
+
+            <h3>No flights match your current filters</h3>
+            <p>
+              Try widening your stops, departure time, or airline filters — or pick another date from the fare calendar above.
+            </p>
+
+            <div class="empty-actions">
+              <button type="button" class="btn-reset-filters" (click)="clearAllFilters()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                  <path d="M3 3v5h5"/>
+                </svg>
+                <span>Reset All Filters</span>
+              </button>
+            </div>
           </div>
         } @else {
           @if (isRoundTrip()) {
@@ -868,7 +913,7 @@
           }
 
           <div class="flight-cards-list">
-            @for (flight of activeDisplayedFlights(); track flight.id) {
+            @for (flight of renderedDisplayedFlights(); track flight.id) {
               <app-flight-result-card
                 [flight]="flight"
                 [isRoundTrip]="isRoundTrip()"
@@ -893,6 +938,17 @@
               />
             }
           </div>
+          @if (hasMoreDisplayedFlights()) {
+            <div class="flight-results-load-more">
+              <span aria-live="polite">
+                Showing {{ renderedDisplayedFlights().length }} of {{ activeDisplayedFlights().length }} flights
+              </span>
+              <button type="button" (click)="showMoreFlights()">
+                Show more flights
+                <span aria-hidden="true">&darr;</span>
+              </button>
+            </div>
+          }
         }
       </section>
     </div>

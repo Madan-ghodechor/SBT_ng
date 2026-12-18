@@ -2,10 +2,10 @@ import {
   NotificationService,
   SnackbarService,
   ThemeService
-} from "./chunk-XBDIOQCC.js";
+} from "./chunk-RWVE36FT.js";
 import {
   AuthService
-} from "./chunk-XLAHQPVK.js";
+} from "./chunk-APBDXUQP.js";
 import "./chunk-L5FZKIJX.js";
 import {
   NavigationEnd,
@@ -18,7 +18,7 @@ import {
   withComponentInputBinding,
   withInterceptors,
   withViewTransitions
-} from "./chunk-4G7NO3WO.js";
+} from "./chunk-JS7G5TJL.js";
 import {
   isPlatformBrowser
 } from "./chunk-ZCV7UMIS.js";
@@ -861,24 +861,24 @@ var routes = [
       // Primary default route: Opens the flagship Flights search & booking UI directly on /
       {
         path: "",
-        loadChildren: () => import("./chunk-3563CM53.js").then((m) => m.FLIGHTS_ROUTES)
+        loadChildren: () => import("./chunk-3BGHUQ7X.js").then((m) => m.FLIGHTS_ROUTES)
       },
       // Direct /flights route (also loads flight feature)
       {
         path: "flights",
-        loadChildren: () => import("./chunk-3563CM53.js").then((m) => m.FLIGHTS_ROUTES)
+        loadChildren: () => import("./chunk-3BGHUQ7X.js").then((m) => m.FLIGHTS_ROUTES)
       },
       {
         path: "hotels",
-        loadChildren: () => import("./chunk-X7UGEYWS.js").then((m) => m.HOTELS_ROUTES)
+        loadChildren: () => import("./chunk-JVCZJXB5.js").then((m) => m.HOTELS_ROUTES)
       },
       {
         path: "booking",
-        loadChildren: () => import("./chunk-OYWQVRBF.js").then((m) => m.BOOKING_ROUTES)
+        loadChildren: () => import("./chunk-ETK6YARM.js").then((m) => m.BOOKING_ROUTES)
       },
       {
         path: "payments",
-        loadChildren: () => import("./chunk-BUJ5H5MR.js").then((m) => m.PAYMENTS_ROUTES)
+        loadChildren: () => import("./chunk-UF7VSL6C.js").then((m) => m.PAYMENTS_ROUTES)
       },
       {
         path: "my-trips",
@@ -887,7 +887,7 @@ var routes = [
       },
       {
         path: "auth",
-        loadChildren: () => import("./chunk-VRD5XXZR.js").then((m) => m.AUTHENTICATION_ROUTES)
+        loadChildren: () => import("./chunk-GKOE3JOS.js").then((m) => m.AUTHENTICATION_ROUTES)
       },
       {
         path: "offers",
@@ -895,7 +895,7 @@ var routes = [
       },
       {
         path: "test",
-        loadComponent: () => import("./chunk-OUAOZS4N.js").then((m) => m.TestComponent)
+        loadComponent: () => import("./chunk-ZFFABK6H.js").then((m) => m.TestComponent)
       }
     ]
   },
@@ -903,7 +903,7 @@ var routes = [
   {
     path: "admin",
     canActivate: [adminGuard],
-    loadComponent: () => import("./chunk-35MC6GY4.js").then((m) => m.AdminLayoutComponent),
+    loadComponent: () => import("./chunk-ZNDQGFY3.js").then((m) => m.AdminLayoutComponent),
     loadChildren: () => import("./chunk-4VD7J5BM.js").then((m) => m.ADMIN_ROUTES)
   },
   // Fallback wildcard route

@@ -2,7 +2,7 @@ import { Injectable, signal, effect } from '@angular/core';
 import { environment } from '../../../environments/environment';
 
 export type AppTheme = 'light' | 'dark';
-export type AppThemeColor = 'default' | 'burgundy' | 'emerald' | 'indigo' | 'purple';
+export type AppThemeColor = 'default' | 'burgundy' | 'emerald' | 'indigo' | 'purple' | 'gold';
 
 @Injectable({
   providedIn: 'root'

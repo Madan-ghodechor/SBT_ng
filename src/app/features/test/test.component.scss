@@ -85,17 +85,31 @@
       background: linear-gradient(180deg, var(--bg-card, #ffffff) 0%, var(--color-primary-subtle, #f0f7ff) 100%);
     }
 
+    .loader-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
+    }
+
     .btn-test-loader {
       background: var(--primary-gradient, linear-gradient(93deg, #53b2fe, #065af3));
       color: #ffffff;
       border: none;
       border-radius: 10px;
-      padding: 0.8rem 2rem;
+      padding: 0.8rem 1.75rem;
       font-size: 0.95rem;
       font-weight: 700;
       cursor: pointer;
       box-shadow: var(--shadow-hover, 0 4px 12px rgba(0, 132, 255, 0.25));
       transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+      &.secondary {
+        background: var(--bg-subtle, #f8fafc);
+        color: var(--color-primary, #0084ff);
+        border: 1.5px solid var(--color-primary, #0084ff);
+        box-shadow: none;
+      }
 
       &:hover {
         transform: translateY(-1px);

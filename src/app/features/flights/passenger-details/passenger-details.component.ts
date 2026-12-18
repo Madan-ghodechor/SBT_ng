@@ -725,6 +725,10 @@ export class PassengerDetailsComponent implements OnInit {
     const defaultSector = flightSegs.length > 0
       ? `${flightSegs[0].departureAirport?.code || 'ORIG'} → ${flightSegs[flightSegs.length - 1].arrivalAirport?.code || 'DEST'}`
       : 'Flight Sector';
+    const retSegs = this.returnFlight()?.segments || [];
+    const defaultReturnSector = retSegs.length > 0
+      ? `${retSegs[0].departureAirport?.code || 'ORIG'} → ${retSegs[retSegs.length - 1].arrivalAirport?.code || 'DEST'}`
+      : 'Return Sector';
 
     const pushItem = (
       sector: string,
@@ -753,47 +757,76 @@ export class PassengerDetailsComponent implements OnInit {
 
     const ssr: any = this.flightService.getSsrSelections();
     const paxList = this.passengersForSeatMap();
-    const paxLabel = (idx: number) => paxList[idx]?.First || `Pax ${idx + 1}`;
+    const paxLabel = (idx: number) => {
+      const p = paxList[idx];
+      const fullName = [p?.Prefix, p?.First, p?.Last].filter(Boolean).join(' ').trim();
+      return fullName || `Passenger ${idx + 1}`;
+    };
+
+    const isUapiMealItem = (m: any): boolean =>
+      Boolean(m?.Key || m?.DisplayText || m?.ProviderDefinedType);
+    const resolveMealPaxIdx = (key: string, m: any): number => {
+      if (!key.includes('_')) return Number(key) || 0;
+      const parts = key.split('_');
+      return Number(isUapiMealItem(m) ? parts[0] : parts[1]) || 0;
+    };
+    const resolveMealSegIdx = (key: string, m: any): number => {
+      if (!key.includes('_')) return 0;
+      const parts = key.split('_');
+      return Number(isUapiMealItem(m) ? parts[1] : parts[0]) || 0;
+    };
+    const resolveSegmentSector = (segs: any[], segIdx: number, item: any, fallback?: string): string => {
+      if (item?.Origin && item?.Destination) {
+        return `${item.Origin} → ${item.Destination}`;
+      }
+      const seg = segs?.[segIdx];
+      if (seg?.departureAirport?.code && seg?.arrivalAirport?.code) {
+        return `${seg.departureAirport.code} → ${seg.arrivalAirport.code}`;
+      }
+      return fallback || defaultSector;
+    };
 
     if (ssr?.baggages) {
       Object.entries(ssr.baggages).forEach(([idx, b]: [string, any]) => {
         if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
-        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
         pushItem(legPrefix('Onward', resolveSector(b)), 'Baggage', `${paxLabel(Number(idx))} · ${desc}`, Number(b.Price || 0));
       });
     } else if (ssr?.baggage && !String(ssr.baggage.Code || '').toUpperCase().includes('NOBAG')) {
       const b = ssr.baggage;
-      const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+      const desc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
       pushItem(legPrefix('Onward', resolveSector(b)), 'Baggage', `${paxLabel(0)} · ${desc}`, Number(b.Price || 0));
     }
 
     if (ssr?.returnBaggages) {
       Object.entries(ssr.returnBaggages).forEach(([idx, b]: [string, any]) => {
         if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
-        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
-        pushItem(legPrefix('Return', resolveSector(b, 'Return Sector')), 'Baggage', `${paxLabel(Number(idx))} · ${desc}`, Number(b.Price || 0));
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
+        pushItem(legPrefix('Return', resolveSector(b, defaultReturnSector)), 'Baggage', `${paxLabel(Number(idx))} · ${desc}`, Number(b.Price || 0));
       });
     }
 
     if (ssr?.meals) {
       Object.entries(ssr.meals).forEach(([key, m]: [string, any]) => {
         if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
-        const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
-        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
-        pushItem(legPrefix('Onward', resolveSector(m)), 'Meal', `${paxLabel(paxIdx)} · ${desc}`, Number(m.Price || 0));
+        const paxIdx = resolveMealPaxIdx(key, m);
+        const segIdx = resolveMealSegIdx(key, m);
+        const desc = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
+        pushItem(legPrefix('Onward', resolveSegmentSector(flightSegs, segIdx, m)), 'Meal', `${paxLabel(paxIdx)} · ${desc}`, Number(m.Price || 0));
       });
     } else if (ssr?.meal && !String(ssr.meal.Code || '').toUpperCase().includes('NOMEAL')) {
       const m = ssr.meal;
-      const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+      const desc = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
       pushItem(legPrefix('Onward', resolveSector(m)), 'Meal', `${paxLabel(0)} · ${desc}`, Number(m.Price || 0));
     }
 
     if (ssr?.returnMeals) {
       Object.entries(ssr.returnMeals).forEach(([key, m]: [string, any]) => {
         if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
-        const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
-        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
-        pushItem(legPrefix('Return', resolveSector(m, 'Return Sector')), 'Meal', `${paxLabel(paxIdx)} · ${desc}`, Number(m.Price || 0));
+        const paxIdx = resolveMealPaxIdx(key, m);
+        const segIdx = resolveMealSegIdx(key, m);
+        const desc = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
+        pushItem(legPrefix('Return', resolveSegmentSector(retSegs, segIdx, m, defaultReturnSector)), 'Meal', `${paxLabel(paxIdx)} · ${desc}`, Number(m.Price || 0));
       });
     }
 
@@ -823,7 +856,7 @@ export class PassengerDetailsComponent implements OnInit {
           const sector = item.seat.Origin && item.seat.Destination
             ? `${item.seat.Origin} → ${item.seat.Destination}`
             : (item.sector === 'Flight Sector' ? defaultSector : item.sector);
-          pushItem(legPrefix('Onward', sector), 'Seat', `${p.First || 'Pax ' + (idx + 1)} · Seat ${seatCode}`, seatPrice);
+          pushItem(legPrefix('Onward', sector), 'Seat', `${paxLabel(idx)} · Seat ${seatCode}`, seatPrice);
         }
       });
 
@@ -835,7 +868,7 @@ export class PassengerDetailsComponent implements OnInit {
             const sector = item.seat.Origin && item.seat.Destination
               ? `${item.seat.Origin} → ${item.seat.Destination}`
               : item.sector;
-            pushItem(legPrefix('Return', sector), 'Seat', `${p.First || 'Pax ' + (idx + 1)} · Seat ${seatCode}`, seatPrice);
+            pushItem(legPrefix('Return', sector), 'Seat', `${paxLabel(idx)} · Seat ${seatCode}`, seatPrice);
           }
         });
       }
@@ -947,11 +980,12 @@ export class PassengerDetailsComponent implements OnInit {
 
     const resolvedReturnFlight =
       navState.returnFlight ||
-      storedReturnState?.returnFlight ||
-      this.flightService.getSelectedReturnFlight() ||
+      (wantsSeatStep ? (storedReturnState?.returnFlight || this.flightService.getSelectedReturnFlight()) : null) ||
       null;
     if (resolvedReturnFlight) {
       this.returnFlight.set(resolvedReturnFlight);
+    } else {
+      this.returnFlight.set(null);
     }
 
     // Hydrate selected price tier from searchPrices

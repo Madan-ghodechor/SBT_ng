@@ -36,6 +36,7 @@ export class FlightResultCardComponent {
   readonly changeDrawerTab = output<{ flightId: string; tab: FlightDrawerTab }>();
   readonly toggleRawJson = output<string>();
 
+
   onCardClick(): void {
     // Selection happens only when choosing a fare tier inside View Prices
   }

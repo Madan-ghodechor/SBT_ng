@@ -1,3 +1,5 @@
+@use 'variables' as *;
+
 .booking-final-container {
   max-width: 1120px;
   margin: 1rem auto 2.5rem;
@@ -16,7 +18,7 @@
     .loading-spinner {
       width: 44px;
       height: 44px;
-      border: 4px solid #e0f2fe;
+      border: 4px solid $primary-light;
       border-top-color: var(--color-primary, #0084ff);
       border-radius: 50%;
       margin: 0 auto 1.25rem;
@@ -96,31 +98,35 @@
 
   /* Hero Confirmation Banner */
   .confirmation-hero-banner {
-    background: var(--primary-gradient, linear-gradient(93deg, #53b2fe, #065af3));
-    color: #ffffff;
-    border-radius: 14px;
-    padding: 1.35rem 1.5rem;
+    padding: 0;
     margin-bottom: 1rem;
-    box-shadow: 0 8px 24px rgba(0, 132, 255, 0.22);
+    border-radius: 14px;
+    overflow: hidden;
+    background: $bg-card;
+    border: 1px solid $primary-border;
+    box-shadow: $shadow-sm;
 
     .hero-status-row {
       display: flex;
       align-items: center;
-      gap: 1rem;
-      margin-bottom: 1.1rem;
+      gap: 0.85rem;
+      background: $primary-gradient;
+      color: $text-white;
+      padding: 0.85rem 1.25rem;
+      margin-bottom: 0;
 
       .status-check-circle {
-        width: 44px;
-        height: 44px;
+        width: 34px;
+        height: 34px;
         border-radius: 50%;
-        background: #ffffff;
-        color: #16a34a;
+        background: rgba(255, 255, 255, 0.2);
+        color: $text-white;
+        border: 1.5px solid rgba(255, 255, 255, 0.45);
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.35rem;
+        font-size: 1rem;
         font-weight: 900;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
         flex-shrink: 0;
       }
 
@@ -128,75 +134,113 @@
         .badge-row {
           display: flex;
           align-items: center;
-          gap: 0.5rem;
-          margin-bottom: 0.3rem;
+          gap: 0.4rem;
+          margin-bottom: 0.2rem;
 
-          .status-badge {
-            background: #ffffff;
-            color: #15803d;
-            font-size: 0.7rem;
+          .status-badge.success {
+            background: rgba(255, 255, 255, 0.22);
+            color: $text-white;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            font-size: 0.68rem;
             font-weight: 800;
-            padding: 0.16rem 0.55rem;
+            padding: 0.12rem 0.55rem;
             border-radius: 999px;
             text-transform: uppercase;
             letter-spacing: 0.4px;
           }
 
           .portal-badge {
-            background: rgba(255, 255, 255, 0.2);
-            color: #ffffff;
-            font-size: 0.7rem;
+            background: $bg-card;
+            color: $primary-dark;
+            font-size: 0.68rem;
             font-weight: 700;
-            padding: 0.16rem 0.55rem;
+            padding: 0.12rem 0.55rem;
             border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.3);
+            letter-spacing: 0.35px;
+            text-transform: uppercase;
           }
         }
 
         h1 {
-          margin: 0 0 0.2rem 0;
-          font-size: 1.38rem;
+          margin: 0 0 0.12rem;
+          font-size: 1.1rem;
           font-weight: 800;
-          letter-spacing: -0.3px;
-          color: #ffffff;
+          letter-spacing: -0.2px;
+          color: $text-white;
         }
 
         .hero-subtitle {
           margin: 0;
-          font-size: 0.85rem;
-          color: rgba(255, 255, 255, 0.86);
+          font-size: 0.78rem;
+          color: rgba(255, 255, 255, 0.88);
         }
       }
     }
 
-    /* Quick Reference Highlights Strip */
+    /* Ticket Perforation Stub with Left & Right Semicircular Notches */
     .quick-ref-strip {
+      position: relative;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 0.75rem 1rem;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 10px;
-      padding: 0.75rem 1rem;
-      backdrop-filter: blur(6px);
+      gap: 0.6rem;
+      padding: 0.85rem 1.25rem;
+      background: $bg-card;
+      border: none;
+      border-top: 2px dashed $primary-border;
+      border-radius: 0;
+
+      &::before,
+      &::after {
+        content: '';
+        position: absolute;
+        top: -9px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: $bg-main;
+        border: 1px solid $primary-border;
+        z-index: 2;
+      }
+
+      &::before {
+        left: -9px;
+      }
+
+      &::after {
+        right: -9px;
+      }
 
       .ref-item {
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
+        gap: 0.15rem;
+        padding: 0.48rem 0.75rem;
+        border-radius: 8px;
+        background: $primary-subtle;
+        border: 1px solid $border-light;
+
+        &.pnr-item {
+          border-color: $primary-border;
+          background: $primary-light;
+        }
+
+        &.total-item {
+          background: $primary-soft-gradient;
+          border-color: $primary-border;
+        }
 
         .ref-label {
-          font-size: 0.72rem;
+          font-size: 0.64rem;
           text-transform: uppercase;
-          color: rgba(255, 255, 255, 0.75);
+          color: $text-muted;
           font-weight: 700;
-          letter-spacing: 0.4px;
+          letter-spacing: 0.45px;
         }
 
         .ref-val {
-          font-size: 1.05rem;
+          font-size: 0.86rem;
           font-weight: 700;
-          color: #ffffff;
+          color: $text-title;
 
           &.mono {
             font-family: monospace;
@@ -211,38 +255,39 @@
           }
 
           &.price {
-            font-size: 1.25rem;
-            color: #6ee7b7;
+            font-size: 1.02rem;
+            color: $primary-dark;
           }
         }
 
         .pnr-val-row {
           display: flex;
           align-items: center;
+          justify-content: space-between;
           gap: 0.5rem;
 
           .pnr-code {
-            font-size: 1.4rem;
-            font-weight: 900;
-            color: #ffffff;
+            font-size: 0.96rem;
+            font-weight: 800;
+            color: $primary-dark;
             font-family: monospace;
-            letter-spacing: 1.5px;
+            letter-spacing: 0.6px;
           }
 
           .btn-copy-pnr {
-            background: rgba(255, 255, 255, 0.25);
-            color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.4);
+            background: $bg-card;
+            color: $primary;
+            border: 1px solid $primary-border;
             border-radius: 6px;
-            padding: 0.2rem 0.5rem;
-            font-size: 0.75rem;
+            padding: 0.12rem 0.42rem;
+            font-size: 0.66rem;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.15s;
 
             &:hover {
-              background: #ffffff;
-              color: #0284c7;
+              background: $primary;
+              color: $text-white;
             }
           }
         }
@@ -527,122 +572,286 @@
 
   /* Passenger Tickets Card */
   .passengers-card {
+    .pax-count-badge {
+      background: $primary-light;
+      color: $primary-dark;
+      border: 1px solid $primary-border;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
     .passenger-tickets-list {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.85rem;
 
       .pax-ticket-item {
-        background: var(--bg-subtle, #f8fafc);
-        border: 1px solid var(--border-light, #e2e8f0);
-        border-radius: 10px;
-        padding: 0.95rem 1.05rem;
+        background: $bg-card;
+        border: 1px solid $border-light;
+        border-left: 3.5px solid $primary;
+        border-radius: 12px;
+        padding: 0.9rem 1.05rem;
+        box-shadow: $shadow-sm;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+        &:hover {
+          border-color: $primary-border;
+          box-shadow: $shadow-md;
+        }
+
+        &.addons-collapsed {
+          .pax-ticket-top {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+          }
+        }
 
         .pax-ticket-top {
           display: flex;
           justify-content: space-between;
-          align-items: center;
-          margin-bottom: 0.85rem;
+          align-items: flex-start;
+          margin-bottom: 0.75rem;
+          padding-bottom: 0.7rem;
+          border-bottom: 1px dashed $border-light;
           flex-wrap: wrap;
           gap: 0.75rem;
 
           .pax-identity {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 0.75rem;
 
             .pax-number {
-              width: 32px;
-              height: 32px;
-              border-radius: 50%;
-              background: #e0f2fe;
-              color: #0284c7;
+              width: 28px;
+              height: 28px;
+              border-radius: 8px;
+              background: $primary-gradient;
+              color: $text-white;
               display: flex;
               align-items: center;
               justify-content: center;
               font-weight: 800;
-              font-size: 0.9rem;
+              font-size: 0.8rem;
+              flex-shrink: 0;
+              margin-top: 2px;
             }
 
-            .pax-name {
-              margin: 0 0 0.2rem 0;
-              font-size: 1.05rem;
-              font-weight: 800;
-              color: var(--text-title, #0f172a);
-            }
-
-            .pax-meta-tags {
+            .pax-identity-text {
               display: flex;
-              gap: 0.4rem;
-              flex-wrap: wrap;
+              flex-direction: column;
+              gap: 0.2rem;
 
-              .tag-pill {
-                font-size: 0.75rem;
-                background: var(--bg-card, #ffffff);
-                border: 1px solid var(--border-light, #cbd5e1);
-                padding: 0.1rem 0.45rem;
-                border-radius: 4px;
-                color: var(--text-sub, #475569);
+              .pax-name-row {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 0.45rem;
+
+                .pax-name {
+                  margin: 0;
+                  font-size: 0.98rem;
+                  font-weight: 800;
+                  color: $text-title;
+                }
+
+                .pax-type-chip {
+                  font-size: 0.7rem;
+                  font-weight: 700;
+                  text-transform: uppercase;
+                  letter-spacing: 0.4px;
+                  padding: 0.12rem 0.45rem;
+                  border-radius: 6px;
+                  background: $primary-light;
+                  color: $primary-dark;
+                  border: 1px solid $primary-border;
+                }
+              }
+
+              .pax-contact-line {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 0.4rem;
+                font-size: 0.78rem;
+                color: $text-muted;
+
+                .dot-sep {
+                  opacity: 0.6;
+                }
               }
             }
           }
 
           .ticket-status-box {
-            text-align: right;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+
+            .ticket-no {
+              display: inline-block;
+              font-size: 0.78rem;
+              font-weight: 700;
+              color: $text-title;
+              background: $bg-subtle;
+              border: 1px solid $border-light;
+              padding: 0.2rem 0.55rem;
+              border-radius: 6px;
+            }
 
             .ticket-status-pill {
               display: inline-block;
-              background: #dcfce7;
-              color: #15803d;
-              font-size: 0.75rem;
+              margin-bottom: 0;
+              background: color-mix(in srgb, #{$color-success} 12%, transparent);
+              color: $color-success;
+              border: 1px solid color-mix(in srgb, #{$color-success} 30%, transparent);
+              font-size: 0.73rem;
               font-weight: 700;
-              padding: 0.15rem 0.55rem;
-              border-radius: 12px;
-              margin-bottom: 0.25rem;
+              padding: 0.2rem 0.55rem;
+              border-radius: 999px;
             }
 
-            .ticket-no {
-              display: block;
-              font-size: 0.85rem;
+            .btn-addons-toggle {
+              display: inline-flex;
+              align-items: center;
+              gap: 0.3rem;
+              background: $bg-subtle;
+              color: $primary-dark;
+              border: 1px solid $primary-border;
+              border-radius: 999px;
+              padding: 0.2rem 0.6rem;
+              font-size: 0.73rem;
               font-weight: 700;
-              color: var(--text-title, #0f172a);
+              cursor: pointer;
+              transition: background-color 0.15s ease, border-color 0.15s ease;
+
+              &:hover {
+                background: $primary-light;
+                border-color: $primary;
+              }
+
+              .toggle-chevron {
+                display: inline-block;
+                font-size: 0.75rem;
+                line-height: 1;
+                transition: transform 0.2s ease;
+
+                &.collapsed {
+                  transform: rotate(-90deg);
+                }
+              }
             }
           }
         }
 
-        .pax-addons-row {
-          display: flex;
-          flex-wrap: wrap;
+        .pax-addons-skeleton {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 0.65rem;
-          margin-bottom: 0.85rem;
 
-          .addon-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            background: var(--bg-card, #ffffff);
-            border: 1px solid var(--border-light, #cbd5e1);
-            padding: 0.35rem 0.75rem;
-            border-radius: 6px;
-            font-size: 0.82rem;
-            color: var(--text-main, #334155);
+          .skeleton-tile {
+            height: 54px;
+            border-radius: 10px;
+            border: 1px solid $border-light;
+            background: linear-gradient(
+              90deg,
+              $bg-subtle 25%,
+              $primary-light 50%,
+              $bg-subtle 75%
+            );
+            background-size: 200% 100%;
+            animation: bfAddonsShimmer 1.1s infinite linear;
+          }
+        }
 
-            &.seat.assigned {
-              border-color: #93c5fd;
-              background: #eff6ff;
-              color: #0369a1;
+        .pax-addons-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 0.65rem;
+          animation: bfAddonsReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+
+          .addon-tile {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            background: $bg-subtle;
+            border: 1px solid $border-light;
+            border-radius: 10px;
+            padding: 0.55rem 0.7rem;
+            min-width: 0;
+
+            .addon-icon-box {
+              width: 30px;
+              height: 30px;
+              border-radius: 8px;
+              background: $bg-card;
+              border: 1px solid $border-light;
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 0.9rem;
+              flex-shrink: 0;
             }
 
-            &.bag.assigned {
-              border-color: #fed7aa;
-              background: #fff7ed;
-              color: #c2410c;
+            .addon-body {
+              display: flex;
+              flex-direction: column;
+              gap: 0.15rem;
+              min-width: 0;
+              flex: 1;
             }
 
-            &.meal {
-              border-color: #bbf7d0;
-              background: #f0fdf4;
-              color: #15803d;
+            .addon-top-line {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 0.35rem;
+
+              .addon-label {
+                font-size: 0.68rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.45px;
+                color: $text-muted;
+              }
+
+              .addon-price {
+                font-size: 0.74rem;
+                font-weight: 700;
+                color: $primary-dark;
+                white-space: nowrap;
+              }
+            }
+
+            .addon-value {
+              font-size: 0.82rem;
+              font-weight: 700;
+              color: $text-muted;
+              line-height: 1.3;
+              word-break: break-word;
+            }
+
+            &.assigned {
+              background: $bg-card;
+              border-color: $primary-border;
+
+              .addon-icon-box {
+                background: $primary-light;
+                border-color: $primary-border;
+              }
+
+              .addon-label {
+                color: $primary;
+              }
+
+              .addon-value {
+                color: $text-title;
+              }
             }
           }
         }
@@ -937,12 +1146,12 @@
 
         &:focus {
           outline: none;
-          border-color: #0284c7;
+          border-color: $primary;
         }
       }
 
       .btn-fetch-trace {
-        background: #0284c7;
+        background: $primary;
         color: #ffffff;
         border: none;
         padding: 0.4rem 0.85rem;
@@ -953,7 +1162,7 @@
         transition: background 0.15s;
 
         &:hover:not(:disabled) {
-          background: #0369a1;
+          background: $primary-dark;
         }
 
         &:disabled {
@@ -971,7 +1180,7 @@
       .btn-sample-preset, .btn-toggle-json {
         background: transparent;
         border: none;
-        color: #0284c7;
+        color: $primary;
         font-size: 0.75rem;
         font-weight: 700;
         cursor: pointer;
@@ -979,7 +1188,7 @@
         text-decoration: underline;
 
         &:hover {
-          color: #0369a1;
+          color: $primary-dark;
         }
       }
     }
@@ -1151,5 +1360,40 @@
     box-shadow: none !important;
     border: 1px solid #cbd5e1 !important;
     page-break-inside: avoid;
+  }
+}
+
+@media (max-width: 768px) {
+  .booking-final-container {
+    .passengers-card {
+      .passenger-tickets-list {
+        .pax-ticket-item {
+          .pax-addons-skeleton,
+          .pax-addons-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+      }
+    }
+  }
+}
+
+@keyframes bfAddonsShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes bfAddonsReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

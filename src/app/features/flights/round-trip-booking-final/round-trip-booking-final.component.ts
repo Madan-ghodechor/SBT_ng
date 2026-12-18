@@ -61,6 +61,8 @@ export class RoundTripBookingFinalComponent implements OnInit {
   readonly copiedPnrLeg = signal<'onward' | 'return' | null>(null);
   readonly copiedJson = signal<boolean>(false);
   readonly showRawJson = signal<boolean>(false);
+  readonly expandedAddons = signal<Record<string, boolean>>({});
+  readonly loadingAddons = signal<Record<string, boolean>>({});
 
   private normalizeTicketResponse(resp: any): NormalizedTicketLeg | null {
     if (!resp) return null;
@@ -119,21 +121,32 @@ export class RoundTripBookingFinalComponent implements OnInit {
     if (Array.isArray(nested?.Passenger) && nested.Passenger.length > 0) {
       passengers = nested.Passenger;
     } else if (Array.isArray(raw?.flight_details?.[0]?.Passengers) && raw.flight_details[0].Passengers.length > 0) {
-      passengers = raw.flight_details[0].Passengers.map((p: any, idx: number) => ({
-        PaxId: idx + 1,
-        Title: p?.Prefix || 'Mr',
-        FirstName: p?.First || 'Passenger',
-        LastName: p?.Last || '',
-        PaxType: p?.TravelerType === 'ADT' ? 1 : (p?.TravelerType === 'CNN' ? 2 : 1),
-        Gender: p?.Gender === 'M' ? 1 : 2,
-        Ticket: {
-          TicketNumber: pnr,
-          Status: 'OK'
-        },
-        SeatDynamic: p?.OptionalServices?.filter((s: any) => s.Type?.includes('Seat')) || [],
-        Baggage: p?.OptionalServices?.filter((s: any) => s.Type?.includes('Baggage')) || [],
-        MealDynamic: p?.OptionalServices?.filter((s: any) => s.Type?.includes('Meal')) || []
-      }));
+      const basePaxList = raw.flight_details[0].Passengers;
+      passengers = basePaxList.map((p: any, idx: number) => {
+        const allOptionalServices: any[] = [];
+        (raw.flight_details || []).forEach((fd: any) => {
+          const segPax = fd?.Passengers?.[idx];
+          if (Array.isArray(segPax?.OptionalServices)) {
+            allOptionalServices.push(...segPax.OptionalServices);
+          }
+        });
+        const tType = String(p?.TravelerType || '').toUpperCase();
+        return {
+          PaxId: idx + 1,
+          Title: p?.Prefix || 'Mr',
+          FirstName: p?.First || 'Passenger',
+          LastName: p?.Last || '',
+          PaxType: tType === 'ADT' ? 1 : (tType === 'CNN' || tType === 'CHD' ? 2 : (tType === 'INF' ? 3 : 1)),
+          Gender: p?.Gender === 'M' ? 1 : 2,
+          Ticket: {
+            TicketNumber: pnr,
+            Status: 'OK'
+          },
+          SeatDynamic: allOptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('seat')),
+          Baggage: allOptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('bag')),
+          MealDynamic: allOptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('meal'))
+        };
+      });
     }
 
     const fareObj = nested?.Fare || raw?.fareDetails || {};
@@ -304,6 +317,27 @@ export class RoundTripBookingFinalComponent implements OnInit {
       }
     }
 
+    // When bookApi is false, render the dummy round-trip ticket response generated from the booking payload
+    if ((environment as any).bookApi === false) {
+      let dummyTicket = navState.ticketResponse || null;
+      if (!dummyTicket && typeof sessionStorage !== 'undefined') {
+        try {
+          const rawDummy = sessionStorage.getItem('DUMMY_BOOKING_TICKET_RESPONSE');
+          if (rawDummy) dummyTicket = JSON.parse(rawDummy);
+        } catch {
+          // ignore storage errors
+        }
+      }
+      if (dummyTicket) {
+        this.isLoading.set(false);
+        this.errorMessage.set(null);
+        this.onwardTicketResponse.set(dummyTicket?.onward || dummyTicket);
+        this.returnTicketResponse.set(dummyTicket?.return || null);
+        this.executionTime.set(new Date().toLocaleTimeString());
+        return;
+      }
+    }
+
     this.fetchRoundTripTickets(resolvedOnward, resolvedReturn);
   }
 
@@ -402,6 +436,33 @@ export class RoundTripBookingFinalComponent implements OnInit {
     this.showRawJson.update((v) => !v);
   }
 
+  isAddonsExpanded(leg: 'onward' | 'return', idx: number): boolean {
+    return Boolean(this.expandedAddons()[`${leg}-${idx}`]);
+  }
+
+  isAddonsLoading(leg: 'onward' | 'return', idx: number): boolean {
+    return Boolean(this.loadingAddons()[`${leg}-${idx}`]);
+  }
+
+  togglePaxAddons(leg: 'onward' | 'return', idx: number): void {
+    const key = `${leg}-${idx}`;
+    const currentlyExpanded = Boolean(this.expandedAddons()[key]);
+
+    if (currentlyExpanded) {
+      this.expandedAddons.update((prev) => ({ ...prev, [key]: false }));
+      this.loadingAddons.update((prev) => ({ ...prev, [key]: false }));
+      return;
+    }
+
+    this.expandedAddons.update((prev) => ({ ...prev, [key]: true }));
+    this.loadingAddons.update((prev) => ({ ...prev, [key]: true }));
+    setTimeout(() => {
+      if (this.expandedAddons()[key]) {
+        this.loadingAddons.update((prev) => ({ ...prev, [key]: false }));
+      }
+    }, 280);
+  }
+
   printTicket(): void {
     if (typeof window !== 'undefined') {
       window.print();
@@ -422,14 +483,17 @@ export class RoundTripBookingFinalComponent implements OnInit {
       : (Array.isArray(pax?.OptionalServices)
         ? pax.OptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('seat'))
         : []);
-    const valid = seats.filter(s => (s?.Code || s?.Seat || s?.SeatCode) && !String(s?.Code || '').toLowerCase().includes('noseat'));
+    const valid = seats.filter(s => {
+      const code = s?.Code || s?.Seat || s?.SeatCode || s?.ServiceData?.Data;
+      return Boolean(code) && !String(code).toLowerCase().includes('noseat');
+    });
     if (valid.length === 0) {
       const segSeat = pax?.SegmentAdditionalInfo?.[0]?.Seat;
       if (segSeat) return { text: segSeat, price: 0, assigned: true };
       return { text: 'Auto-Allocated', price: 0, assigned: false };
     }
-    const codes = valid.map(s => s.Code || s.Seat || s.SeatCode).join(', ');
-    const price = valid.reduce((sum, s) => sum + (Number(s?.Price || 0) || 0), 0);
+    const codes = valid.map(s => s.Code || s.Seat || s.SeatCode || s.ServiceData?.Data).join(', ');
+    const price = valid.reduce((sum, s) => sum + (Number(s?.Price ?? s?.TotalPrice ?? 0) || 0), 0);
     return { text: codes, price, assigned: true };
   }
 
@@ -439,10 +503,10 @@ export class RoundTripBookingFinalComponent implements OnInit {
       : (Array.isArray(pax?.OptionalServices)
         ? pax.OptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('bag'))
         : []);
-    const valid = bags.filter(b => Number(b?.Weight || 0) > 0);
+    const valid = bags.filter(b => Number(b?.Weight || 0) > 0 || (Boolean(b?.Value || b?.Description) && !String(b?.Code || '').toLowerCase().includes('nobag')));
     if (valid.length === 0) return { text: 'Standard Included', price: 0, assigned: false };
-    const text = valid.map(b => `${b.Weight} kg (${b.Code})`).join(', ');
-    const price = valid.reduce((sum, b) => sum + (Number(b?.Price || 0) || 0), 0);
+    const text = valid.map(b => (Number(b?.Weight || 0) > 0 ? `${b.Weight} kg (${b.Code || b.Value || ''})`.replace(/\s*\(\)$/, '') : (b.Value || b.Description || b.Code))).join(', ');
+    const price = valid.reduce((sum, b) => sum + (Number(b?.Price ?? b?.TotalPrice ?? 0) || 0), 0);
     return { text, price, assigned: true };
   }
 
@@ -452,10 +516,10 @@ export class RoundTripBookingFinalComponent implements OnInit {
       : (Array.isArray(pax?.OptionalServices)
         ? pax.OptionalServices.filter((s: any) => String(s?.Type || '').toLowerCase().includes('meal'))
         : []);
-    const valid = meals.filter(m => m?.Code && String(m.Code).toLowerCase() !== 'nomeal');
+    const valid = meals.filter(m => (m?.Code && String(m.Code).toLowerCase() !== 'nomeal') || Boolean(m?.Value || m?.AirlineDescription || m?.Description));
     if (valid.length === 0) return { text: 'No Meal Selected', price: 0, assigned: false };
-    const text = valid.map(m => m.AirlineDescription || m.Description || m.Code).join(', ');
-    const price = valid.reduce((sum, m) => sum + (Number(m?.Price || 0) || 0), 0);
+    const text = valid.map(m => m.AirlineDescription || m.Description || m.Value || m.Code).join(', ');
+    const price = valid.reduce((sum, m) => sum + (Number(m?.Price ?? m?.TotalPrice ?? 0) || 0), 0);
     return { text, price, assigned: true };
   }
 

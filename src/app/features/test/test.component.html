@@ -39,9 +39,17 @@
       <app-flight-jetliner-svg />
     </div>
 
-    <button type="button" class="btn-test-loader" (click)="openTestLoader()">
-      Test Flight Loader
-    </button>
+    <div class="loader-actions">
+      <button type="button" class="btn-test-loader" (click)="openTestLoader()">
+        ✈️ Test Flight Loader
+      </button>
+      <button type="button" class="btn-test-loader secondary" (click)="openGeneralLoader()">
+        ⏳ Test General Loader
+      </button>
+      <button type="button" class="btn-test-loader secondary" (click)="openBookingLoader()">
+        🎫 Test Booking Loader
+      </button>
+    </div>
   </div>
 
   <app-fullscreen-flight-loader
@@ -50,5 +58,23 @@
     [message]="mainMessagesList[0]"
     [subMessages]="subMessagesList"
     (closed)="closeTestLoader()"
+  />
+
+  <app-fullscreen-loader
+    [visible]="isGeneralLoaderVisible()"
+    [duration]="loaderDuration()"
+    [message]="'Processing your request...'"
+    [subMessages]="generalLoaderSubMessages"
+    (closed)="closeGeneralLoader()"
+  />
+
+  <app-fullscreen-booking-loader
+    [visible]="isBookingLoaderVisible()"
+    [duration]="loaderDuration()"
+    [message]="'Issuing Your E-Ticket...'"
+    [subMessages]="bookingLoaderSubMessages"
+    [originCode]="'DEL'"
+    [destinationCode]="'BOM'"
+    (closed)="closeBookingLoader()"
   />
 </section>

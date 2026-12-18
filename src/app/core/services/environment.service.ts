@@ -39,7 +39,7 @@ export class EnvironmentService {
 
   /**
    * Master boolean indicating whether test buttons / debug UI should be shown.
-   * True in test, demo, or development environments, or when queryParam / override is set.
+   * Uses an explicit runtime override when set, otherwise the build environment flag.
    */
   readonly showTestButtons = computed(() => {
     // 1. Check explicit manual override if set
@@ -48,13 +48,15 @@ export class EnvironmentService {
       return override;
     }
 
-    // 2. Non-production environments always show test buttons
-    if (this.currentEnv() !== 'production') {
-      return true;
+    // The build flag is authoritative. Environment detection is used only as a
+    // fallback for builds that do not define the flag.
+    const configuredValue = (environment as any)?.showTestButtons;
+    if (typeof configuredValue === 'boolean') {
+      return configuredValue;
     }
 
-    // 3. Fall back to environment config flag
-    return !!(environment as any)?.showTestButtons;
+    const env = this.currentEnv();
+    return env === 'test' || env === 'demo' || env === 'development';
   });
 
   constructor() {
@@ -66,8 +68,19 @@ export class EnvironmentService {
    */
   setEnvironment(env: AppEnvironment): void {
     this.currentEnv.set(env);
+    // A manually forced test-button setting must not leak across environments.
+    this.testModeOverride.set(null);
     if (typeof window !== 'undefined' && window.sessionStorage) {
       window.sessionStorage.setItem('APP_ACTIVE_ENV', env);
+      window.sessionStorage.removeItem('APP_SHOW_TEST_BUTTONS');
+    }
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('test');
+      params.delete('testMode');
+      params.delete('demo');
+      const query = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
     }
   }
 

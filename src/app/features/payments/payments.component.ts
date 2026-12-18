@@ -5,6 +5,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { CurrencyFormatPipe } from '../../shared/pipes/currency-format.pipe';
 import { FlightService } from '../flights/services/flight.service';
 import { environment } from '../../../environments/environment';
+import { EnvironmentService } from '../../core/services/environment.service';
 import {
   FareSummarySidebarComponent,
   FareFlightSummaryInfo,
@@ -20,6 +21,8 @@ import {
   styleUrl: './payments.component.scss'
 })
 export class PaymentsComponent implements OnInit {
+  private readonly environmentService = inject(EnvironmentService);
+  readonly showTestButtons = this.environmentService.showTestButtons;
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -175,11 +178,16 @@ export class PaymentsComponent implements OnInit {
     const resolveSector = (item: any, fallbackSector = defaultOnwardSector, leg: 'Onward' | 'Return' = 'Onward'): string =>
       legPrefix(leg, item?.Origin && item?.Destination ? `${item.Origin} → ${item.Destination}` : fallbackSector);
 
-    const getPaxName = (idx: number, paxObj?: any): string =>
-      paxObj?.FirstName ||
-      payload?.passengerDetails?.[idx]?.First ||
-      payload?.passengers?.[idx]?.firstName ||
-      `Pax ${idx + 1}`;
+    const getPaxName = (idx: number, paxObj?: any): string => {
+      const tboFull = [paxObj?.Title, paxObj?.FirstName, paxObj?.LastName].filter(Boolean).join(' ').trim();
+      if (tboFull) return tboFull;
+      const d = payload?.passengerDetails?.[idx];
+      const detailFull = [d?.Prefix, d?.First, d?.Last].filter(Boolean).join(' ').trim();
+      if (detailFull) return detailFull;
+      const p = payload?.passengers?.[idx];
+      const formFull = [p?.title, p?.firstName, p?.lastName].filter(Boolean).join(' ').trim();
+      return formFull || `Passenger ${idx + 1}`;
+    };
 
     const extractPrice = (item: any): number => {
       if (!item) return 0;
@@ -205,13 +213,13 @@ export class PaymentsComponent implements OnInit {
       (pax.Baggage || []).forEach((b: any) => {
         if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
         hasTboOnwardBaggage = true;
-        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
         pushItem(resolveSector(b, defaultOnwardSector), 'Baggage', `${paxName} · ${desc}`, Number(b.Price || 0));
       });
       (pax.MealDynamic || []).forEach((m: any) => {
         if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
         hasTboOnwardMeal = true;
-        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+        const desc = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
         pushItem(resolveSector(m, defaultOnwardSector), 'Meal', `${paxName} · ${desc}`, Number(m.Price || 0));
       });
       (pax.SeatDynamic || []).forEach((s: any) => {
@@ -228,13 +236,13 @@ export class PaymentsComponent implements OnInit {
       (pax.Baggage || []).forEach((b: any) => {
         if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
         hasTboReturnBaggage = true;
-        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
         pushItem(resolveSector(b, defaultReturnSector, 'Return'), 'Baggage', `${paxName} · ${desc}`, Number(b.Price || 0));
       });
       (pax.MealDynamic || []).forEach((m: any) => {
         if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
         hasTboReturnMeal = true;
-        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+        const desc = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
         pushItem(resolveSector(m, defaultReturnSector, 'Return'), 'Meal', `${paxName} · ${desc}`, Number(m.Price || 0));
       });
       (pax.SeatDynamic || []).forEach((s: any) => {
@@ -249,12 +257,12 @@ export class PaymentsComponent implements OnInit {
       if (ssr?.baggages) {
         Object.entries(ssr.baggages).forEach(([idx, b]: [string, any]) => {
           if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
-          const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+          const desc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
           pushItem(resolveSector(b, defaultOnwardSector), 'Baggage', `${getPaxName(Number(idx))} · ${desc}`, extractPrice(b));
         });
       } else if (ssr?.baggage && !String(ssr.baggage.Code || '').toUpperCase().includes('NOBAG')) {
         const b = ssr.baggage;
-        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
         pushItem(resolveSector(b, defaultOnwardSector), 'Baggage', `${getPaxName(0)} · ${desc}`, extractPrice(b));
       }
     }
@@ -262,22 +270,50 @@ export class PaymentsComponent implements OnInit {
     if (!hasTboReturnBaggage && ssr?.returnBaggages) {
       Object.entries(ssr.returnBaggages).forEach(([idx, b]: [string, any]) => {
         if (!b || String(b.Code || '').toUpperCase().includes('NOBAG')) return;
-        const desc = b.Weight ? `${b.Weight} Kg` : (b.Description || b.Code || 'Excess Baggage');
+        const desc = b.Weight ? `${b.Weight} Kg` : (b.DisplayText || b.Description || b.Code || 'Excess Baggage');
         pushItem(resolveSector(b, defaultReturnSector, 'Return'), 'Baggage', `${getPaxName(Number(idx))} · ${desc}`, extractPrice(b));
       });
     }
+
+    const isUapiMealItem = (m: any): boolean =>
+      Boolean(m?.Key || m?.DisplayText || m?.ProviderDefinedType);
+    const resolveMealPaxIdx = (key: string, m: any): number => {
+      if (!key.includes('_')) return Number(key) || 0;
+      const parts = key.split('_');
+      return Number(isUapiMealItem(m) ? parts[0] : parts[1]) || 0;
+    };
+    const resolveMealSegIdx = (key: string, m: any): number => {
+      if (!key.includes('_')) return 0;
+      const parts = key.split('_');
+      return Number(isUapiMealItem(m) ? parts[1] : parts[0]) || 0;
+    };
+    const onwardSegs: any[] = this.flightService.getSelectedFlight()?.segments || payload?.onwardKeys?.flight?.segments || payload?.onwardKeys?.segments || [];
+    const returnSegs: any[] = this.flightService.getSelectedReturnFlight()?.segments || payload?.returnKeys?.flight?.segments || payload?.returnKeys?.segments || [];
+    const resolveMealSector = (segs: any[], segIdx: number, item: any, fallbackSector: string, leg: 'Onward' | 'Return'): string => {
+      if (item?.Origin && item?.Destination) {
+        return legPrefix(leg, `${item.Origin} → ${item.Destination}`);
+      }
+      const seg = segs?.[segIdx];
+      const o = seg?.departureAirport?.code || seg?.Origin?.Airport?.AirportCode;
+      const d = seg?.arrivalAirport?.code || seg?.Destination?.Airport?.AirportCode;
+      if (o && d) {
+        return legPrefix(leg, `${o} → ${d}`);
+      }
+      return legPrefix(leg, fallbackSector);
+    };
 
     if (!hasTboOnwardMeal) {
       if (ssr?.meals) {
         Object.entries(ssr.meals).forEach(([key, m]: [string, any]) => {
           if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
-          const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
-          const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
-          pushItem(resolveSector(m, defaultOnwardSector), 'Meal', `${getPaxName(paxIdx)} · ${desc}`, extractPrice(m));
+          const paxIdx = resolveMealPaxIdx(key, m);
+          const segIdx = resolveMealSegIdx(key, m);
+          const desc = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
+          pushItem(resolveMealSector(onwardSegs, segIdx, m, defaultOnwardSector, 'Onward'), 'Meal', `${getPaxName(paxIdx)} · ${desc}`, extractPrice(m));
         });
       } else if (ssr?.meal && !String(ssr.meal.Code || '').toUpperCase().includes('NOMEAL')) {
         const m = ssr.meal;
-        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
+        const desc = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
         pushItem(resolveSector(m, defaultOnwardSector), 'Meal', `${getPaxName(0)} · ${desc}`, extractPrice(m));
       }
     }
@@ -285,9 +321,10 @@ export class PaymentsComponent implements OnInit {
     if (!hasTboReturnMeal && ssr?.returnMeals) {
       Object.entries(ssr.returnMeals).forEach(([key, m]: [string, any]) => {
         if (!m || String(m.Code || '').toUpperCase().includes('NOMEAL')) return;
-        const paxIdx = key.includes('_') ? Number(key.split('_')[1]) : Number(key);
-        const desc = m.AirlineDescription || m.Description || m.Code || 'In-flight Meal';
-        pushItem(resolveSector(m, defaultReturnSector, 'Return'), 'Meal', `${getPaxName(paxIdx)} · ${desc}`, extractPrice(m));
+        const paxIdx = resolveMealPaxIdx(key, m);
+        const segIdx = resolveMealSegIdx(key, m);
+        const desc = m.AirlineDescription || m.DisplayText || m.ProviderDefinedType || m.Description || m.Code || 'In-flight Meal';
+        pushItem(resolveMealSector(returnSegs, segIdx, m, defaultReturnSector, 'Return'), 'Meal', `${getPaxName(paxIdx)} · ${desc}`, extractPrice(m));
       });
     }
 
@@ -565,9 +602,43 @@ export class PaymentsComponent implements OnInit {
 
     const targetUrl = this.fullTargetUrl();
     console.log('========================================================================');
-    console.log(`🚀 [API DISPATCH] CALLING ${targetUrl}`);
+    console.log(`🚀 [API DISPATCH] CALLING ${targetUrl} (bookApi=${(environment as any).bookApi !== false})`);
     console.log('REQUEST PAYLOAD:', payload);
     console.log('========================================================================');
+
+    if ((environment as any).bookApi === false) {
+      const dummyTicket = this.buildDummyTicketResponseFromPayload(payload);
+      const dummyOnwardTraceId = dummyTicket.traceId;
+
+      if (typeof sessionStorage !== 'undefined') {
+        try {
+          sessionStorage.setItem('DUMMY_BOOKING_TICKET_RESPONSE', JSON.stringify(dummyTicket));
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      setTimeout(() => {
+        this.isApiCalling.set(false);
+        this.apiResponse.set(dummyTicket);
+        this.ticketResponse.set(dummyTicket);
+        this.apiResponseTime.set(new Date().toLocaleTimeString());
+        this.apiCallStatus.set('SUCCESS');
+        this.apiResponseStatus.set(200);
+        this.apiResponseMessage.set(dummyTicket.message);
+        this.traceIdInput.set(dummyOnwardTraceId);
+
+        if (navigateOnSuccess) {
+          this.goToBookingFinal(dummyOnwardTraceId);
+          return;
+        }
+        this.ticketApiCallStatus.set('SUCCESS');
+        this.ticketResponseStatus.set(200);
+        this.ticketResponseMessage.set('Dummy ticket data generated from booking payload.');
+        this.ticketResponseTime.set(new Date().toLocaleTimeString());
+      }, 450);
+      return;
+    }
 
     this.flightService.makeFinalPriceRequest(payload, this.baseUrl()).subscribe({
       next: (response: any) => {
@@ -888,6 +959,278 @@ export class PaymentsComponent implements OnInit {
         ticketResponse: this.ticketResponse()
       }
     });
+  }
+
+  private buildDummyTicketResponseFromPayload(payload: any): any {
+    const onwardFlight = this.flightService.getSelectedFlight();
+    const returnFlight = this.flightService.getSelectedReturnFlight();
+    const ssr: any = this.flightService.getSsrSelections() || payload?.ssrSelections || {};
+    const gst = this.flightService.getGstDetails();
+
+    const onwardTraceId =
+      payload?.traceId ||
+      payload?.onwardKeys?.TraceId ||
+      payload?.onwardKeys?.traceId ||
+      this.flightService.getMakePriceKeys()?.traceId ||
+      this.traceIdInput() ||
+      `DEV-${Date.now()}`;
+    const returnTraceId =
+      payload?.returnKeys?.TraceId ||
+      payload?.returnKeys?.traceId ||
+      this.flightService.getMakePriceReturnKeys()?.traceId ||
+      `${onwardTraceId}-RET`;
+
+    const toNumPrice = (item: any): number => {
+      if (!item) return 0;
+      if (typeof item.Price === 'number' && !isNaN(item.Price)) return item.Price;
+      const raw = String(item.TotalPrice || item.ApproximateTotalPrice || item.BasePrice || item.Amount || item.Price || '0')
+        .replace(/,/g, '')
+        .trim();
+      const m = raw.match(/([0-9]+(?:\.[0-9]+)?)/);
+      return m ? (parseFloat(m[1]) || 0) : 0;
+    };
+
+    const toIsoDateTime = (timeOrIso: any, dateFallback?: string): string => {
+      const str = String(timeOrIso || '').trim();
+      if (str && (str.includes('T') || /^\d{4}-\d{2}-\d{2}/.test(str)) && !isNaN(Date.parse(str))) {
+        return str;
+      }
+      const baseDate = (dateFallback && /^\d{4}-\d{2}-\d{2}/.test(dateFallback))
+        ? dateFallback.split('T')[0]
+        : new Date().toISOString().split('T')[0];
+      const hmMatch = str.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+      if (hmMatch) {
+        const hh = hmMatch[1].padStart(2, '0');
+        const mm = hmMatch[2];
+        const ss = (hmMatch[3] || '00').padStart(2, '0');
+        return `${baseDate}T${hh}:${mm}:${ss}`;
+      }
+      return `${baseDate}T09:00:00`;
+    };
+
+    let storedSeatState: any = null;
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        const rawSeat = sessionStorage.getItem('SEAT_MAP_RETURN_STATE');
+        if (rawSeat) storedSeatState = JSON.parse(rawSeat);
+      } catch {
+        // ignore
+      }
+    }
+
+    const buildLegTicket = (leg: 'onward' | 'return', flightObj: any, keysObj: any, pnrCode: string, bookingIdPrefix: string) => {
+      const segs = flightObj?.segments || [];
+      const paxSource: any[] = keysObj?.Passengers || payload?.passengerDetails || [];
+      const isUapiLeg = String(keysObj?.source_type || payload?.source_type || '').toUpperCase().includes('UAPI');
+
+      const bagMap = leg === 'return' ? ssr?.returnBaggages : ssr?.baggages;
+      const mealMap = leg === 'return' ? ssr?.returnMeals : ssr?.meals;
+      const seatMapState = leg === 'return'
+        ? (history.state?.assignedReturnSeats || storedSeatState?.assignedReturnSeats)
+        : (history.state?.assignedSeats || storedSeatState?.assignedSeats);
+
+      let totalBag = 0;
+      let totalMeal = 0;
+      let totalSeat = 0;
+
+      const passengers = paxSource.map((p: any, idx: number) => {
+        const rawPax = payload?.passengerDetails?.[idx] || {};
+        const title = p?.Title || p?.Prefix || rawPax?.Prefix || 'Mr';
+        const firstName = p?.FirstName || p?.First || rawPax?.First || `Traveller ${idx + 1}`;
+        const lastName = p?.LastName || p?.Last || rawPax?.Last || '';
+        const genderStr = String(p?.Gender ?? rawPax?.Gender ?? '1').toUpperCase();
+        const genderNum = genderStr === '2' || genderStr === 'F' || genderStr === 'FEMALE' ? 2 : 1;
+        const pCode = String(p?.Code || rawPax?.Code || '').toUpperCase();
+        const paxType = p?.PaxType ?? (pCode === 'CHD' || pCode === 'CNN' ? 2 : (pCode === 'INF' ? 3 : 1));
+
+        let baggages: any[] = Array.isArray(p?.Baggage) ? p.Baggage : [];
+        if (baggages.length === 0 && bagMap?.[idx]) {
+          const b = bagMap[idx];
+          if (b && !String(b.Code || '').toUpperCase().includes('NOBAG')) {
+            baggages = [{ ...b, Price: toNumPrice(b) }];
+          }
+        }
+
+        let meals: any[] = Array.isArray(p?.MealDynamic) ? p.MealDynamic : [];
+        if (meals.length === 0 && mealMap) {
+          Object.entries(mealMap).forEach(([k, m]: [string, any]) => {
+            if ((k === String(idx) || k.endsWith(`_${idx}`)) && m && !String(m.Code || '').toUpperCase().includes('NOMEAL')) {
+              meals.push({ ...m, Price: toNumPrice(m) });
+            }
+          });
+        }
+
+        let seats: any[] = Array.isArray(p?.SeatDynamic) ? p.SeatDynamic : [];
+        if (seats.length === 0 && Array.isArray(keysObj?.Seats_services) && keysObj.Seats_services[idx]) {
+          const s = keysObj.Seats_services[idx];
+          seats = [{ ...s, Code: s.SeatCode || s.seatCode || s.Code, Price: toNumPrice(s) }];
+        } else if (seats.length === 0 && seatMapState) {
+          Object.entries(seatMapState).forEach(([k, s]: [string, any]) => {
+            if ((k === String(idx) || k.endsWith(`_${idx}`)) && s && !String(s.Code || '').toUpperCase().includes('NOSEAT')) {
+              seats.push({ ...s, Code: s.SeatCode || s.seatCode || s.Code, Price: toNumPrice(s) });
+            }
+          });
+        }
+
+        baggages.forEach((b) => (totalBag += toNumPrice(b)));
+        meals.forEach((m) => (totalMeal += toNumPrice(m)));
+        seats.forEach((s) => (totalSeat += toNumPrice(s)));
+
+        const optionalServices = [
+          ...seats.map((s) => ({
+            ...s,
+            Type: 'PreReservedSeatAssignment',
+            TotalPrice: toNumPrice(s),
+            ServiceData: { Data: s.SeatCode || s.seatCode || s.Code }
+          })),
+          ...baggages.map((b) => ({
+            ...b,
+            Type: 'Baggage',
+            TotalPrice: toNumPrice(b),
+            Value: b.Weight ? `${b.Weight} kg` : (b.Description || b.Code)
+          })),
+          ...meals.map((m) => ({
+            ...m,
+            Type: 'MealOrBeverage',
+            TotalPrice: toNumPrice(m),
+            Value: m.AirlineDescription || m.Description || m.Code
+          }))
+        ];
+
+        return {
+          PaxId: idx + 1,
+          Title: title,
+          FirstName: firstName,
+          LastName: lastName,
+          PaxType: paxType,
+          Gender: genderNum,
+          ContactNo: p?.ContactNo || rawPax?.Number || '',
+          Email: p?.Email || rawPax?.EmailID || '',
+          Ticket: {
+            TicketNumber: `${pnrCode}-${idx + 1}`,
+            Status: 'OK'
+          },
+          SeatDynamic: seats,
+          Baggage: baggages,
+          MealDynamic: meals,
+          OptionalServices: optionalServices,
+          GSTNumber: p?.GSTNumber || gst?.gstin || '',
+          GSTCompanyName: p?.GSTCompanyName || gst?.companyName || '',
+          GSTCompanyAddress: p?.GSTCompanyAddress || gst?.companyAddress || '',
+          GSTCompanyEmail: p?.GSTCompanyEmail || '',
+          GSTCompanyContactNumber: p?.GSTCompanyContactNumber || gst?.contactNumber || ''
+        };
+      });
+
+      const uapiPassengers = passengers.map((p: any) => ({
+        Key: '',
+        TravelerType: p.PaxType === 2 ? 'CNN' : (p.PaxType === 3 ? 'INF' : 'ADT'),
+        Age: 25,
+        Gender: p.Gender === 2 ? 'F' : 'M',
+        Prefix: p.Title,
+        First: p.FirstName,
+        Last: p.LastName,
+        OptionalServices: p.OptionalServices
+      }));
+
+      const flightDetails = segs.length > 0
+        ? segs.map((s: any, sIdx: number) => ({
+            flight: s?.airlineName || flightObj?.airlineName || keysObj?.airlineCode || 'Airline',
+            flight_no: `${s?.airlineCode || keysObj?.airlineCode || ''} ${s?.flightNumber || keysObj?.flightNumber || ''}`.trim(),
+            carrier: s?.airlineCode || keysObj?.airlineCode || 'SG',
+            from_city: `${s?.departureAirport?.city || s?.departureAirport?.code || keysObj?.origin || ''} (${s?.departureAirport?.code || keysObj?.origin || ''})`,
+            to_city: `${s?.arrivalAirport?.city || s?.arrivalAirport?.code || keysObj?.destination || ''} (${s?.arrivalAirport?.code || keysObj?.destination || ''})`,
+            departure_datetime: toIsoDateTime(s?.departureDateTime || s?.departureTime, flightObj?.departureDate),
+            arrival_datetime: toIsoDateTime(s?.arrivalDateTime || s?.arrivalTime, flightObj?.departureDate),
+            FlightTime: String(s?.durationMinutes || 120),
+            TravelTime: String(s?.durationMinutes || 120),
+            CabinClass: flightObj?.cabinClass || 'Economy',
+            checked_bg: flightObj?.baggageAllowance?.checkIn || '15 KG',
+            cabin_bg: flightObj?.baggageAllowance?.cabin || '7 KG',
+            seat_type: 'Economy',
+            Passengers: sIdx === 0 ? uapiPassengers : []
+          }))
+        : [
+            {
+              flight: keysObj?.airlineCode || 'Airline',
+              flight_no: `${keysObj?.airlineCode || '6E'} ${keysObj?.flightNumber || '101'}`.trim(),
+              carrier: keysObj?.airlineCode || '6E',
+              from_city: `${keysObj?.origin || 'DEL'} (${keysObj?.origin || 'DEL'})`,
+              to_city: `${keysObj?.destination || 'BOM'} (${keysObj?.destination || 'BOM'})`,
+              departure_datetime: toIsoDateTime(undefined),
+              arrival_datetime: new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
+              FlightTime: '120',
+              TravelTime: '120',
+              CabinClass: 'Economy',
+              checked_bg: '15 KG',
+              cabin_bg: '7 KG',
+              seat_type: 'Economy',
+              Passengers: uapiPassengers
+            }
+          ];
+
+      const legCount = payload?.returnKeys ? 2 : 1;
+      const baseFare = flightObj?.price?.basePrice
+        ? Number(flightObj.price.basePrice)
+        : Math.round((this.paymentBaseFare() || 0) / legCount);
+      const tax = flightObj?.price?.taxes
+        ? Number(flightObj.price.taxes)
+        : Math.round((this.paymentTaxes() || 0) / legCount);
+      const publishedFare = baseFare + tax + totalBag + totalMeal + totalSeat;
+      const generatedBookingId = `${bookingIdPrefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+
+      return {
+        PNR: pnrCode,
+        universallocatorCode: isUapiLeg ? pnrCode : undefined,
+        BookingId: generatedBookingId,
+        reservationStatus: 'Confirmed',
+        portal_used: isUapiLeg ? 'UAPI' : 'TBO',
+        extra_baggage_charges: totalBag,
+        meal_charges: totalMeal,
+        seat_charges: totalSeat,
+        discount: 0,
+        fareDetails: {
+          total: publishedFare,
+          total_ex_tax_fees: baseFare,
+          tax_and_fees: tax,
+          OtherCharges: 0
+        },
+        flight_details: flightDetails,
+        data: {
+          PNR: pnrCode,
+          BookingId: generatedBookingId,
+          Status: 5,
+          Passenger: passengers,
+          Fare: {
+            BaseFare: baseFare,
+            Tax: tax,
+            TotalBaggageCharges: totalBag,
+            TotalMealCharges: totalMeal,
+            TotalSeatCharges: totalSeat,
+            OtherCharges: 0,
+            Discount: 0,
+            PublishedFare: publishedFare,
+            Currency: 'INR'
+          }
+        }
+      };
+    };
+
+    const onwardLeg = buildLegTicket('onward', onwardFlight, payload?.onwardKeys, 'DEVPNR', 'BKONW');
+    const returnLeg = payload?.returnKeys
+      ? buildLegTicket('return', returnFlight, payload.returnKeys, 'DEVRET', 'BKRET')
+      : null;
+
+    return {
+      status: true,
+      statusCode: 200,
+      isDummy: true,
+      message: 'Dummy booking response generated from payload (environment.bookApi = false).',
+      traceId: onwardTraceId,
+      ...(returnLeg ? { returnTraceId } : {}),
+      data: onwardLeg,
+      ...(returnLeg ? { onward: { data: onwardLeg }, return: { data: returnLeg } } : {})
+    };
   }
 
   processPayment(): void {

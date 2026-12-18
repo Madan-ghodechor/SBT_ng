@@ -387,6 +387,74 @@
       var(--bg-hero-end) 100%);
   --shadow-hover: 0 4px 12px color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
+[data-theme-color=gold] {
+  --color-primary: #1c2466;
+  --color-primary-dark: color-mix(in srgb, var(--color-primary) 78%, #000000);
+  --color-primary-light: color-mix(in srgb, var(--color-primary) 10%, #ffffff);
+  --color-primary-subtle: color-mix(in srgb, var(--color-primary) 5%, #ffffff);
+  --primary-gradient:
+    linear-gradient(
+      93deg,
+      color-mix(in srgb, var(--color-primary) 82%, #ffffff),
+      var(--color-primary-dark));
+  --primary-soft-gradient:
+    linear-gradient(
+      93deg,
+      var(--color-primary-subtle),
+      color-mix(in srgb, var(--color-primary) 14%, #ffffff));
+  --color-primary-border: color-mix(in srgb, var(--color-primary) 42%, #ffffff);
+  --color-primary-active-sub: color-mix(in srgb, var(--color-primary) 68%, #000000);
+  --color-accent: #e11d48;
+  --snackbar-bg: color-mix(in srgb, var(--color-primary) 72%, #000000);
+  --snackbar-gradient:
+    linear-gradient(
+      93deg,
+      var(--color-primary-dark),
+      color-mix(in srgb, var(--color-primary) 50%, #000000));
+  --bg-active: var(--color-primary-light);
+  --bg-hero-start: color-mix(in srgb, var(--color-primary) 34%, #000000);
+  --bg-hero-end: color-mix(in srgb, var(--color-primary) 52%, #000000);
+  --bg-hero-gradient:
+    linear-gradient(
+      180deg,
+      var(--bg-hero-start) 0%,
+      var(--bg-hero-end) 100%);
+  --shadow-hover: 0 4px 12px color-mix(in srgb, var(--color-primary) 28%, transparent);
+}
+[data-theme=dark][data-theme-color=purple] {
+  --color-primary: #c084fc;
+  --color-primary-dark: color-mix(in srgb, var(--color-primary) 78%, #000000);
+  --color-primary-light: color-mix(in srgb, var(--color-primary) 18%, #0b1120);
+  --color-primary-subtle: color-mix(in srgb, var(--color-primary) 10%, #0b1120);
+  --primary-gradient:
+    linear-gradient(
+      93deg,
+      var(--color-primary),
+      color-mix(in srgb, var(--color-primary) 65%, #000000));
+  --primary-soft-gradient:
+    linear-gradient(
+      93deg,
+      var(--color-primary-subtle),
+      color-mix(in srgb, var(--color-primary) 26%, #0b1120));
+  --color-primary-border: var(--color-primary);
+  --color-primary-active-sub: color-mix(in srgb, var(--color-primary) 45%, #ffffff);
+  --color-accent: #fb7185;
+  --snackbar-bg: color-mix(in srgb, var(--color-primary) 38%, #000000);
+  --snackbar-gradient:
+    linear-gradient(
+      93deg,
+      color-mix(in srgb, var(--color-primary) 58%, #000000),
+      color-mix(in srgb, var(--color-primary) 26%, #000000));
+  --bg-active: color-mix(in srgb, var(--color-primary) 24%, #0b1120);
+  --bg-hero-start: color-mix(in srgb, var(--color-primary) 18%, #030712);
+  --bg-hero-end: color-mix(in srgb, var(--color-primary) 30%, #030712);
+  --bg-hero-gradient:
+    linear-gradient(
+      180deg,
+      var(--bg-hero-start) 0%,
+      var(--bg-hero-end) 100%);
+  --shadow-hover: 0 4px 12px color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
 *,
 *::before,
 *::after {

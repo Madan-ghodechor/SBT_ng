@@ -527,6 +527,11 @@ export class FlightService {
     this.storageService.removeItem('CURRENT_SELECTED_TIER');
     this.storageService.removeSessionItem('CURRENT_SSR_PAYLOAD');
     this.storageService.removeItem('CURRENT_SSR_PAYLOAD');
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem('SEAT_MAP_RETURN_STATE');
+      sessionStorage.removeItem('DUMMY_BOOKING_TICKET_RESPONSE');
+      sessionStorage.removeItem('CURRENT_RETURN_TICKET_TRACE_ID');
+    }
     this.storageService.removeSessionItem('CURRENT_SSR_SELECTIONS');
     this.storageService.removeItem('CURRENT_SSR_SELECTIONS');
   }

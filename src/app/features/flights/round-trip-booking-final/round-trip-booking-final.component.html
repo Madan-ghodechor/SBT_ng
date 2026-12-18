@@ -1,13 +1,13 @@
-<div class="rt-booking-final-container">
+<div class="booking-final-container">
   <!-- Loading State -->
   @if (isLoading()) {
     <div class="booking-loading-card">
       <div class="loading-spinner"></div>
       <h3>Fetching Live Round-Trip E-Tickets...</h3>
       <p>
-        Calling <code>/getTicketData</code> for Onward (<code>{{ onwardTraceId() }}</code>)
+        Calling <code>/getTicketData</code> with Trace ID: <code>{{ onwardTraceId() }}</code>
         @if (returnTraceId() && returnTraceId() !== onwardTraceId()) {
-          &amp; Return (<code>{{ returnTraceId() }}</code>)
+          &amp; Return: <code>{{ returnTraceId() }}</code>
         }
       </p>
     </div>
@@ -35,12 +35,12 @@
         <div class="status-check-circle">✓</div>
         <div class="hero-titles">
           <div class="badge-row">
-            <span class="status-badge success">Round-Trip {{ onw.reservationStatus }}</span>
-            <span class="portal-badge">E-Tickets Issued</span>
+            <span class="status-badge success">✓ {{ onw.reservationStatus }}</span>
+            <span class="portal-badge">Round-Trip E-Ticket</span>
           </div>
-          <h1>Round-Trip Booking Confirmed &amp; E-Tickets Issued!</h1>
+          <h1>Your Round-Trip Booking is Confirmed</h1>
           <p class="hero-subtitle">
-            Both your onward and return journey details are confirmed below. Please carry a valid government-issued photo ID at the airport.
+            E-tickets for your onward and return flights are ready. Please carry a valid photo ID at check-in.
           </p>
         </div>
       </div>
@@ -98,7 +98,7 @@
     <div class="ticket-action-bar">
       <div class="left-actions">
         <button type="button" class="btn-action primary" (click)="printTicket()">
-          🖨️ Print Round-Trip E-Ticket
+          🖨️ Print E-Tickets
         </button>
         @if (onw.pnr) {
           <button type="button" class="btn-action secondary" (click)="copyPnr('onward', onw.pnr)">
@@ -111,12 +111,12 @@
           🔍 Book Another Flight
         </button>
         <button type="button" class="btn-action outline" (click)="goToMyTrips()">
-          🧳 View My Trips
+          🧳 My Trips
         </button>
       </div>
     </div>
 
-    <!-- 3. Leg Filter Tabs (All / Onward / Return) -->
+    <!-- Leg Switcher Tabs -->
     <div class="sector-tabs-bar">
       <button
         type="button"
@@ -124,7 +124,7 @@
         [class.active]="activeLegTab() === 'all'"
         (click)="activeLegTab.set('all')"
       >
-        <span>🔄 Both Journeys</span>
+        <span>🔄 All Journeys</span>
       </button>
       <button
         type="button"
@@ -132,7 +132,7 @@
         [class.active]="activeLegTab() === 'onward'"
         (click)="activeLegTab.set('onward')"
       >
-        <span>🛫 Onward Journey</span>
+        <span>🛫 Onward Flight</span>
         <span class="sector-badge">{{ onw.portalUsed }}</span>
       </button>
       <button
@@ -141,18 +141,18 @@
         [class.active]="activeLegTab() === 'return'"
         (click)="activeLegTab.set('return')"
       >
-        <span>🛬 Return Journey</span>
+        <span>🛬 Return Flight</span>
         <span class="sector-badge">{{ returnLeg()?.portalUsed || onw.portalUsed }}</span>
       </button>
     </div>
 
-    <!-- 4. Two-Column Round-Trip Layout -->
+    <!-- 3. Two-Column Booking Details Layout (exact BookingFinal UI) -->
     <div class="booking-layout-grid">
       <div class="layout-main-column">
-        <!-- ONWARD JOURNEY SECTION -->
+        <!-- ONWARD JOURNEY -->
         @if (activeLegTab() === 'all' || activeLegTab() === 'onward') {
           <div class="journey-section-header">
-            <span class="journey-pill onward">🛫 Onward Journey</span>
+            <span class="journey-pill">🛫 Onward Journey</span>
             @if (onw.pnr) {
               <span class="journey-pnr">PNR: <strong>{{ onw.pnr }}</strong></span>
             }
@@ -170,7 +170,7 @@
                     </span>
                   </div>
                 </div>
-                <span class="confirmed-tag">✓ {{ onw.reservationStatus }}</span>
+                <span class="confirmed-tag">✓ Confirmed</span>
               </div>
 
               <div class="route-timeline">
@@ -208,63 +208,123 @@
             </div>
           }
 
-          <!-- Onward Travellers & Add-ons -->
+          <!-- Confirmed Onward Travellers Card -->
           <div class="booking-card passengers-card">
             <div class="card-header">
-              <h3>👥 Onward Travellers &amp; Seat / Meal / Baggage</h3>
-              <span class="pax-count-badge">{{ onw.passengers.length }} Traveller(s)</span>
+              <div class="header-title-row">
+                <span class="header-icon">👥</span>
+                <div>
+                  <h3>Onward Travellers &amp; Add-ons</h3>
+                  <p class="header-sub">Confirmed ticket numbers, seats, baggage &amp; meal preferences</p>
+                </div>
+              </div>
+              <span class="pax-count-badge">{{ onw.passengers.length }} {{ onw.passengers.length === 1 ? 'Traveller' : 'Travellers' }}</span>
             </div>
-            <div class="passengers-list">
-              @for (pax of onw.passengers; track pax.PaxId || $index) {
-                <div class="pax-detail-box">
-                  <div class="pax-top-bar">
+
+            <div class="passenger-tickets-list">
+              @for (pax of onw.passengers; track pax.PaxId || $index; let idx = $index) {
+                @let addonsExpanded = isAddonsExpanded('onward', idx);
+                @let addonsLoading = isAddonsLoading('onward', idx);
+                <div class="pax-ticket-item" [class.addons-collapsed]="!addonsExpanded">
+                  <div class="pax-ticket-top">
                     <div class="pax-identity">
-                      <span class="pax-avatar">{{ (pax.FirstName || 'P')[0] }}</span>
-                      <div>
-                        <strong class="pax-fullname">{{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}</strong>
-                        <span class="pax-type-tag">
-                          {{ pax.PaxType === 1 ? 'Adult' : (pax.PaxType === 2 ? 'Child' : 'Infant') }}
-                          &bull; {{ pax.Gender === 1 ? 'Male' : 'Female' }}
-                        </span>
+                      <span class="pax-number">{{ idx + 1 }}</span>
+                      <div class="pax-identity-text">
+                        <div class="pax-name-row">
+                          <h4 class="pax-name">{{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}</h4>
+                          <span class="pax-type-chip">{{ pax.PaxType === 2 ? 'Child' : (pax.PaxType === 3 ? 'Infant' : 'Adult') }}</span>
+                        </div>
+                        @if (pax.ContactNo || pax.Email) {
+                          <div class="pax-contact-line">
+                            @if (pax.ContactNo) {
+                              <span>{{ pax.ContactNo }}</span>
+                            }
+                            @if (pax.ContactNo && pax.Email) {
+                              <span class="dot-sep">&bull;</span>
+                            }
+                            @if (pax.Email) {
+                              <span>{{ pax.Email }}</span>
+                            }
+                          </div>
+                        }
                       </div>
                     </div>
-                    @if (pax.Ticket?.TicketNumber) {
-                      <div class="ticket-num-badge">
-                        <span class="t-lbl">Ticket No:</span>
-                        <strong class="t-val mono">{{ pax.Ticket.TicketNumber }}</strong>
+
+                    <div class="ticket-status-box">
+                      <span class="ticket-no mono">Ticket #{{ pax.Ticket?.TicketNumber || onw.pnr }}</span>
+                      <span class="ticket-status-pill">✓ {{ pax.Ticket?.Status || 'OK' }}</span>
+                      <button
+                        type="button"
+                        class="btn-addons-toggle"
+                        (click)="togglePaxAddons('onward', idx)"
+                        [attr.aria-expanded]="addonsExpanded"
+                      >
+                        <span>Optional Services</span>
+                        <span class="toggle-chevron" [class.collapsed]="!addonsExpanded">▾</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  @if (addonsExpanded) {
+                    @if (addonsLoading) {
+                      <div class="pax-addons-skeleton" aria-label="Loading optional services">
+                        <div class="skeleton-tile"></div>
+                        <div class="skeleton-tile"></div>
+                        <div class="skeleton-tile"></div>
+                      </div>
+                    } @else {
+                      <div class="pax-addons-grid">
+                    @let seatSummary = getPaxSeatSummary(pax);
+                    <div class="addon-tile seat" [class.assigned]="seatSummary.assigned">
+                      <span class="addon-icon-box">💺</span>
+                      <div class="addon-body">
+                        <div class="addon-top-line">
+                          <span class="addon-label">Seat</span>
+                          @if (seatSummary.price > 0) {
+                            <span class="addon-price">{{ seatSummary.price | currencyFormat }}</span>
+                          }
+                        </div>
+                        <strong class="addon-value">{{ seatSummary.text }}</strong>
+                      </div>
+                    </div>
+
+                    @let bagSummary = getPaxBaggageSummary(pax);
+                    <div class="addon-tile bag" [class.assigned]="bagSummary.assigned">
+                      <span class="addon-icon-box">🧳</span>
+                      <div class="addon-body">
+                        <div class="addon-top-line">
+                          <span class="addon-label">Baggage</span>
+                          @if (bagSummary.price > 0) {
+                            <span class="addon-price">{{ bagSummary.price | currencyFormat }}</span>
+                          }
+                        </div>
+                        <strong class="addon-value">{{ bagSummary.text }}</strong>
+                      </div>
+                    </div>
+
+                    @let mealSummary = getPaxMealSummary(pax);
+                    <div class="addon-tile meal" [class.assigned]="mealSummary.assigned">
+                      <span class="addon-icon-box">🍽️</span>
+                      <div class="addon-body">
+                        <div class="addon-top-line">
+                          <span class="addon-label">Meal</span>
+                          @if (mealSummary.price > 0) {
+                            <span class="addon-price">{{ mealSummary.price | currencyFormat }}</span>
+                          }
+                        </div>
+                        <strong class="addon-value">{{ mealSummary.text }}</strong>
+                      </div>
+                    </div>
                       </div>
                     }
-                  </div>
-                  <div class="pax-ssr-grid">
-                    <div class="ssr-pill" [class.assigned]="getPaxSeatSummary(pax).assigned">
-                      <span class="ssr-ico">💺</span>
-                      <div>
-                        <span class="ssr-lbl">Seat</span>
-                        <strong class="ssr-val">{{ getPaxSeatSummary(pax).text }}</strong>
-                      </div>
-                    </div>
-                    <div class="ssr-pill" [class.assigned]="getPaxBaggageSummary(pax).assigned">
-                      <span class="ssr-ico">🧳</span>
-                      <div>
-                        <span class="ssr-lbl">Baggage</span>
-                        <strong class="ssr-val">{{ getPaxBaggageSummary(pax).text }}</strong>
-                      </div>
-                    </div>
-                    <div class="ssr-pill" [class.assigned]="getPaxMealSummary(pax).assigned">
-                      <span class="ssr-ico">🍱</span>
-                      <div>
-                        <span class="ssr-lbl">Meal</span>
-                        <strong class="ssr-val">{{ getPaxMealSummary(pax).text }}</strong>
-                      </div>
-                    </div>
-                  </div>
+                  }
                 </div>
               }
             </div>
           </div>
         }
 
-        <!-- RETURN JOURNEY SECTION -->
+        <!-- RETURN JOURNEY -->
         @if (activeLegTab() === 'all' || activeLegTab() === 'return') {
           @if (returnLeg(); as ret) {
             <div class="journey-section-header return">
@@ -286,7 +346,7 @@
                       </span>
                     </div>
                   </div>
-                  <span class="confirmed-tag">✓ {{ ret.reservationStatus }}</span>
+                  <span class="confirmed-tag">✓ Confirmed</span>
                 </div>
 
                 <div class="route-timeline">
@@ -324,142 +384,226 @@
               </div>
             }
 
+            <!-- Confirmed Return Travellers Card -->
             <div class="booking-card passengers-card">
               <div class="card-header">
-                <h3>👥 Return Travellers &amp; Seat / Meal / Baggage</h3>
-                <span class="pax-count-badge">{{ ret.passengers.length }} Traveller(s)</span>
+                <div class="header-title-row">
+                  <span class="header-icon">👥</span>
+                  <div>
+                    <h3>Return Travellers &amp; Add-ons</h3>
+                    <p class="header-sub">Confirmed ticket numbers, seats, baggage &amp; meal preferences</p>
+                  </div>
+                </div>
+                <span class="pax-count-badge">{{ ret.passengers.length }} {{ ret.passengers.length === 1 ? 'Traveller' : 'Travellers' }}</span>
               </div>
-              <div class="passengers-list">
-                @for (pax of ret.passengers; track pax.PaxId || $index) {
-                  <div class="pax-detail-box">
-                    <div class="pax-top-bar">
+
+              <div class="passenger-tickets-list">
+                @for (pax of ret.passengers; track pax.PaxId || $index; let idx = $index) {
+                  @let addonsExpanded = isAddonsExpanded('return', idx);
+                  @let addonsLoading = isAddonsLoading('return', idx);
+                  <div class="pax-ticket-item" [class.addons-collapsed]="!addonsExpanded">
+                    <div class="pax-ticket-top">
                       <div class="pax-identity">
-                        <span class="pax-avatar">{{ (pax.FirstName || 'P')[0] }}</span>
-                        <div>
-                          <strong class="pax-fullname">{{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}</strong>
-                          <span class="pax-type-tag">
-                            {{ pax.PaxType === 1 ? 'Adult' : (pax.PaxType === 2 ? 'Child' : 'Infant') }}
-                            &bull; {{ pax.Gender === 1 ? 'Male' : 'Female' }}
-                          </span>
+                        <span class="pax-number">{{ idx + 1 }}</span>
+                        <div class="pax-identity-text">
+                          <div class="pax-name-row">
+                            <h4 class="pax-name">{{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}</h4>
+                            <span class="pax-type-chip">{{ pax.PaxType === 2 ? 'Child' : (pax.PaxType === 3 ? 'Infant' : 'Adult') }}</span>
+                          </div>
+                          @if (pax.ContactNo || pax.Email) {
+                            <div class="pax-contact-line">
+                              @if (pax.ContactNo) {
+                                <span>{{ pax.ContactNo }}</span>
+                              }
+                              @if (pax.ContactNo && pax.Email) {
+                                <span class="dot-sep">&bull;</span>
+                              }
+                              @if (pax.Email) {
+                                <span>{{ pax.Email }}</span>
+                              }
+                            </div>
+                          }
                         </div>
                       </div>
-                      @if (pax.Ticket?.TicketNumber) {
-                        <div class="ticket-num-badge">
-                          <span class="t-lbl">Ticket No:</span>
-                          <strong class="t-val mono">{{ pax.Ticket.TicketNumber }}</strong>
+
+                      <div class="ticket-status-box">
+                        <span class="ticket-no mono">Ticket #{{ pax.Ticket?.TicketNumber || ret.pnr }}</span>
+                        <span class="ticket-status-pill">✓ {{ pax.Ticket?.Status || 'OK' }}</span>
+                        <button
+                          type="button"
+                          class="btn-addons-toggle"
+                          (click)="togglePaxAddons('return', idx)"
+                          [attr.aria-expanded]="addonsExpanded"
+                        >
+                          <span>Optional Services</span>
+                          <span class="toggle-chevron" [class.collapsed]="!addonsExpanded">▾</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (addonsExpanded) {
+                      @if (addonsLoading) {
+                        <div class="pax-addons-skeleton" aria-label="Loading optional services">
+                          <div class="skeleton-tile"></div>
+                          <div class="skeleton-tile"></div>
+                          <div class="skeleton-tile"></div>
+                        </div>
+                      } @else {
+                        <div class="pax-addons-grid">
+                      @let seatSummary = getPaxSeatSummary(pax);
+                      <div class="addon-tile seat" [class.assigned]="seatSummary.assigned">
+                        <span class="addon-icon-box">💺</span>
+                        <div class="addon-body">
+                          <div class="addon-top-line">
+                            <span class="addon-label">Seat</span>
+                            @if (seatSummary.price > 0) {
+                              <span class="addon-price">{{ seatSummary.price | currencyFormat }}</span>
+                            }
+                          </div>
+                          <strong class="addon-value">{{ seatSummary.text }}</strong>
+                        </div>
+                      </div>
+
+                      @let bagSummary = getPaxBaggageSummary(pax);
+                      <div class="addon-tile bag" [class.assigned]="bagSummary.assigned">
+                        <span class="addon-icon-box">🧳</span>
+                        <div class="addon-body">
+                          <div class="addon-top-line">
+                            <span class="addon-label">Baggage</span>
+                            @if (bagSummary.price > 0) {
+                              <span class="addon-price">{{ bagSummary.price | currencyFormat }}</span>
+                            }
+                          </div>
+                          <strong class="addon-value">{{ bagSummary.text }}</strong>
+                        </div>
+                      </div>
+
+                      @let mealSummary = getPaxMealSummary(pax);
+                      <div class="addon-tile meal" [class.assigned]="mealSummary.assigned">
+                        <span class="addon-icon-box">🍽️</span>
+                        <div class="addon-body">
+                          <div class="addon-top-line">
+                            <span class="addon-label">Meal</span>
+                            @if (mealSummary.price > 0) {
+                              <span class="addon-price">{{ mealSummary.price | currencyFormat }}</span>
+                            }
+                          </div>
+                          <strong class="addon-value">{{ mealSummary.text }}</strong>
+                        </div>
+                      </div>
                         </div>
                       }
-                    </div>
-                    <div class="pax-ssr-grid">
-                      <div class="ssr-pill" [class.assigned]="getPaxSeatSummary(pax).assigned">
-                        <span class="ssr-ico">💺</span>
-                        <div>
-                          <span class="ssr-lbl">Seat</span>
-                          <strong class="ssr-val">{{ getPaxSeatSummary(pax).text }}</strong>
-                        </div>
-                      </div>
-                      <div class="ssr-pill" [class.assigned]="getPaxBaggageSummary(pax).assigned">
-                        <span class="ssr-ico">🧳</span>
-                        <div>
-                          <span class="ssr-lbl">Baggage</span>
-                          <strong class="ssr-val">{{ getPaxBaggageSummary(pax).text }}</strong>
-                        </div>
-                      </div>
-                      <div class="ssr-pill" [class.assigned]="getPaxMealSummary(pax).assigned">
-                        <span class="ssr-ico">🍱</span>
-                        <div>
-                          <span class="ssr-lbl">Meal</span>
-                          <strong class="ssr-val">{{ getPaxMealSummary(pax).text }}</strong>
-                        </div>
-                      </div>
-                    </div>
+                    }
                   </div>
                 }
               </div>
-            </div>
-          } @else {
-            <div class="booking-card empty-return-card">
-              <h3>🛬 Return Journey Details</h3>
-              <p>
-                Return ticket details were not returned separately by <code>/getTicketData</code>.
-                @if (returnTraceId()) {
-                  <span>Return Trace ID: <code>{{ returnTraceId() }}</code></span>
-                }
-              </p>
             </div>
           }
         }
       </div>
 
-      <!-- Right Sidebar: Combined Fare Summary & Developer Payload -->
-      <aside class="layout-sidebar">
+      <!-- Right Column: Fare Breakdown & Rules (exact BookingFinal UI) -->
+      <div class="layout-side-column">
         <div class="booking-card fare-card">
-          <h3>💳 Round-Trip Fare Summary</h3>
-          <div class="fare-rows">
+          <div class="card-header">
+            <h3>Payment Summary</h3>
+            <span class="paid-badge">✓ Paid in Full</span>
+          </div>
+
+          <div class="fare-rows-list">
             <div class="fare-row">
-              <span>Base Fare (Onward + Return)</span>
-              <strong>{{ combinedFare().baseFare | currencyFormat: combinedFare().currency }}</strong>
+              <span class="fare-label">Base Airfare (Onward + Return)</span>
+              <span class="fare-val">{{ combinedFare().baseFare | currencyFormat: combinedFare().currency }}</span>
             </div>
             <div class="fare-row">
-              <span>Taxes &amp; Surcharges</span>
-              <strong>{{ combinedFare().tax | currencyFormat: combinedFare().currency }}</strong>
+              <span class="fare-label">Taxes &amp; Airline Surcharges</span>
+              <span class="fare-val">{{ combinedFare().tax | currencyFormat: combinedFare().currency }}</span>
             </div>
+
             @if (combinedFare().extraBaggage > 0) {
-              <div class="fare-row">
-                <span>Excess Baggage</span>
-                <strong>{{ combinedFare().extraBaggage | currencyFormat: combinedFare().currency }}</strong>
+              <div class="fare-row addon">
+                <span class="fare-label">Excess Baggage Add-on</span>
+                <span class="fare-val">{{ combinedFare().extraBaggage | currencyFormat: combinedFare().currency }}</span>
               </div>
             }
-            @if (combinedFare().mealCharges > 0) {
-              <div class="fare-row">
-                <span>In-Flight Meals</span>
-                <strong>{{ combinedFare().mealCharges | currencyFormat: combinedFare().currency }}</strong>
-              </div>
-            }
+
             @if (combinedFare().seatCharges > 0) {
+              <div class="fare-row addon">
+                <span class="fare-label">Seat Selection Add-on</span>
+                <span class="fare-val">{{ combinedFare().seatCharges | currencyFormat: combinedFare().currency }}</span>
+              </div>
+            }
+
+            @if (combinedFare().mealCharges > 0) {
+              <div class="fare-row addon">
+                <span class="fare-label">Meal Add-on</span>
+                <span class="fare-val">{{ combinedFare().mealCharges | currencyFormat: combinedFare().currency }}</span>
+              </div>
+            }
+
+            @if (combinedFare().otherCharges > 0) {
               <div class="fare-row">
-                <span>Seat Selection</span>
-                <strong>{{ combinedFare().seatCharges | currencyFormat: combinedFare().currency }}</strong>
+                <span class="fare-label">Convenience &amp; Other Charges</span>
+                <span class="fare-val">{{ combinedFare().otherCharges | currencyFormat: combinedFare().currency }}</span>
               </div>
             }
+
             @if (combinedFare().discount > 0) {
-              <div class="fare-row discount">
-                <span>Discount</span>
-                <strong>-{{ combinedFare().discount | currencyFormat: combinedFare().currency }}</strong>
+              <div class="fare-row addon">
+                <span class="fare-label">Discount</span>
+                <span class="fare-val">- {{ combinedFare().discount | currencyFormat: combinedFare().currency }}</span>
               </div>
             }
-            <div class="fare-total-row">
-              <span>Total Paid</span>
-              <strong>{{ combinedFare().publishedFare | currencyFormat: combinedFare().currency }}</strong>
+
+            <div class="fare-divider"></div>
+
+            <div class="fare-row grand-total">
+              <span class="fare-label">Grand Total Paid</span>
+              <strong class="fare-val total-price">{{ combinedFare().publishedFare | currencyFormat: combinedFare().currency }}</strong>
             </div>
           </div>
-
-          @if (onw.gst; as gst) {
-            <div class="gst-summary-box">
-              <h4>🏢 GST Details</h4>
-              <p><strong>{{ gst.companyName }}</strong></p>
-              <p class="mono">GSTIN: {{ gst.gstNumber }}</p>
-            </div>
-          }
         </div>
 
-        <div class="booking-card debug-card">
-          <div class="debug-header">
-            <span>🔍 Raw Ticket Response</span>
-            <button type="button" class="btn-mini" (click)="toggleJson()">
-              {{ showRawJson() ? 'Hide' : 'Show' }}
-            </button>
+        @if (onw.gst; as gst) {
+          <div class="booking-card gst-info-card">
+            <h4>🏢 GST Tax Details</h4>
+            @if (gst.companyName) {
+              <div class="gst-meta-row">
+                <span>Company</span>
+                <strong>{{ gst.companyName }}</strong>
+              </div>
+            }
+            @if (gst.gstNumber) {
+              <div class="gst-meta-row">
+                <span>GSTIN</span>
+                <strong class="mono">{{ gst.gstNumber }}</strong>
+              </div>
+            }
+            @if (gst.companyAddress) {
+              <div class="gst-meta-row">
+                <span>Address</span>
+                <strong>{{ gst.companyAddress }}</strong>
+              </div>
+            }
           </div>
-          @if (showRawJson()) {
-            <div class="debug-actions">
-              <button type="button" class="btn-mini" (click)="copyJson()">
-                {{ copiedJson() ? '✓ Copied' : 'Copy JSON' }}
-              </button>
-            </div>
-            <pre class="json-pre"><code>{{ rawJsonString() }}</code></pre>
-          }
-        </div>
-      </aside>
+        }
+
+        @if (onw.fareRules.length > 0) {
+          <div class="booking-card guidelines-card">
+            <h4>Fare Rules</h4>
+            <ul class="guidelines-list">
+              @for (rule of onw.fareRules; track $index) {
+                <li>
+                  @if (rule.origin && rule.destination) {
+                    <strong>{{ rule.origin }} → {{ rule.destination }}:</strong>
+                  }
+                  {{ rule.detail }}
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
     </div>
   }
 </div>

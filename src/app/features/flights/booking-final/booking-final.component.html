@@ -30,12 +30,12 @@
         <div class="status-check-circle">✓</div>
         <div class="hero-titles">
           <div class="badge-row">
-            <span class="status-badge success">Booking {{ reservationStatus() }}</span>
-            <span class="portal-badge">E-Ticket Issued</span>
+            <span class="status-badge success">✓ {{ reservationStatus() }}</span>
+            <span class="portal-badge">E-Ticket</span>
           </div>
-          <h1>Flight Booking Confirmed &amp; E-Ticket Issued!</h1>
+          <h1>Your Flight Booking is Confirmed</h1>
           <p class="hero-subtitle">
-            Your e-ticket has been successfully generated. Please carry a valid government-issued photo ID at the airport.
+            Your e-ticket is ready. Please carry a valid photo ID at check-in.
           </p>
         </div>
       </div>
@@ -86,7 +86,7 @@
     <div class="ticket-action-bar">
       <div class="left-actions">
         <button type="button" class="btn-action primary" (click)="printTicket()">
-          🖨️ Print E-Ticket / Boarding Pass
+          🖨️ Print E-Tickets
         </button>
         <button type="button" class="btn-action secondary" (click)="copyPnr()">
           📋 {{ copiedPnr() ? 'PNR Copied!' : 'Copy PNR' }}
@@ -97,7 +97,7 @@
           🔍 Book Another Flight
         </button>
         <button type="button" class="btn-action outline" (click)="goToMyTrips()">
-          🧳 View My Trips
+          🧳 My Trips
         </button>
       </div>
     </div>
@@ -165,76 +165,110 @@
             <div class="header-title-row">
               <span class="header-icon">👥</span>
               <div>
-                <h3>Confirmed Passengers &amp; E-Ticket Status</h3>
-                <p class="header-sub">Boarding passes and assigned add-ons for confirmed travellers</p>
+                <h3>Travellers &amp; Add-ons</h3>
+                <p class="header-sub">Confirmed ticket numbers, seats, baggage &amp; meal preferences</p>
               </div>
             </div>
-            <span class="pax-count-badge">{{ passengersList().length }} Traveller(s)</span>
+            <span class="pax-count-badge">{{ passengersList().length }} {{ passengersList().length === 1 ? 'Traveller' : 'Travellers' }}</span>
           </div>
 
           <div class="passenger-tickets-list">
             @for (pax of passengersList(); track pax.PaxId || $index; let idx = $index) {
-              <div class="pax-ticket-item">
+              @let addonsExpanded = isAddonsExpanded(idx);
+              @let addonsLoading = isAddonsLoading(idx);
+              <div class="pax-ticket-item" [class.addons-collapsed]="!addonsExpanded">
                 <div class="pax-ticket-top">
                   <div class="pax-identity">
                     <span class="pax-number">{{ idx + 1 }}</span>
-                    <div>
-                      <h4 class="pax-name">
-                        {{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}
-                      </h4>
-                      <div class="pax-meta-tags">
-                        <span class="tag-pill">{{ pax.PaxType === 2 ? 'Child' : 'Adult' }}</span>
-                        @if (pax.ContactNo) {
-                          <span class="tag-pill">📞 {{ pax.ContactNo }}</span>
-                        }
-                        @if (pax.Email) {
-                          <span class="tag-pill">✉️ {{ pax.Email }}</span>
-                        }
+                    <div class="pax-identity-text">
+                      <div class="pax-name-row">
+                        <h4 class="pax-name">{{ pax.Title }} {{ pax.FirstName }} {{ pax.LastName }}</h4>
+                        <span class="pax-type-chip">{{ pax.PaxType === 2 ? 'Child' : (pax.PaxType === 3 ? 'Infant' : 'Adult') }}</span>
                       </div>
+                      @if (pax.ContactNo || pax.Email) {
+                        <div class="pax-contact-line">
+                          @if (pax.ContactNo) {
+                            <span>{{ pax.ContactNo }}</span>
+                          }
+                          @if (pax.ContactNo && pax.Email) {
+                            <span class="dot-sep">&bull;</span>
+                          }
+                          @if (pax.Email) {
+                            <span>{{ pax.Email }}</span>
+                          }
+                        </div>
+                      }
                     </div>
                   </div>
 
                   <div class="ticket-status-box">
-                    <span class="ticket-status-pill">Status: {{ pax.Ticket?.Status || 'OK' }}</span>
                     <span class="ticket-no mono">Ticket #{{ pax.Ticket?.TicketNumber || pnr() }}</span>
+                    <span class="ticket-status-pill">✓ {{ pax.Ticket?.Status || 'OK' }}</span>
+                    <button
+                      type="button"
+                      class="btn-addons-toggle"
+                      (click)="togglePaxAddons(idx)"
+                      [attr.aria-expanded]="addonsExpanded"
+                    >
+                      <span>Optional Services</span>
+                      <span class="toggle-chevron" [class.collapsed]="!addonsExpanded">▾</span>
+                    </button>
                   </div>
                 </div>
 
-                <!-- Add-ons assigned to this traveller -->
-                <div class="pax-addons-row">
-                  @let seatSummary = getPaxSeatSummary(pax);
-                  <div class="addon-badge seat" [class.assigned]="seatSummary.assigned">
-                    <span class="icon">💺</span>
-                    <span>
-                      Seat: <strong>{{ seatSummary.text }}</strong>
-                      @if (seatSummary.price > 0) {
-                        ({{ seatSummary.price | currencyFormat }})
-                      }
-                    </span>
-                  </div>
+                @if (addonsExpanded) {
+                  @if (addonsLoading) {
+                    <div class="pax-addons-skeleton" aria-label="Loading optional services">
+                      <div class="skeleton-tile"></div>
+                      <div class="skeleton-tile"></div>
+                      <div class="skeleton-tile"></div>
+                    </div>
+                  } @else {
+                    <div class="pax-addons-grid">
+                      @let seatSummary = getPaxSeatSummary(pax);
+                      <div class="addon-tile seat" [class.assigned]="seatSummary.assigned">
+                        <span class="addon-icon-box">💺</span>
+                        <div class="addon-body">
+                          <div class="addon-top-line">
+                            <span class="addon-label">Seat</span>
+                            @if (seatSummary.price > 0) {
+                              <span class="addon-price">{{ seatSummary.price | currencyFormat }}</span>
+                            }
+                          </div>
+                          <strong class="addon-value">{{ seatSummary.text }}</strong>
+                        </div>
+                      </div>
 
-                  @let bagSummary = getPaxBaggageSummary(pax);
-                  <div class="addon-badge bag" [class.assigned]="bagSummary.assigned">
-                    <span class="icon">🧳</span>
-                    <span>
-                      Baggage: <strong>{{ bagSummary.text }}</strong>
-                      @if (bagSummary.price > 0) {
-                        ({{ bagSummary.price | currencyFormat }})
-                      }
-                    </span>
-                  </div>
+                      @let bagSummary = getPaxBaggageSummary(pax);
+                      <div class="addon-tile bag" [class.assigned]="bagSummary.assigned">
+                        <span class="addon-icon-box">🧳</span>
+                        <div class="addon-body">
+                          <div class="addon-top-line">
+                            <span class="addon-label">Baggage</span>
+                            @if (bagSummary.price > 0) {
+                              <span class="addon-price">{{ bagSummary.price | currencyFormat }}</span>
+                            }
+                          </div>
+                          <strong class="addon-value">{{ bagSummary.text }}</strong>
+                        </div>
+                      </div>
 
-                  @let mealSummary = getPaxMealSummary(pax);
-                  <div class="addon-badge meal" [class.assigned]="mealSummary.assigned">
-                    <span class="icon">🍽️</span>
-                    <span>
-                      Meal: <strong>{{ mealSummary.text }}</strong>
-                      @if (mealSummary.price > 0) {
-                        ({{ mealSummary.price | currencyFormat }})
-                      }
-                    </span>
-                  </div>
-                </div>
+                      @let mealSummary = getPaxMealSummary(pax);
+                      <div class="addon-tile meal" [class.assigned]="mealSummary.assigned">
+                        <span class="addon-icon-box">🍽️</span>
+                        <div class="addon-body">
+                          <div class="addon-top-line">
+                            <span class="addon-label">Meal</span>
+                            @if (mealSummary.price > 0) {
+                              <span class="addon-price">{{ mealSummary.price | currencyFormat }}</span>
+                            }
+                          </div>
+                          <strong class="addon-value">{{ mealSummary.text }}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  }
+                }
 
                 <!-- E-Ticket Boarding Barcode -->
                 @if (pax.BarcodeDetails?.Barcode?.[0]?.Content; as bc) {

@@ -208,6 +208,7 @@
   <!-- ============================================================ -->
   <!-- DEVELOPER MODE TOGGLE & API INSPECTOR (COLLAPSED BY DEFAULT) -->
   <!-- ============================================================ -->
+  @if (showTestButtons()) {
   <div class="dev-mode-wrapper">
     <div class="dev-mode-toggle-bar">
       <div class="dev-toggle-info">
@@ -588,6 +589,7 @@
       </div>
     }
   </div>
+  }
 
   <!-- Popup Confirmation Modal -->
   @if (isModalOpen()) {

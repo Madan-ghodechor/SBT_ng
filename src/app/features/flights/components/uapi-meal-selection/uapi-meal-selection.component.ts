@@ -1,8 +1,9 @@
-import { Component, input, model, signal, computed, output } from '@angular/core';
+import { Component, inject, input, model, signal, computed, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CurrencyFormatPipe } from '../../../../shared/pipes/currency-format.pipe';
 import { MealSelectionPassenger } from '../../models/flight.model';
+import { SnackbarService } from '../../../../core/services/snackbar.service';
 
 export type UapiDietFilter = 'ALL' | 'VEG' | 'NON_VEG';
 
@@ -71,6 +72,8 @@ export class UapiMealSelectionComponent {
   /**
    * List of passengers from booking flow.
    */
+  private readonly snackbar = inject(SnackbarService);
+
   readonly passengers = input<MealSelectionPassenger[]>([]);
 
   /**
@@ -598,14 +601,28 @@ export class UapiMealSelectionComponent {
   setActivePassenger(index: number): void {
     if (index >= 0 && index < this.effectivePassengers().length) {
       this.activePassengerIndex.set(index);
-      this.activeSegmentIndex.set(0);
     }
   }
 
   setActiveSegment(index: number): void {
     if (index >= 0 && index < this.segmentsList().length) {
       this.activeSegmentIndex.set(index);
+      this.activePassengerIndex.set(0);
     }
+  }
+
+  getSegmentSelectedCount(segIdx: number): number {
+    const paxCount = this.effectivePassengers().length || 1;
+    let count = 0;
+    for (let i = 0; i < paxCount; i++) {
+      if (this.getAssignedMeal(i, segIdx)) count++;
+    }
+    return count;
+  }
+
+  isSegmentComplete(segIdx: number): boolean {
+    const paxCount = this.effectivePassengers().length || 1;
+    return paxCount > 0 && this.getSegmentSelectedCount(segIdx) >= paxCount;
   }
 
   setFilter(filter: UapiDietFilter): void {
@@ -648,11 +665,45 @@ export class UapiMealSelectionComponent {
       allMeals: updated,
       totalMealPrice: this.totalMealPrice()
     });
+
+    const paxName = this.getPassengerLabel(paxIdx);
+    const mealLabel = meal.DisplayText || meal.ProviderDefinedType || 'Meal';
+    const routeLabel = this.getSegmentLabel(segIdx);
+    if (newMeal) {
+      const priceLabel = meal.isFree ? 'FREE' : `${meal.Currency || 'INR'} ${meal.Price}`;
+      this.snackbar.show({
+        tone: 'success',
+        icon: '🍱',
+        message: `Meal selected for ${paxName}`,
+        annotation: `${mealLabel}${routeLabel ? ' • ' + routeLabel : ''} • ${priceLabel}`,
+        actionLabel: 'Undo',
+        onAction: () => this.clearMealForPassenger(paxIdx, segIdx)
+      });
+
+      const paxCount = this.effectivePassengers().length || 1;
+      if (paxCount > 1) {
+        for (let offset = 1; offset < paxCount; offset++) {
+          const nextIdx = (paxIdx + offset) % paxCount;
+          if (!updated[this.getMealKey(nextIdx, segIdx)] && !(segIdx === 0 && updated[String(nextIdx)])) {
+            this.activePassengerIndex.set(nextIdx);
+            break;
+          }
+        }
+      }
+    } else {
+      this.snackbar.show({
+        tone: 'info',
+        icon: '✕',
+        message: `Meal removed for ${paxName}`,
+        annotation: `${mealLabel}${routeLabel ? ' • ' + routeLabel : ''}`
+      });
+    }
   }
 
   clearMealForPassenger(paxIdx: number, segIdx: number = this.activeSegmentIndex(), event?: Event): void {
     if (event) event.stopPropagation();
     const key = this.getMealKey(paxIdx, segIdx);
+    const previous = this.getAssignedMeal(paxIdx, segIdx);
     const updated = { ...this.assignedMeals() };
 
     updated[key] = null;
@@ -667,6 +718,16 @@ export class UapiMealSelectionComponent {
       allMeals: updated,
       totalMealPrice: this.totalMealPrice()
     });
+
+    if (previous) {
+      const routeLabel = this.getSegmentLabel(segIdx);
+      this.snackbar.show({
+        tone: 'info',
+        icon: '✕',
+        message: `Meal removed for ${this.getPassengerLabel(paxIdx)}`,
+        annotation: `${previous.DisplayText || previous.ProviderDefinedType || 'Meal'}${routeLabel ? ' • ' + routeLabel : ''}`
+      });
+    }
   }
 
   private findMatchingRawMealForPassenger(paxIdx: number, segIdx: number, targetMeal: UapiMealOption): UapiMealOption {
@@ -728,6 +789,14 @@ export class UapiMealSelectionComponent {
       allMeals: updated,
       totalMealPrice: this.totalMealPrice()
     });
+
+    const routeLabel = this.getSegmentLabel(segIdx);
+    this.snackbar.show({
+      tone: 'success',
+      icon: '🍱',
+      message: `Meal applied to all ${paxList.length} travellers`,
+      annotation: `${meal.DisplayText || meal.ProviderDefinedType || 'Meal'}${routeLabel ? ' • ' + routeLabel : ''}`
+    });
   }
 
   clearAllMeals(): void {
@@ -738,6 +807,21 @@ export class UapiMealSelectionComponent {
       allMeals: {},
       totalMealPrice: 0
     });
+
+    this.snackbar.show({
+      tone: 'info',
+      icon: '🧹',
+      message: 'Cleared all meal selections'
+    });
+  }
+
+  private getPassengerLabel(index: number): string {
+    return this.effectivePassengers()[index]?.name || `Passenger ${index + 1}`;
+  }
+
+  private getSegmentLabel(segIdx: number): string {
+    const seg = this.segmentsList()[segIdx];
+    return seg?.originCode && seg?.destinationCode ? `${seg.originCode}→${seg.destinationCode}` : '';
   }
 
   /**

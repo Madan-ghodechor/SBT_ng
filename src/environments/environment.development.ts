@@ -1,12 +1,13 @@
 export const environment = {
   production: false,
-  env: 'development' as 'production' | 'test' | 'demo' | 'development',
+  env: 'test' as 'production' | 'test' | 'demo' | 'development',
   showTestButtons: true,
+  bookApi: false,
   apiUrl: 'http://localhost:8080/api/v1',
   // flightApiBaseUrl: 'http://localhost:3000/api/flights',
-  flightApiBaseUrl: 'https://www.nirixak.com/testuapi/api/flights',
+  flightApiBaseUrl: 'https://www.nirixak.com/uapi/api/flights',
   appName: 'MakeMyTrip Enterprise Travel Portal (Dev)',
-  themeColor: 'purple' as 'default' | 'burgundy' | 'emerald' | 'indigo' | 'purple',
+  themeColor: 'indigo' as 'default' | 'burgundy' | 'emerald' | 'indigo' | 'purple' | 'gold',
   defaultCurrency: 'INR',
   sessionTimeoutMinutes: 60
 };

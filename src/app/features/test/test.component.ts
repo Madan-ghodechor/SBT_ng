@@ -2,6 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FlightJetlinerSvgComponent } from '../../shared/components/flight-jetliner-svg/flight-jetliner-svg.component';
 import { FullscreenFlightLoaderComponent } from '../../shared/components/fullscreen-flight-loader/fullscreen-flight-loader.component';
+import { FullscreenLoaderComponent } from '../../shared/components/fullscreen-loader/fullscreen-loader.component';
+import { FullscreenBookingLoaderComponent } from '../../shared/components/fullscreen-booking-loader/fullscreen-booking-loader.component';
 
 interface ThemePreset {
   id: string;
@@ -16,7 +18,7 @@ interface ThemePreset {
 @Component({
   selector: 'app-test',
   standalone: true,
-  imports: [FullscreenFlightLoaderComponent, FlightJetlinerSvgComponent],
+  imports: [FullscreenFlightLoaderComponent, FullscreenLoaderComponent, FullscreenBookingLoaderComponent, FlightJetlinerSvgComponent],
   templateUrl: './test.component.html',
   styleUrl: './test.component.scss'
 })
@@ -24,6 +26,8 @@ export class TestComponent {
   private readonly document = inject(DOCUMENT);
 
   readonly isLoaderVisible = signal<boolean>(false);
+  readonly isGeneralLoaderVisible = signal<boolean>(false);
+  readonly isBookingLoaderVisible = signal<boolean>(false);
   readonly loaderDuration = signal<number>(6000);
   readonly durationOptions = [3000, 6000, 70000];
 
@@ -34,6 +38,16 @@ export class TestComponent {
     'Fetching live fares & schedules from airlines',
     'Comparing non-stop & connecting routes',
     'Locking in the best deals for you'
+  ];
+  readonly generalLoaderSubMessages = [
+    'Verifying your request',
+    'Preparing booking summary',
+    'Almost ready'
+  ];
+  readonly bookingLoaderSubMessages = [
+    'Confirming seats & baggage with airline',
+    'Generating PNR and e-ticket',
+    'Finalizing your boarding pass'
   ];
   readonly isDarkTheme = signal<boolean>(
     this.document.documentElement.getAttribute('data-theme') === 'dark'
@@ -114,5 +128,21 @@ export class TestComponent {
 
   closeTestLoader(): void {
     this.isLoaderVisible.set(false);
+  }
+
+  openGeneralLoader(): void {
+    this.isGeneralLoaderVisible.set(true);
+  }
+
+  closeGeneralLoader(): void {
+    this.isGeneralLoaderVisible.set(false);
+  }
+
+  openBookingLoader(): void {
+    this.isBookingLoaderVisible.set(true);
+  }
+
+  closeBookingLoader(): void {
+    this.isBookingLoaderVisible.set(false);
   }
 }
