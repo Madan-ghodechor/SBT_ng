@@ -1,11 +1,23 @@
 <div class="services-bar-container">
   <nav class="services-card-tabs" aria-label="Services Navigation">
+    @if (sliderReady()) {
+      <span
+        class="active-pill-slider"
+        [class.slide-forward]="slideDirection() === 'forward'"
+        [class.slide-backward]="slideDirection() === 'backward'"
+        [style.left.px]="sliderLeft()"
+        [style.right.px]="sliderRight()"
+        aria-hidden="true"
+      ></span>
+    }
     @for (service of services; track service.id) {
       <a
-        [routerLink]="service.route"
+        #tabLink
+        [routerLink]="isInlineTab(service.id) ? null : service.route"
         class="service-tab-item"
         [class.active]="service.id === activeService"
         [attr.aria-current]="service.id === activeService ? 'page' : null"
+        (click)="onTabClick($event, service)"
       >
         <span class="tab-icon">
           <span

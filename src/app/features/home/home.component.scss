@@ -1,9 +1,9 @@
 @use 'variables' as *;
 
 .hero-section {
-  background: linear-gradient(180deg, #051423 0%, #0b2447 100%);
+  background: linear-gradient(180deg, $bg-subtle 0%, $bg-main 100%);
   padding: 3rem 1.5rem 5rem;
-  color: #ffffff;
+  color: $text-main;
 
   .hero-container {
     max-width: 1100px;
@@ -34,8 +34,8 @@
         border-radius: 6px;
 
         &.active {
-          color: $primary;
-          background: #eff6ff;
+          color: $highlight-color;
+          background: $highlight-light;
         }
       }
     }
@@ -49,13 +49,13 @@
 
         .btn-search {
           display: inline-block;
-          background: $primary-gradient;
+          background: $highlight-gradient;
           color: #ffffff;
           padding: 0.75rem 2rem;
           font-weight: 700;
           border-radius: 24px;
           text-decoration: none;
-          box-shadow: 0 4px 12px rgba(6, 90, 243, 0.35);
+          box-shadow: $highlight-shadow;
         }
       }
     }

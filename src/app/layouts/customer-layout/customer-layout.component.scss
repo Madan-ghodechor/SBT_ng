@@ -7,10 +7,14 @@
   app-navbar {
     display: block;
     width: 100%;
+    position: relative;
+    z-index: 900;
   }
 
   .customer-main-content {
     flex: 1 0 auto;
     width: 100%;
+    position: relative;
+    z-index: 1;
   }
 }

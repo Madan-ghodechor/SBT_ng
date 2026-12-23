@@ -5,7 +5,18 @@
 // full runtime theming (Light / Dark / Custom themes) without Sass recompile.
 // =============================================================================
 
-// 1. Brand & Accent Palette
+// 1. Brand & 3-Color Theme Palette (Main, Opposite, Highlight)
+$main-color: var(--color-main);
+$opposite-color: var(--color-opposite);
+$secondary: var(--color-secondary);
+$highlight-color: var(--color-highlight);
+$highlight-dark: var(--color-highlight-dark);
+$highlight-light: var(--color-highlight-light);
+$highlight-subtle: var(--color-highlight-subtle);
+$highlight-border: var(--color-highlight-border);
+$highlight-gradient: var(--highlight-gradient);
+$highlight-shadow: var(--shadow-highlight);
+
 $primary: var(--color-primary);
 $primary-dark: var(--color-primary-dark);
 $primary-light: var(--color-primary-light);

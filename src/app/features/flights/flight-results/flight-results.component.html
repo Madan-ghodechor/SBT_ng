@@ -400,7 +400,14 @@
         } @else {
           <!-- Sidebar Header -->
           <div class="sidebar-header">
-            <h3 class="filter-title">Filters</h3>
+            <h3 class="filter-title">
+              Filters
+              @if (isRoundTrip()) {
+                <span class="filter-leg-tag" [class.is-return]="isReturnTabActive()">
+                  {{ isReturnTabActive() ? 'Return' : 'Onward' }}
+                </span>
+              }
+            </h3>
             <button type="button" class="btn-clear-all" (click)="clearAllFilters()">
               CLEAR ALL
             </button>
@@ -408,39 +415,43 @@
 
         <!-- Stops Filter -->
         <div class="filter-box">
-          <h4 class="box-title">Stops From {{ appliedSearch().origin.city }}</h4>
+          <h4 class="box-title">Stops From {{ activeFilterOriginCity() }}</h4>
           <div class="checkbox-group">
             <label class="custom-checkbox">
               <input
                 type="checkbox"
-                [checked]="selectedStops().includes(0)"
+                [checked]="activeSelectedStops().includes(0)"
                 (change)="toggleStopFilter(0)"
               />
               <span class="checkmark"></span>
               <span class="box-label">Non Stop</span>
-              <span class="count-badge">from {{ minFlightPrice() | currencyFormat }}</span>
+              @if (minNonStopPrice(); as nsMin) {
+                <span class="count-badge">from {{ nsMin | currencyFormat }}</span>
+              }
             </label>
             <label class="custom-checkbox">
               <input
                 type="checkbox"
-                [checked]="selectedStops().includes(1)"
+                [checked]="activeSelectedStops().includes(1)"
                 (change)="toggleStopFilter(1)"
               />
               <span class="checkmark"></span>
               <span class="box-label">1 Stop</span>
-              <span class="count-badge">from ₹ 4,200</span>
+              @if (minOneStopPrice(); as osMin) {
+                <span class="count-badge">from {{ osMin | currencyFormat }}</span>
+              }
             </label>
           </div>
         </div>
 
         <!-- Departure Time Slots Filter -->
         <div class="filter-box">
-          <h4 class="box-title">Departure From {{ appliedSearch().origin.city }}</h4>
+          <h4 class="box-title">Departure From {{ activeFilterOriginCity() }}</h4>
           <div class="time-slots-grid">
             <button
               type="button"
               class="slot-btn"
-              [class.active]="selectedDepTimes().includes('before6am')"
+              [class.active]="activeSelectedDepTimes().includes('before6am')"
               (click)="toggleDepTimeFilter('before6am')"
             >
               <span class="slot-icon" aria-hidden="true">
@@ -461,7 +472,7 @@
             <button
               type="button"
               class="slot-btn"
-              [class.active]="selectedDepTimes().includes('6amTo12pm')"
+              [class.active]="activeSelectedDepTimes().includes('6amTo12pm')"
               (click)="toggleDepTimeFilter('6amTo12pm')"
             >
               <span class="slot-icon" aria-hidden="true">
@@ -483,7 +494,7 @@
             <button
               type="button"
               class="slot-btn"
-              [class.active]="selectedDepTimes().includes('12pmTo6pm')"
+              [class.active]="activeSelectedDepTimes().includes('12pmTo6pm')"
               (click)="toggleDepTimeFilter('12pmTo6pm')"
             >
               <span class="slot-icon" aria-hidden="true">
@@ -502,7 +513,7 @@
             <button
               type="button"
               class="slot-btn"
-              [class.active]="selectedDepTimes().includes('after6pm')"
+              [class.active]="activeSelectedDepTimes().includes('after6pm')"
               (click)="toggleDepTimeFilter('after6pm')"
             >
               <span class="slot-icon" aria-hidden="true">
@@ -518,12 +529,12 @@
 
         <!-- Arrival Time Slots Filter -->
         <div class="filter-box">
-          <h4 class="box-title">Arrival At {{ appliedSearch().destination.city }}</h4>
+          <h4 class="box-title">Arrival At {{ activeFilterDestCity() }}</h4>
           <div class="time-slots-grid">
             <button
               type="button"
               class="slot-btn"
-              [class.active]="selectedArrTimes().includes('before6am')"
+              [class.active]="activeSelectedArrTimes().includes('before6am')"
               (click)="toggleArrTimeFilter('before6am')"
             >
               <span class="slot-icon" aria-hidden="true">
@@ -543,7 +554,7 @@
             <button
               type="button"
               class="slot-btn"
-              [class.active]="selectedArrTimes().includes('6amTo12pm')"
+              [class.active]="activeSelectedArrTimes().includes('6amTo12pm')"
               (click)="toggleArrTimeFilter('6amTo12pm')"
             >
               <span class="slot-icon" aria-hidden="true">
@@ -564,7 +575,7 @@
             <button
               type="button"
               class="slot-btn"
-              [class.active]="selectedArrTimes().includes('12pmTo6pm')"
+              [class.active]="activeSelectedArrTimes().includes('12pmTo6pm')"
               (click)="toggleArrTimeFilter('12pmTo6pm')"
             >
               <span class="slot-icon" aria-hidden="true">
@@ -582,7 +593,7 @@
             <button
               type="button"
               class="slot-btn"
-              [class.active]="selectedArrTimes().includes('after6pm')"
+              [class.active]="activeSelectedArrTimes().includes('after6pm')"
               (click)="toggleArrTimeFilter('after6pm')"
             >
               <span class="slot-icon" aria-hidden="true">
@@ -603,7 +614,7 @@
               <label class="custom-checkbox airline-item">
                 <input
                   type="checkbox"
-                  [checked]="selectedAirlines().includes(airline.code)"
+                  [checked]="activeSelectedAirlines().includes(airline.code)"
                   (change)="toggleAirlineFilter(airline.code)"
                 />
                 <span class="checkmark"></span>
@@ -634,11 +645,17 @@
 
         <!-- Price Range Slider -->
         <div class="filter-box">
-          <h4 class="box-title">One Way Price</h4>
+          <h4 class="box-title">
+            @if (isRoundTrip()) {
+              {{ isReturnTabActive() ? 'Return Price' : 'Onward Price' }}
+            } @else {
+              One Way Price
+            }
+          </h4>
           <div class="price-slider-box">
             <div class="slider-header">
               <span class="slider-min">{{ minFlightPrice() | currencyFormat }}</span>
-              <span class="slider-current">Up to {{ maxPrice() | currencyFormat }}</span>
+              <span class="slider-current">Up to {{ activeMaxPrice() | currencyFormat }}</span>
             </div>
             <input
               type="range"
@@ -646,7 +663,7 @@
               [min]="minFlightPrice()"
               [max]="maxFlightPrice() + 1000"
               [step]="100"
-              [value]="maxPrice()"
+              [value]="activeMaxPrice()"
               (input)="onPriceChange($event)"
             />
           </div>
@@ -659,123 +676,80 @@
       <!-- ----------------------------------------------------------- -->
       <section class="results-feed">
         <!-- Results Header Banner -->
-        <div class="results-banner">
-          @if (isLoading()) {
-            <div class="banner-left banner-skeleton" aria-hidden="true">
-              <span class="skeleton-line banner-title"></span>
-              <span class="skeleton-line banner-sub"></span>
-            </div>
-            <div class="banner-right" aria-hidden="true">
-              <span class="skeleton-line banner-badge"></span>
-            </div>
-          } @else {
-            <div class="banner-left">
-              <div class="route-heading-row">
-                <span class="trip-type-chip">{{ isRoundTrip() ? 'Round Trip' : 'One Way' }}</span>
+        @if (!isRoundTrip()) {
+          <div class="results-banner">
+            @if (isLoading()) {
+              <div class="banner-left banner-skeleton" aria-hidden="true">
+                <span class="skeleton-line banner-title"></span>
+                <span class="skeleton-line banner-sub"></span>
+              </div>
+              <div class="banner-right" aria-hidden="true">
+                <span class="skeleton-line banner-badge"></span>
+              </div>
+            } @else {
+              <div class="banner-left">
+                <div class="banner-eyebrow">
+                  <span class="trip-type-chip">
+                    <svg class="chip-plane-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                    </svg>
+                    One Way
+                  </span>
+                  <div class="search-meta-inline">
+                    <span class="meta-item">
+                      <span class="meta-label">Depart:</span>
+                      <strong>{{ formatDateDisplay(appliedSearch().departureDate) }}</strong>
+                    </span>
+                    <span class="meta-dot" aria-hidden="true">•</span>
+                    <span class="meta-item">
+                      <strong>{{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }}</strong>
+                    </span>
+                    <span class="meta-dot" aria-hidden="true">•</span>
+                    <span class="meta-item">
+                      <strong>{{ appliedSearch().cabinClass }}</strong>
+                    </span>
+                  </div>
+                </div>
+
                 <h2 class="route-heading">
-                  <span class="city-name">{{ appliedSearch().origin.city }}</span>
-                  <span class="city-code">({{ appliedSearch().origin.code }})</span>
-                  <span class="route-sep" aria-hidden="true">{{ isRoundTrip() ? '⇄' : '→' }}</span>
-                  <span class="city-name">{{ appliedSearch().destination.city }}</span>
-                  <span class="city-code">({{ appliedSearch().destination.code }})</span>
+                  <span class="route-endpoint">
+                    <span class="airport-code">{{ appliedSearch().origin.code }}</span>
+                    <span class="city-name">{{ appliedSearch().origin.city }}</span>
+                  </span>
+                  <span class="route-connector" aria-hidden="true">
+                    <span class="connector-dot"></span>
+                    <span class="connector-line"></span>
+                    <svg class="connector-plane" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+                    </svg>
+                    <span class="connector-line"></span>
+                    <span class="connector-dot"></span>
+                  </span>
+                  <span class="route-endpoint">
+                    <span class="airport-code">{{ appliedSearch().destination.code }}</span>
+                    <span class="city-name">{{ appliedSearch().destination.city }}</span>
+                  </span>
                 </h2>
               </div>
-
-              <div class="search-meta-pills">
-                <span class="meta-pill">
-                  <span class="meta-label">Depart:</span>
-                  <strong>{{ formatDateDisplay(appliedSearch().departureDate) }}</strong>
-                </span>
-                @if (isRoundTrip()) {
-                  <span class="meta-pill">
-                    <span class="meta-label">Return:</span>
-                    <strong>{{ formatDateDisplay(appliedSearch().returnDate) }}</strong>
-                  </span>
-                }
-                <span class="meta-pill">
-                  <strong>{{ appliedTotalTravellers() }} Traveller{{ appliedTotalTravellers() > 1 ? 's' : '' }}</strong>
-                </span>
-                <span class="meta-pill">
-                  <strong>{{ appliedSearch().cabinClass }}</strong>
-                </span>
+              <div class="banner-right">
+                <div class="available-badge">
+                  <span class="available-count">{{ filteredFlights().length }}</span>
+                  <span class="available-label">flights available</span>
+                </div>
               </div>
-            </div>
-            <div class="banner-right">
-              <span class="available-badge">
-                @if (isRoundTrip()) {
-                  <strong>{{ filteredFlights().length }}</strong> onward &bull; <strong>{{ filteredReturnFlights().length }}</strong> return flights
-                } @else {
-                  <strong>{{ filteredFlights().length }}</strong> flights available
-                }
-              </span>
-            </div>
-          }
-        </div>
+            }
+          </div>
+        }
 
         <!-- MMT Signature Sort Tabs Strip -->
         @if (!isRoundTrip()) {
-          <div class="sort-tabs-strip" [class.is-skeleton]="isLoading()">
-            <span class="sort-label">SORT BY:</span>
-
-            @if (isLoading()) {
-              @for (item of [1, 2, 3, 4, 5]; track item) {
-                <div class="sort-tab sort-tab-skeleton" aria-hidden="true">
-                  <span class="skeleton-line title"></span>
-                  <span class="skeleton-line sub"></span>
-                </div>
-              }
-            } @else {
-              <button
-                type="button"
-                class="sort-tab"
-                [class.active]="sortBy() === 'CHEAPEST'"
-                (click)="setSortBy('CHEAPEST')"
-              >
-                <span class="tab-title">CHEAPEST</span>
-                <span class="tab-sub">{{ minFlightPrice() | currencyFormat }}</span>
-              </button>
-
-              <button
-                type="button"
-                class="sort-tab"
-                [class.active]="sortBy() === 'NON_STOP'"
-                (click)="setSortBy('NON_STOP')"
-              >
-                <span class="tab-title">NON STOP FIRST</span>
-                <span class="tab-sub">Fast & direct</span>
-              </button>
-
-              <button
-                type="button"
-                class="sort-tab"
-                [class.active]="sortBy() === 'FASTEST'"
-                (click)="setSortBy('FASTEST')"
-              >
-                <span class="tab-title">FASTEST</span>
-                <span class="tab-sub">2h 10m</span>
-              </button>
-
-              <button
-                type="button"
-                class="sort-tab"
-                [class.active]="sortBy() === 'EARLY_DEP'"
-                (click)="setSortBy('EARLY_DEP')"
-              >
-                <span class="tab-title">EARLY DEPARTURE</span>
-                <span class="tab-sub">06:00 AM</span>
-              </button>
-
-              <button
-                type="button"
-                class="sort-tab"
-                [class.active]="sortBy() === 'LATE_DEP'"
-                (click)="setSortBy('LATE_DEP')"
-              >
-                <span class="tab-title">LATE DEPARTURE</span>
-                <span class="tab-sub">22:30 PM</span>
-              </button>
-            }
-          </div>
+          <app-flight-sort-bar
+            [activeSort]="activeSortBy()"
+            [minPrice]="activeMinPrice()"
+            [isLoading]="isLoading()"
+            [sticky]="true"
+            (sortChange)="setSortBy($event)"
+          />
         }
 
         <!-- Flight Cards List -->
@@ -867,25 +841,73 @@
           </div>
         } @else {
           @if (isRoundTrip()) {
-            <div class="round-trip-leg-tabs" role="tablist" aria-label="Round trip legs">
+            <div class="round-trip-sticky-header">
+              <div class="round-trip-leg-tabs" role="tablist" aria-label="Round trip legs">
               <button
                 type="button"
                 role="tab"
                 class="rt-leg-tab"
                 [class.active]="roundTripMobileTab() === 'departure'"
+                [class.has-selection]="!!activeSelectedOnward()"
                 [attr.aria-selected]="roundTripMobileTab() === 'departure'"
                 (click)="setRoundTripMobileTab('departure')"
               >
-                <span class="leg-step-badge">1</span>
-                <div class="leg-tab-info">
-                  <strong>🛫 Departure: {{ appliedSearch().origin.code }} &rarr; {{ appliedSearch().destination.code }}</strong>
-                  <small>
-                    @if (activeSelectedOnward(); as onSel) {
-                      {{ onSel.segments[0].airlineCode }} {{ onSel.segments[0].flightNumber }} &bull; {{ onSel.segments[0].departureTime }} &bull; {{ onSel.price.total | currencyFormat }}
-                    } @else {
-                      {{ filteredFlights().length }} flights
+                <div class="rt-leg-header">
+                  <div class="rt-leg-title-group">
+                    <span class="leg-step-badge" aria-hidden="true">
+                      @if (activeSelectedOnward()) {
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      } @else {
+                        1
+                      }
+                    </span>
+                    <span class="rt-leg-eyebrow dep">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 22h20"/>
+                        <path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"/>
+                      </svg>
+                      <span>Departure</span>
+                    </span>
+                    @if (appliedSearch().departureDate) {
+                      <span class="rt-leg-date">{{ formatDateDisplay(appliedSearch().departureDate) }}</span>
                     }
-                  </small>
+                  </div>
+                  @if (activeSelectedOnward(); as onSel) {
+                    <span class="rt-leg-price">{{ onSel.price.total | currencyFormat }}</span>
+                  } @else {
+                    <span class="rt-leg-count-pill">{{ filteredFlights().length }} flights</span>
+                  }
+                </div>
+
+                <div class="rt-leg-body">
+                  <div class="rt-leg-route">
+                    <span>{{ appliedSearch().origin.code }}</span>
+                    <span class="rt-route-arrow" aria-hidden="true">&rarr;</span>
+                    <span>{{ appliedSearch().destination.code }}</span>
+                  </div>
+
+                  @if (activeSelectedOnward(); as onSel) {
+                    <div class="rt-leg-meta">
+                      <span class="rt-flight-chip">{{ getLegFlightNumber(onSel) }}</span>
+                      <span class="rt-meta-dot" aria-hidden="true">&bull;</span>
+                      <span class="rt-flight-time">
+                        {{ onSel.segments[0].departureTime }}
+                        @if (onSel.segments[onSel.segments.length - 1]?.arrivalTime; as arrTime) {
+                          <span class="rt-time-sep">&ndash;</span>{{ arrTime }}
+                        }
+                      </span>
+                      @if (onSel.segments[0].airlineName) {
+                        <span class="rt-meta-dot" aria-hidden="true">&bull;</span>
+                        <span class="rt-airline-name">{{ onSel.segments[0].airlineName }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <div class="rt-leg-meta is-placeholder">
+                      Select onward flight
+                    </div>
+                  }
                 </div>
               </button>
 
@@ -894,21 +916,76 @@
                 role="tab"
                 class="rt-leg-tab"
                 [class.active]="roundTripMobileTab() === 'return'"
+                [class.has-selection]="!!activeSelectedReturn()"
                 [attr.aria-selected]="roundTripMobileTab() === 'return'"
                 (click)="setRoundTripMobileTab('return')"
               >
-                <span class="leg-step-badge">2</span>
-                <div class="leg-tab-info">
-                  <strong>🛬 Return: {{ appliedSearch().destination.code }} &rarr; {{ appliedSearch().origin.code }}</strong>
-                  <small>
-                    @if (activeSelectedReturn(); as retSel) {
-                      {{ retSel.segments[0].airlineCode }} {{ retSel.segments[0].flightNumber }} &bull; {{ retSel.segments[0].departureTime }} &bull; {{ retSel.price.total | currencyFormat }}
-                    } @else {
-                      {{ filteredReturnFlights().length }} flights
+                <div class="rt-leg-header">
+                  <div class="rt-leg-title-group">
+                    <span class="leg-step-badge" aria-hidden="true">
+                      @if (activeSelectedReturn()) {
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                      } @else {
+                        2
+                      }
+                    </span>
+                    <span class="rt-leg-eyebrow ret">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 22h20"/>
+                        <path d="M3.77 10.77 2 9l2-4.5 1.1.55c.55.28.9.84.9 1.45s.35 1.17.9 1.45L8 8.5l3-6 1.05.53a2 2 0 0 1 1.09 1.52l.72 5.4a2 2 0 0 0 1.09 1.52l4.4 2.2c.42.22.78.55 1.01.96l.6 1.03c.49.88-.06 1.98-1.06 2.1l-1.18.15c-.47.06-.95-.02-1.37-.24L4.29 11.15a2 2 0 0 1-.52-.38Z"/>
+                      </svg>
+                      <span>Return</span>
+                    </span>
+                    @if (appliedSearch().returnDate) {
+                      <span class="rt-leg-date">{{ formatDateDisplay(appliedSearch().returnDate!) }}</span>
                     }
-                  </small>
+                  </div>
+                  @if (activeSelectedReturn(); as retSel) {
+                    <span class="rt-leg-price">{{ retSel.price.total | currencyFormat }}</span>
+                  } @else {
+                    <span class="rt-leg-count-pill">{{ filteredReturnFlights().length }} flights</span>
+                  }
+                </div>
+
+                <div class="rt-leg-body">
+                  <div class="rt-leg-route">
+                    <span>{{ appliedSearch().destination.code }}</span>
+                    <span class="rt-route-arrow" aria-hidden="true">&rarr;</span>
+                    <span>{{ appliedSearch().origin.code }}</span>
+                  </div>
+
+                  @if (activeSelectedReturn(); as retSel) {
+                    <div class="rt-leg-meta">
+                      <span class="rt-flight-chip">{{ getLegFlightNumber(retSel) }}</span>
+                      <span class="rt-meta-dot" aria-hidden="true">&bull;</span>
+                      <span class="rt-flight-time">
+                        {{ retSel.segments[0].departureTime }}
+                        @if (retSel.segments[retSel.segments.length - 1]?.arrivalTime; as arrTime) {
+                          <span class="rt-time-sep">&ndash;</span>{{ arrTime }}
+                        }
+                      </span>
+                      @if (retSel.segments[0].airlineName) {
+                        <span class="rt-meta-dot" aria-hidden="true">&bull;</span>
+                        <span class="rt-airline-name">{{ retSel.segments[0].airlineName }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <div class="rt-leg-meta is-placeholder">
+                      Select return flight
+                    </div>
+                  }
                 </div>
               </button>
+              </div>
+              <app-flight-sort-bar
+                [activeSort]="activeSortBy()"
+                [minPrice]="activeMinPrice()"
+                [sticky]="false"
+                [compact]="true"
+                (sortChange)="setSortBy($event)"
+              />
             </div>
           }
 
@@ -987,13 +1064,15 @@
                 <span class="route-codes">({{ onward.segments[0].departureAirport.code }} - {{ onward.segments[onward.segments.length - 1].arrivalAirport.code }})</span>
               </div>
               <div class="leg-fare">
-                <strong class="fare-num">{{ onward.price.total | currencyFormat }}</strong>
+                <strong class="fare-num">{{ (selectedOnwardTier()?.totalPrice ?? onward.price.total) | currencyFormat }}</strong>
               </div>
             </div>
           </div>
         }
 
-        <div class="combo-plus-badge">+</div>
+        @if (activeSelectedOnward() && activeSelectedReturn()) {
+          <div class="combo-plus-badge">+</div>
+        }
 
         <!-- Return Flight Preview -->
         @if (activeSelectedReturn(); as ret) {
@@ -1022,7 +1101,7 @@
                 <span class="route-codes">({{ ret.segments[0].departureAirport.code }} - {{ ret.segments[ret.segments.length - 1].arrivalAirport.code }})</span>
               </div>
               <div class="leg-fare">
-                <strong class="fare-num">{{ ret.price.total | currencyFormat }}</strong>
+                <strong class="fare-num">{{ (selectedReturnTier()?.totalPrice ?? ret.price.total) | currencyFormat }}</strong>
               </div>
             </div>
           </div>
@@ -1041,6 +1120,45 @@
         </div>
       </div>
     </aside>
+  }
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- SESSION TIMED OUT POPUP (Triggered when searchPrices status is false) -->
+  <!-- ------------------------------------------------------------- -->
+  @if (showTimedOutModal()) {
+    <div
+      class="timed-out-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="timed-out-modal-title"
+    >
+      <div class="timed-out-modal-card">
+        <div class="timed-out-accent">
+          <div class="timed-out-icon-circle" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="timed-out-body">
+          <span class="timed-out-pill">Session Timed Out</span>
+          <h3 id="timed-out-modal-title">Search Session Timed Out</h3>
+          <p>{{ timedOutMessage() }}</p>
+
+          <div class="timed-out-actions">
+            <button type="button" class="btn-timed-out-primary" (click)="refreshTimedOutSearch()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+              </svg>
+              <span>Search Again</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   }
 
   <!-- ========================================================================= -->

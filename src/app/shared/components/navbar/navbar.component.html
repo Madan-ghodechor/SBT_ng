@@ -11,7 +11,11 @@
       <!-- Brand Logo (Cotrav) -->
       <div class="brand">
         <a routerLink="/" class="brand-logo" title="Cotrav">
-          <img src="assets/images/main-logo.png" alt="Cotrav Logo" class="brand-logo-img" />
+          <img
+            [src]="isHomePage() ? 'assets/images/main-full-white.svg' : 'assets/images/main-logo.png'"
+            alt="Cotrav Logo"
+            class="brand-logo-img"
+          />
         </a>
       </div>
 

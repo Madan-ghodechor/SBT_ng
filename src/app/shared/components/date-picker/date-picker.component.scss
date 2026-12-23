@@ -35,15 +35,15 @@
 
   &.active-tile {
     background-color: $bg-active;
-    outline: 2px solid $primary;
+    outline: 2px solid $highlight-color;
     outline-offset: -2px;
     z-index: 25;
 
     .tile-label {
-      color: $primary;
+      color: $highlight-color;
 
       .label-arrow {
-        color: $primary;
+        color: $highlight-color;
         transform: rotate(180deg);
       }
     }
@@ -292,7 +292,7 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        color: $primary;
+        color: $highlight-color;
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
         transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
         flex-shrink: 0;
@@ -300,10 +300,10 @@
         padding: 0;
 
         &:hover:not([disabled]) {
-          background: $primary;
+          background: $highlight-color;
           color: #ffffff;
-          border-color: $primary;
-          box-shadow: 0 4px 12px color-mix(in srgb, #{$primary} 35%, transparent);
+          border-color: $highlight-color;
+          box-shadow: 0 4px 12px color-mix(in srgb, #{$highlight-color} 35%, transparent);
           transform: scale(1.06);
         }
 
@@ -385,41 +385,41 @@
           }
 
           &:hover:not([disabled]) {
-            background: $primary-subtle;
-            color: $primary;
+            background: $highlight-subtle;
+            color: $highlight-color;
           }
 
           &.today {
-            border: 1px solid $primary;
-            color: $primary;
+            border: 1px solid $highlight-color;
+            color: $highlight-color;
           }
 
           &.selected {
-            background: $primary !important;
+            background: $highlight-color !important;
             color: #ffffff !important;
             font-weight: 800;
-            box-shadow: 0 2px 8px color-mix(in srgb, #{$primary} 40%, transparent);
+            box-shadow: 0 2px 8px color-mix(in srgb, #{$highlight-color} 40%, transparent);
             border-radius: 50% !important;
             z-index: 3;
           }
 
           &.in-range {
-            background: $primary-light;
-            color: $primary;
+            background: $highlight-light;
+            color: $highlight-color;
             border-radius: 0;
             width: 100%;
           }
 
           &.range-start:not(.selected) {
-            background: $primary-light;
-            color: $primary;
+            background: $highlight-light;
+            color: $highlight-color;
             border-top-left-radius: 50%;
             border-bottom-left-radius: 50%;
           }
 
           &.range-end:not(.selected) {
-            background: $primary-light;
-            color: $primary;
+            background: $highlight-light;
+            color: $highlight-color;
             border-top-right-radius: 50%;
             border-bottom-right-radius: 50%;
           }
@@ -464,18 +464,18 @@
         border-radius: 50%;
 
         &.selected-dot {
-          background: $primary;
+          background: $highlight-color;
         }
 
         &.in-range-dot {
-          background: $primary-light;
-          border: 1px solid $primary-border;
+          background: $highlight-light;
+          border: 1px solid $highlight-border;
         }
       }
     }
 
     .btn-close-calendar {
-      background: $primary;
+      background: $highlight-color;
       color: #ffffff;
       border: none;
       padding: 6px 20px;
@@ -486,7 +486,7 @@
       transition: background 0.15s ease, transform 0.1s ease;
 
       &:hover {
-        background: $primary-dark;
+        background: $highlight-dark;
       }
 
       &:active {

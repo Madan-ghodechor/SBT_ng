@@ -92,7 +92,7 @@
           .per-night { font-size: 0.8rem; color: #64748b; margin-bottom: 0.75rem; }
 
           .btn-select-room {
-            background: linear-gradient(93deg, #53b2fe, #065af3);
+            background: var(--highlight-gradient, var(--primary-gradient));
             color: #ffffff;
             padding: 0.6rem 1.5rem;
             border-radius: 4px;

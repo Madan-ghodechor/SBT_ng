@@ -1,7 +1,7 @@
 {
   "version": 3,
   "sources": ["src/app/layouts/customer-layout/customer-layout.component.scss"],
-  "sourcesContent": [".customer-layout-shell {\n  display: flex;\n  flex-direction: column;\n  min-height: 100vh;\n  background-color: #f2f5f8;\n\n  app-navbar {\n    display: block;\n    width: 100%;\n  }\n\n  .customer-main-content {\n    flex: 1 0 auto;\n    width: 100%;\n  }\n}\n"],
-  "mappings": ";AAAA,CAAA;AACE,WAAA;AACA,kBAAA;AACA,cAAA;AACA,oBAAA;;AAEA,CANF,sBAME;AACE,WAAA;AACA,SAAA;;AAGF,CAXF,sBAWE,CAAA;AACE,QAAA,EAAA,EAAA;AACA,SAAA;;",
+  "sourcesContent": [".customer-layout-shell {\n  display: flex;\n  flex-direction: column;\n  min-height: 100vh;\n  background-color: #f2f5f8;\n\n  app-navbar {\n    display: block;\n    width: 100%;\n    position: relative;\n    z-index: 900;\n  }\n\n  .customer-main-content {\n    flex: 1 0 auto;\n    width: 100%;\n    position: relative;\n    z-index: 1;\n  }\n}\n"],
+  "mappings": ";AAAA,CAAA;AACE,WAAA;AACA,kBAAA;AACA,cAAA;AACA,oBAAA;;AAEA,CANF,sBAME;AACE,WAAA;AACA,SAAA;AACA,YAAA;AACA,WAAA;;AAGF,CAbF,sBAaE,CAAA;AACE,QAAA,EAAA,EAAA;AACA,SAAA;AACA,YAAA;AACA,WAAA;;",
   "names": []
 }

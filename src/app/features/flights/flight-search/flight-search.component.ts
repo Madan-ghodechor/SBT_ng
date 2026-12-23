@@ -54,12 +54,44 @@ export class FlightSearchComponent implements OnInit {
   readonly popularAirports = POPULAR_AIRPORTS_FALLBACK;
   readonly todayIso = new Date().toISOString().split('T')[0];
 
+  // Inline Service Tab ('flights' | 'hotels')
+  readonly activeService = signal<'flights' | 'hotels'>('flights');
+
   // Active Tile Focus & Dropdowns
-  readonly activeTile = signal<'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class' | null>(null);
+  readonly activeTile = signal<
+    'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class' | 'hotelCity' | 'hotelCheckIn' | 'hotelCheckOut' | 'hotelGuests' | null
+  >(null);
   readonly showOriginPicker = signal<boolean>(false);
   readonly showDestPicker = signal<boolean>(false);
   readonly showTravellerPicker = signal<boolean>(false);
   readonly showClassPicker = signal<boolean>(false);
+  readonly showHotelCityPicker = signal<boolean>(false);
+  readonly showHotelGuestPicker = signal<boolean>(false);
+
+  // Hotel Search State
+  readonly popularHotelCities = [
+    { name: 'Goa', tag: 'Beaches & Resorts' },
+    { name: 'Mumbai', tag: 'Business & Luxury' },
+    { name: 'New Delhi', tag: 'Heritage & Central' },
+    { name: 'Bengaluru', tag: 'Tech Hub & Suites' },
+    { name: 'Jaipur', tag: 'Palaces & Heritage' },
+    { name: 'Udaipur', tag: 'Lakeside Stays' },
+    { name: 'Dubai', tag: 'Luxury Skyline' },
+    { name: 'Manali', tag: 'Mountain Retreats' }
+  ];
+  readonly hotelStayType = signal<'ALL' | 'HOTELS' | 'VILLAS' | 'HOMESTAYS'>('ALL');
+  readonly hotelCity = signal<string>('Goa');
+  readonly hotelCheckIn = signal<string>(new Date().toISOString().split('T')[0]);
+  readonly hotelCheckOut = signal<string>(new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0]);
+  readonly hotelRooms = signal<number>(1);
+  readonly hotelGuests = signal<number>(2);
+  readonly hotelNights = computed(() => {
+    const start = new Date(this.hotelCheckIn());
+    const end = new Date(this.hotelCheckOut());
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return 2;
+    const diff = Math.round((end.getTime() - start.getTime()) / 86400000);
+    return diff > 0 ? diff : 1;
+  });
 
   // Search input queries inside the airport pickers
   readonly originSearchQuery = signal<string>('');
@@ -89,7 +121,7 @@ export class FlightSearchComponent implements OnInit {
   readonly adults = signal<number>(1);
   readonly children = signal<number>(0);
   readonly infants = signal<number>(0);
-  readonly cabinClass = signal<'Economy' | 'Premium Economy' | 'Business' | 'First Class'>('Economy');
+  readonly cabinClass = signal<'Economy' | 'Premium Economy' | 'Business'>('Economy');
 
   readonly totalTravellers = computed(() => this.adults() + this.children() + this.infants());
 
@@ -109,8 +141,7 @@ export class FlightSearchComponent implements OnInit {
   readonly classOptions = [
     { name: 'Economy' as const, desc: 'Great value fares & standard seats' },
     { name: 'Premium Economy' as const, desc: 'Extra legroom, early boarding & dedicated check-in' },
-    { name: 'Business' as const, desc: 'Lie-flat seats, gourmet meals & lounge access' },
-    { name: 'First Class' as const, desc: 'Ultimate luxury suites, champagne & VIP service' }
+    { name: 'Business' as const, desc: 'Lie-flat seats, gourmet meals & lounge access' }
   ];
 
   // Date formatted display computations (MakeMyTrip signature large date format)
@@ -235,11 +266,10 @@ export class FlightSearchComponent implements OnInit {
     }
   }
 
-  private formatCabinClass(val: string): 'Economy' | 'Premium Economy' | 'Business' | 'First Class' {
+  private formatCabinClass(val: string): 'Economy' | 'Premium Economy' | 'Business' {
     const clean = val.toLowerCase().replace(/[_\s]+/g, '');
     if (clean.includes('premium')) return 'Premium Economy';
     if (clean.includes('business')) return 'Business';
-    if (clean.includes('first')) return 'First Class';
     return 'Economy';
   }
 
@@ -327,7 +357,9 @@ export class FlightSearchComponent implements OnInit {
     validators: AppValidators.returnDateAfterDepartureDate('departureDate', 'returnDate')
   });
 
-  toggleTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class'): void {
+  toggleTile(
+    tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class' | 'hotelCity' | 'hotelCheckIn' | 'hotelCheckOut' | 'hotelGuests'
+  ): void {
     if (this.activeTile() === tile) {
       this.closeAllPickers();
     } else {
@@ -335,12 +367,16 @@ export class FlightSearchComponent implements OnInit {
     }
   }
 
-  openTile(tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class'): void {
+  openTile(
+    tile: 'from' | 'to' | 'departure' | 'return' | 'travellers' | 'class' | 'hotelCity' | 'hotelCheckIn' | 'hotelCheckOut' | 'hotelGuests'
+  ): void {
     this.activeTile.set(tile);
     this.showOriginPicker.set(tile === 'from');
     this.showDestPicker.set(tile === 'to');
     this.showTravellerPicker.set(tile === 'travellers');
     this.showClassPicker.set(tile === 'class');
+    this.showHotelCityPicker.set(tile === 'hotelCity');
+    this.showHotelGuestPicker.set(tile === 'hotelGuests');
     this.originSearchQuery.set('');
     this.destSearchQuery.set('');
   }
@@ -351,6 +387,38 @@ export class FlightSearchComponent implements OnInit {
     this.showDestPicker.set(false);
     this.showTravellerPicker.set(false);
     this.showClassPicker.set(false);
+    this.showHotelCityPicker.set(false);
+    this.showHotelGuestPicker.set(false);
+  }
+
+  onServiceSelected(serviceId: string): void {
+    if (serviceId === 'flights' || serviceId === 'hotels') {
+      this.activeService.set(serviceId);
+      this.closeAllPickers();
+    }
+  }
+
+  selectHotelCity(city: string): void {
+    this.hotelCity.set(city);
+    this.showHotelCityPicker.set(false);
+    this.activeTile.set(null);
+  }
+
+  setHotelCheckIn(val: string): void {
+    if (!val) return;
+    this.hotelCheckIn.set(val);
+    if (this.hotelCheckOut() && new Date(this.hotelCheckOut()) <= new Date(val)) {
+      const nextDay = new Date(val);
+      nextDay.setDate(nextDay.getDate() + 1);
+      this.hotelCheckOut.set(nextDay.toISOString().split('T')[0]);
+    }
+    this.activeTile.set(null);
+  }
+
+  setHotelCheckOut(val: string): void {
+    if (!val) return;
+    this.hotelCheckOut.set(val);
+    this.activeTile.set(null);
   }
 
   setDepartureDate(val: string): void {
@@ -439,11 +507,11 @@ export class FlightSearchComponent implements OnInit {
     this.infants.set(count);
   }
 
-  setCabinClass(cls: 'Economy' | 'Premium Economy' | 'Business' | 'First Class'): void {
+  setCabinClass(cls: 'Economy' | 'Premium Economy' | 'Business'): void {
     this.cabinClass.set(cls);
   }
 
-  selectCabinClass(cls: 'Economy' | 'Premium Economy' | 'Business' | 'First Class'): void {
+  selectCabinClass(cls: 'Economy' | 'Premium Economy' | 'Business'): void {
     this.cabinClass.set(cls);
   }
 
@@ -513,6 +581,19 @@ export class FlightSearchComponent implements OnInit {
         infants: this.infants() || undefined,
         cabin: this.cabinClass().toUpperCase().replace(/\s+/g, '_'),
         fare: this.selectedFare()
+      }
+    });
+  }
+
+  onSearchHotels(): void {
+    const city = this.hotelCity().trim() || 'Goa';
+    this.router.navigate(['/hotels/results'], {
+      queryParams: {
+        city,
+        checkIn: this.hotelCheckIn(),
+        checkOut: this.hotelCheckOut(),
+        rooms: this.hotelRooms(),
+        guests: this.hotelGuests()
       }
     });
   }

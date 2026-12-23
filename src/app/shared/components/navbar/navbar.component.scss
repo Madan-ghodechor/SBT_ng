@@ -13,10 +13,10 @@
   .navbar-default-view {
     display: block;
     width: 100%;
-    background: $bg-hero-gradient;
-    color: #ffffff;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: $bg-card;
+    color: $text-title;
+    box-shadow: $shadow-sm;
+    border-bottom: 1px solid $border-light;
     transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 
     .navbar-container {
@@ -30,29 +30,14 @@
     }
   }
 
-  // --- HOME PAGE NAVBAR VARIANT (Black / Dark Executive Header) ---
-  &.is-home-page {
-    .navbar-default-view {
-      background: $bg-hero-gradient;
-      color: #ffffff;
-      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-
-      .brand .brand-logo {
-        background: #ffffff;
-        padding: 5px 12px;
-        border-radius: 8px;
-      }
-    }
-  }
-
-  // --- OTHER PAGES NAVBAR VARIANT (Crisp White Header like MMT) ---
+  // --- HOME PAGE & OTHER PAGES NAVBAR VARIANT (Crisp Light Header) ---
+  &.is-home-page,
   &.is-other-page {
     .navbar-default-view {
-      background: #ffffff;
-      color: #0f172a;
-      box-shadow: 0 1px 7px rgba(0, 0, 0, 0.08);
-      border-bottom: 1px solid #e2e8f0;
+      background: $bg-card;
+      color: $text-title;
+      box-shadow: $shadow-sm;
+      border-bottom: 1px solid $border-light;
 
       .brand .brand-logo {
         background: transparent;
@@ -66,11 +51,11 @@
 
       .header-right-nav {
         .header-nav-item {
-          color: #334155;
+          color: $text-main;
 
           .item-icon-box {
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
+            background: $bg-subtle;
+            border: 1px solid $border-light;
             color: $primary;
 
             .header-svg-icon {
@@ -80,36 +65,110 @@
 
           .item-text-group {
             .item-title {
-              color: #0f172a;
+              color: $text-title;
             }
 
             .item-sub {
-              color: #64748b;
+              color: $text-muted;
             }
           }
 
           &:hover {
-            background: #f8fafc;
+            background: $bg-card-hover;
           }
         }
 
         .theme-toggle-btn {
-          background: #f1f5f9;
-          border: 1px solid #e2e8f0;
-          color: #334155;
+          background: $bg-subtle;
+          border: 1px solid $border-light;
+          color: $text-main;
 
           &:hover {
-            background: #e2e8f0;
+            background: $bg-card-hover;
             color: $primary;
           }
         }
 
         .user-profile-menu {
-          background: #f1f5f9;
-          border: 1px solid #e2e8f0;
+          background: $bg-subtle;
+          border: 1px solid $border-light;
 
           .greeting {
-            color: #0f172a;
+            color: $text-title;
+          }
+        }
+      }
+    }
+  }
+
+  // --- HOME PAGE TRANSPARENT NAVBAR (Shows dark atmospheric hero underneath) ---
+  &.is-home-page {
+    .navbar-default-view {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 900;
+      background: transparent;
+      color: #ffffff;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border-bottom: none;
+      box-shadow: none;
+
+      .brand .brand-logo {
+        background: transparent;
+        padding: 0;
+        border-radius: 0;
+      }
+
+      .header-right-nav {
+        .header-nav-item {
+          border-radius: 10px;
+          color: #f8fafc;
+
+          .item-icon-box {
+            background: rgba(255, 255, 255, 0.10);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 50%;
+            color: #ffffff;
+            box-shadow: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+
+            .header-svg-icon {
+              color: #ffffff;
+            }
+          }
+
+          .item-text-group {
+            .item-title {
+              color: #ffffff;
+            }
+
+            .item-sub {
+              color: rgba(255, 255, 255, 0.65);
+            }
+          }
+
+          &:hover {
+            background: rgba(255, 255, 255, 0.10);
+            box-shadow: none;
+          }
+        }
+
+        .theme-toggle-btn,
+        .user-profile-menu {
+          background: rgba(255, 255, 255, 0.10);
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          border-radius: 999px;
+          color: #ffffff;
+          box-shadow: none;
+          backdrop-filter: none;
+          -webkit-backdrop-filter: none;
+
+          .greeting {
+            color: #ffffff;
           }
         }
       }
@@ -125,13 +184,13 @@
     }
 
     .navbar-sticky-view {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
+      position: relative;
+      top: auto;
+      left: auto;
+      right: auto;
       width: 100%;
-      z-index: 9999;
-      transform: translateY(0) !important;
+      z-index: 900;
+      transform: none !important;
       opacity: 1 !important;
       visibility: visible !important;
       pointer-events: auto !important;
@@ -248,14 +307,14 @@
         }
 
         &:hover {
-          color: $primary;
+          color: $highlight-color;
           background: $bg-card-hover;
           transform: translateY(-1px);
         }
 
         &.active {
-          color: $primary;
-          border-bottom: 3px solid $primary;
+          color: $highlight-color;
+          border-bottom: 3px solid $highlight-color;
           font-weight: 800;
           background: $bg-card;
         }
@@ -659,7 +718,7 @@
   // -------------------------------------------------------------
   // 3. SCROLLED STICKY STATE (SLIDE DOWN WHEN SCROLLED PAST TABS)
   // -------------------------------------------------------------
-  &.scrolled-sticky {
+  &.is-home-page.scrolled-sticky {
     .navbar-sticky-view {
       transform: translateY(0);
       opacity: 1;

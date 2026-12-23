@@ -12,12 +12,12 @@ export interface AirportOption {
 }
 
 export type TripType = 'ONE_WAY' | 'ROUND_TRIP';
-export type CabinClass = 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS' | 'FIRST';
+export type CabinClass = 'ECONOMY' | 'PREMIUM_ECONOMY' | 'BUSINESS';
 
 export interface FlightSearchApiPayload {
   JourneyType: number;       // 1 = OneWay, 2 = RoundTrip
   adultCount: number;
-  cabinClass: string;        // "Economy" | "Premium Economy" | "Business" | "First Class"
+  cabinClass: string;        // "Economy" | "PremiumEconomy" | "Business"
   childCount: number;
   departureDate: string;     // "YYYY-MM-DD"
   destination: string;       // IATA Airport Code e.g. "BOM"

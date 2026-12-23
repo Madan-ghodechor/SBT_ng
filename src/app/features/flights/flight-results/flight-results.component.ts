@@ -16,9 +16,10 @@ import {
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
 import { ClickOutsideDirective } from '../../../shared/directives/click-outside.directive';
 import { FlightResultCardComponent } from '../components/flight-result-card/flight-result-card.component';
+import { FlightSortBarComponent, SortOptionKey } from '../components/flight-sort-bar/flight-sort-bar.component';
 
 export type TimeSlot = 'before6am' | '6amTo12pm' | '12pmTo6pm' | 'after6pm';
-export type SortOptionKey = 'CHEAPEST' | 'NON_STOP' | 'FASTEST' | 'EARLY_DEP' | 'LATE_DEP';
+export type { SortOptionKey };
 export type FlightDetailsTab = 'flight' | 'baggage' | 'cancellation' | 'fare';
 
 export interface AppliedSearchState {
@@ -30,7 +31,7 @@ export interface AppliedSearchState {
   adults: number;
   children: number;
   infants: number;
-  cabinClass: 'Economy' | 'Premium Economy' | 'Business' | 'First Class';
+  cabinClass: 'Economy' | 'Premium Economy' | 'Business';
   selectedFare: string;
 }
 
@@ -45,7 +46,8 @@ export interface AppliedSearchState {
     SearchAutocompleteComponent,
     DatePickerComponent,
     ClickOutsideDirective,
-    FlightResultCardComponent
+    FlightResultCardComponent,
+    FlightSortBarComponent
   ],
   templateUrl: './flight-results.component.html',
   styleUrl: './flight-results.component.scss'
@@ -96,7 +98,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly adults = signal<number>(1);
   readonly children = signal<number>(0);
   readonly infants = signal<number>(0);
-  readonly cabinClass = signal<'Economy' | 'Premium Economy' | 'Business' | 'First Class'>('Economy');
+  readonly cabinClass = signal<'Economy' | 'Premium Economy' | 'Business'>('Economy');
   readonly selectedFare = signal<string>('regular');
 
   // Applied search state representing the search results currently shown on the page
@@ -218,13 +220,21 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly selectedReturnTier = signal<any | null>(null);
   readonly isLoading = signal<boolean>(false);
 
-  // Filters
+  // Filters (Onward / One-Way)
   readonly selectedStops = signal<number[]>([]);
   readonly selectedDepTimes = signal<TimeSlot[]>([]);
   readonly selectedArrTimes = signal<TimeSlot[]>([]);
   readonly selectedAirlines = signal<string[]>([]);
   readonly maxPrice = signal<number>(15000);
   readonly refundableOnly = signal<boolean>(false);
+
+  // Return-leg Filters (Round Trip)
+  readonly returnSelectedStops = signal<number[]>([]);
+  readonly returnSelectedDepTimes = signal<TimeSlot[]>([]);
+  readonly returnSelectedArrTimes = signal<TimeSlot[]>([]);
+  readonly returnSelectedAirlines = signal<string[]>([]);
+  readonly returnMaxPrice = signal<number>(15000);
+  readonly returnRefundableOnly = signal<boolean>(false);
 
   // Sorting (Global / One-Way)
   readonly sortBy = signal<SortOptionKey>('CHEAPEST');
@@ -245,6 +255,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly priceLoadingFlightIds = signal<Record<string, boolean>>({});
   readonly flightPricesData = signal<Record<string, any>>({});
   readonly showRawApiResponse = signal<Record<string, boolean>>({});
+  readonly showTimedOutModal = signal<boolean>(false);
+  readonly timedOutMessage = signal<string>(
+    'Your flight search session has timed out. Please search again to fetch live fares.'
+  );
 
   // Backwards compatibility computed signals
   readonly viewingPriceFlightId = computed(() => {
@@ -279,31 +293,68 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   readonly classOptions = [
     { name: 'Economy' as const, desc: 'Great value fares' },
     { name: 'Premium Economy' as const, desc: 'Extra legroom' },
-    { name: 'Business' as const, desc: 'Luxury seats & lounge' },
-    { name: 'First Class' as const, desc: 'Ultimate suites' }
+    { name: 'Business' as const, desc: 'Luxury seats & lounge' }
   ];
 
   // -------------------------------------------------------------
   // COMPUTED PROPERTIES
   // -------------------------------------------------------------
 
-  // Min price in all flights
+  readonly isReturnTabActive = computed(() => this.isRoundTrip() && this.roundTripMobileTab() === 'return');
+
+  readonly activeSourceFlights = computed<FlightOffer[]>(() =>
+    this.isReturnTabActive() ? this.allReturnFlights() : this.allFlights()
+  );
+
+  readonly activeSelectedStops = computed(() =>
+    this.isReturnTabActive() ? this.returnSelectedStops() : this.selectedStops()
+  );
+  readonly activeSelectedDepTimes = computed(() =>
+    this.isReturnTabActive() ? this.returnSelectedDepTimes() : this.selectedDepTimes()
+  );
+  readonly activeSelectedArrTimes = computed(() =>
+    this.isReturnTabActive() ? this.returnSelectedArrTimes() : this.selectedArrTimes()
+  );
+  readonly activeSelectedAirlines = computed(() =>
+    this.isReturnTabActive() ? this.returnSelectedAirlines() : this.selectedAirlines()
+  );
+  readonly activeMaxPrice = computed(() =>
+    this.isReturnTabActive() ? this.returnMaxPrice() : this.maxPrice()
+  );
+  readonly activeFilterOriginCity = computed(() =>
+    this.isReturnTabActive() ? this.appliedSearch().destination.city : this.appliedSearch().origin.city
+  );
+  readonly activeFilterDestCity = computed(() =>
+    this.isReturnTabActive() ? this.appliedSearch().origin.city : this.appliedSearch().destination.city
+  );
+
+  // Min price in active leg flights
   readonly minFlightPrice = computed(() => {
-    const flights = [...this.allFlights(), ...(this.isRoundTrip() ? this.allReturnFlights() : [])];
+    const flights = this.activeSourceFlights();
     if (!flights.length) return 3000;
     return Math.min(...flights.map((f) => f.price.total));
   });
 
-  // Max price in all flights
+  // Max price in active leg flights
   readonly maxFlightPrice = computed(() => {
-    const flights = [...this.allFlights(), ...(this.isRoundTrip() ? this.allReturnFlights() : [])];
+    const flights = this.activeSourceFlights();
     if (!flights.length) return 15000;
     return Math.max(...flights.map((f) => f.price.total));
   });
 
-  // Airline summary with counts and lowest fares for filter checkboxes
+  readonly minNonStopPrice = computed<number | null>(() => {
+    const nonStop = this.activeSourceFlights().filter((f) => f.stops === 0);
+    return nonStop.length ? Math.min(...nonStop.map((f) => f.price.total)) : null;
+  });
+
+  readonly minOneStopPrice = computed<number | null>(() => {
+    const oneStop = this.activeSourceFlights().filter((f) => f.stops === 1);
+    return oneStop.length ? Math.min(...oneStop.map((f) => f.price.total)) : null;
+  });
+
+  // Airline summary with counts and lowest fares for active leg filter checkboxes
   readonly airlineFilters = computed(() => {
-    const flights = [...this.allFlights(), ...(this.isRoundTrip() ? this.allReturnFlights() : [])];
+    const flights = this.activeSourceFlights();
     const map = new Map<string, { code: string; name: string; logoUrl?: string; count: number; minPrice: number }>();
 
     for (const f of flights) {
@@ -413,14 +464,14 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     if (this.returnStopFilter() !== null) {
       list = list.filter((f) => f.stops === this.returnStopFilter());
     } else {
-      const stops = this.selectedStops();
+      const stops = this.returnSelectedStops();
       if (stops.length > 0) {
         list = list.filter((f) => stops.includes(f.stops));
       }
     }
 
     // Departure time filter
-    const depTimes = this.selectedDepTimes();
+    const depTimes = this.returnSelectedDepTimes();
     if (depTimes.length > 0) {
       list = list.filter((f) => {
         const hour = parseInt(f.segments[0].departureTime.split(':')[0], 10);
@@ -429,7 +480,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     }
 
     // Arrival time filter
-    const arrTimes = this.selectedArrTimes();
+    const arrTimes = this.returnSelectedArrTimes();
     if (arrTimes.length > 0) {
       list = list.filter((f) => {
         const hour = parseInt(f.segments[0].arrivalTime.split(':')[0], 10);
@@ -438,17 +489,17 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     }
 
     // Airline filter
-    const airlines = this.selectedAirlines();
+    const airlines = this.returnSelectedAirlines();
     if (airlines.length > 0) {
       list = list.filter((f) => airlines.includes(f.segments[0].airlineCode));
     }
 
     // Max price filter
-    const max = this.maxPrice();
+    const max = this.returnMaxPrice();
     list = list.filter((f) => f.price.total <= max);
 
     // Refundable filter
-    if (this.refundableOnly()) {
+    if (this.returnRefundableOnly()) {
       list = list.filter((f) => f.refundable);
     }
 
@@ -495,6 +546,17 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       return this.filteredFlights();
     }
     return this.filteredReturnFlights();
+  });
+
+  readonly activeSortBy = computed<SortOptionKey>(() => {
+    if (!this.isRoundTrip()) return this.sortBy();
+    return this.roundTripMobileTab() === 'return' ? this.returnSortBy() : this.onwardSortBy();
+  });
+
+  readonly activeMinPrice = computed<number>(() => {
+    const list = this.activeDisplayedFlights();
+    if (!list.length) return this.minFlightPrice();
+    return Math.min(...list.map((f) => f.price.total));
   });
 
   readonly visibleFlightCount = signal(this.flightRenderBatchSize);
@@ -717,9 +779,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
           });
         }
 
-        const combined = [...this.allFlights(), ...this.allReturnFlights()];
-        const maxP = Math.max(...combined.map((f) => f.price.total), 0);
-        this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
+        const onwardMax = Math.max(...this.allFlights().map((f) => f.price.total), 0);
+        const returnMax = Math.max(...this.allReturnFlights().map((f) => f.price.total), 0);
+        this.maxPrice.set(onwardMax > 0 ? onwardMax + 1000 : 25000);
+        this.returnMaxPrice.set(returnMax > 0 ? returnMax + 1000 : 25000);
 
         if (this.isRoundTrip()) {
           this.selectedOnwardFlight.set(null);
@@ -802,6 +865,8 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
             if (response.prices.Taxes) flight.price.taxes = response.prices.Taxes;
             if (response.prices.SupplierFareClass) flight.fareClass = response.prices.SupplierFareClass;
           }
+        } else {
+          this.openTimedOutModal(response?.message);
         }
       },
       error: () => {
@@ -818,8 +883,26 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
           delete next[flightId];
           return next;
         });
+        this.openTimedOutModal();
       }
     });
+  }
+
+  openTimedOutModal(message?: string): void {
+    const cleanMsg = typeof message === 'string' && message.trim()
+      ? message.trim()
+      : 'Your flight search session has timed out. Please search again to fetch live fares.';
+    this.timedOutMessage.set(cleanMsg);
+    this.showTimedOutModal.set(true);
+  }
+
+  closeTimedOutModal(): void {
+    this.showTimedOutModal.set(false);
+  }
+
+  refreshTimedOutSearch(): void {
+    this.showTimedOutModal.set(false);
+    this.searchAgain();
   }
 
   /**
@@ -1073,9 +1156,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
         }
 
         // Recalculate price bounds
-        const combined = [...this.allFlights(), ...this.allReturnFlights()];
-        const maxP = Math.max(...combined.map((f) => f.price.total), 0);
-        this.maxPrice.set(maxP > 0 ? maxP + 1000 : 25000);
+        const onwardMax = Math.max(...this.allFlights().map((f) => f.price.total), 0);
+        const returnMax = Math.max(...this.allReturnFlights().map((f) => f.price.total), 0);
+        this.maxPrice.set(onwardMax > 0 ? onwardMax + 1000 : 25000);
+        this.returnMaxPrice.set(returnMax > 0 ? returnMax + 1000 : 25000);
 
         if (this.isRoundTrip()) {
           this.selectedOnwardFlight.set(null);
@@ -1619,7 +1703,7 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     }
   }
 
-  setCabinClass(name: 'Economy' | 'Premium Economy' | 'Business' | 'First Class'): void {
+  setCabinClass(name: 'Economy' | 'Premium Economy' | 'Business'): void {
     this.cabinClass.set(name);
     this.closeAllPickers();
   }
@@ -1667,32 +1751,50 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   // FILTER ACTIONS
   // -------------------------------------------------------------
   toggleStopFilter(stops: number): void {
-    this.selectedStops.update((list) =>
+    const target = this.isReturnTabActive() ? this.returnSelectedStops : this.selectedStops;
+    target.update((list) =>
       list.includes(stops) ? list.filter((s) => s !== stops) : [...list, stops]
     );
   }
 
   toggleDepTimeFilter(slot: TimeSlot): void {
-    this.selectedDepTimes.update((list) => (list.includes(slot) ? [] : [slot]));
+    const target = this.isReturnTabActive() ? this.returnSelectedDepTimes : this.selectedDepTimes;
+    target.update((list) => (list.includes(slot) ? [] : [slot]));
   }
 
   toggleArrTimeFilter(slot: TimeSlot): void {
-    this.selectedArrTimes.update((list) => (list.includes(slot) ? [] : [slot]));
+    const target = this.isReturnTabActive() ? this.returnSelectedArrTimes : this.selectedArrTimes;
+    target.update((list) => (list.includes(slot) ? [] : [slot]));
   }
 
   toggleAirlineFilter(code: string): void {
-    this.selectedAirlines.update((list) =>
+    const target = this.isReturnTabActive() ? this.returnSelectedAirlines : this.selectedAirlines;
+    target.update((list) =>
       list.includes(code) ? list.filter((c) => c !== code) : [...list, code]
     );
   }
 
   onPriceChange(event: Event): void {
     const target = event.target as HTMLInputElement;
-    this.maxPrice.set(Number(target.value));
+    const val = Number(target.value);
+    if (this.isReturnTabActive()) {
+      this.returnMaxPrice.set(val);
+    } else {
+      this.maxPrice.set(val);
+    }
   }
 
   clearAllFilters(): void {
     this.closeAllFlightCollapseDetails();
+    if (this.isReturnTabActive()) {
+      this.returnSelectedStops.set([]);
+      this.returnSelectedDepTimes.set([]);
+      this.returnSelectedArrTimes.set([]);
+      this.returnSelectedAirlines.set([]);
+      this.returnRefundableOnly.set(false);
+      this.returnMaxPrice.set(this.maxFlightPrice() + 500);
+      return;
+    }
     this.selectedStops.set([]);
     this.selectedDepTimes.set([]);
     this.selectedArrTimes.set([]);
@@ -1702,6 +1804,14 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
   }
 
   setSortBy(sortKey: SortOptionKey): void {
+    if (this.isRoundTrip()) {
+      if (this.roundTripMobileTab() === 'return') {
+        this.returnSortBy.set(sortKey);
+      } else {
+        this.onwardSortBy.set(sortKey);
+      }
+      return;
+    }
     this.sortBy.set(sortKey);
   }
 
@@ -1776,6 +1886,18 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
       .map((s) => s.flightNumber?.trim())
       .filter(Boolean);
     return numbers.join(' → ');
+  }
+
+  getLegFlightNumber(flight?: FlightOffer | null): string {
+    const seg = flight?.segments?.[0];
+    if (!seg) return '';
+    const num = (seg.flightNumber || '').trim();
+    const code = (seg.airlineCode || '').trim();
+    if (!num) return code;
+    if (code && !num.toUpperCase().startsWith(code.toUpperCase())) {
+      return `${code} ${num}`;
+    }
+    return num;
   }
 
   getAirlineNames(flight?: FlightOffer | null): string {
@@ -1918,11 +2040,10 @@ export class FlightResultsComponent implements OnInit, OnDestroy {
     return isNaN(d.getTime()) ? '' : d.toLocaleString('en-US', { weekday: 'long' });
   }
 
-  private formatCabinClass(val: string): 'Economy' | 'Premium Economy' | 'Business' | 'First Class' {
+  private formatCabinClass(val: string): 'Economy' | 'Premium Economy' | 'Business' {
     const clean = val.toLowerCase().replace(/[_\s]+/g, '');
     if (clean.includes('premium')) return 'Premium Economy';
     if (clean.includes('business')) return 'Business';
-    if (clean.includes('first')) return 'First Class';
     return 'Economy';
   }
 }

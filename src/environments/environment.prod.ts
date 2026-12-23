@@ -6,7 +6,7 @@ export const environment = {
   apiUrl: '/api/v1',
   flightApiBaseUrl: 'https://www.nirixak.com/uapi/api/flights',
   appName: 'MakeMyTrip Enterprise Travel Portal',
-  themeColor: 'burgundy' as 'default' | 'burgundy' | 'emerald' | 'indigo' | 'purple' | 'gold',
+  themeColor: 'charcoal-crimson' as 'default' | 'burgundy' | 'emerald' | 'indigo' | 'purple' | 'gold' | 'charcoal-crimson',
   defaultCurrency: 'INR',
   sessionTimeoutMinutes: 30
 };

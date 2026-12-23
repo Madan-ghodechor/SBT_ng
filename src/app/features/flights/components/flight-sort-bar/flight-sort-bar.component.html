@@ -1,0 +1,78 @@
+<div
+  class="sort-tabs-strip"
+  [class.is-compact]="compact()"
+  [class.is-skeleton]="isLoading()"
+  role="tablist"
+  aria-label="Sort flights"
+>
+  <span class="sort-label">SORT BY:</span>
+
+  @if (isLoading()) {
+    @for (item of [1, 2, 3, 4, 5]; track item) {
+      <div class="sort-tab sort-tab-skeleton" aria-hidden="true">
+        <span class="skeleton-line title"></span>
+        <span class="skeleton-line sub"></span>
+      </div>
+    }
+  } @else {
+    <button
+      type="button"
+      role="tab"
+      class="sort-tab"
+      [class.active]="activeSort() === 'CHEAPEST'"
+      [attr.aria-selected]="activeSort() === 'CHEAPEST'"
+      (click)="onSelectSort('CHEAPEST')"
+    >
+      <span class="tab-title">CHEAPEST</span>
+      <span class="tab-sub">{{ minPrice() | currencyFormat }}</span>
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      class="sort-tab"
+      [class.active]="activeSort() === 'NON_STOP'"
+      [attr.aria-selected]="activeSort() === 'NON_STOP'"
+      (click)="onSelectSort('NON_STOP')"
+    >
+      <span class="tab-title">NON STOP FIRST</span>
+      <span class="tab-sub">Fast &amp; direct</span>
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      class="sort-tab"
+      [class.active]="activeSort() === 'FASTEST'"
+      [attr.aria-selected]="activeSort() === 'FASTEST'"
+      (click)="onSelectSort('FASTEST')"
+    >
+      <span class="tab-title">FASTEST</span>
+      <span class="tab-sub">2h 10m</span>
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      class="sort-tab"
+      [class.active]="activeSort() === 'EARLY_DEP'"
+      [attr.aria-selected]="activeSort() === 'EARLY_DEP'"
+      (click)="onSelectSort('EARLY_DEP')"
+    >
+      <span class="tab-title">EARLY DEPARTURE</span>
+      <span class="tab-sub">06:00 AM</span>
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      class="sort-tab"
+      [class.active]="activeSort() === 'LATE_DEP'"
+      [attr.aria-selected]="activeSort() === 'LATE_DEP'"
+      (click)="onSelectSort('LATE_DEP')"
+    >
+      <span class="tab-title">LATE DEPARTURE</span>
+      <span class="tab-sub">22:30 PM</span>
+    </button>
+  }
+</div>

@@ -358,7 +358,7 @@ export class FlightService {
     return {
       JourneyType: isRoundTrip ? 2 : 1,
       adultCount: criteria.adults ?? 1,
-      cabinClass: criteria.cabinClass || 'Economy',
+      cabinClass: this.normalizeCabinClass(criteria.cabinClass),
       childCount: criteria.children ?? 0,
       departureDate: criteria.departureDate,
       destination: dCode.toUpperCase().trim(),
@@ -367,6 +367,13 @@ export class FlightService {
       origin: oCode.toUpperCase().trim(),
       returnDate: isRoundTrip && criteria.returnDate ? criteria.returnDate : ''
     };
+  }
+
+  private normalizeCabinClass(cabin?: string): 'Economy' | 'PremiumEconomy' | 'Business' {
+    const clean = (cabin || '').toLowerCase().replace(/[_\s]+/g, '');
+    if (clean.includes('premium')) return 'PremiumEconomy';
+    if (clean.includes('business')) return 'Business';
+    return 'Economy';
   }
 
   /**

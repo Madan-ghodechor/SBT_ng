@@ -1,8 +1,8 @@
 .app-footer {
-  background-color: #071221;
+  background: var(--bg-hero-gradient, linear-gradient(180deg, #06110c 0%, #171717 100%));
   color: #94a3b8;
   padding: 3.5rem 0 1.5rem;
-  border-top: 1px solid #1e293b;
+  border-top: 1px solid color-mix(in srgb, var(--color-main, #1e293b) 65%, transparent);
 
   .footer-container {
     max-width: 1200px;

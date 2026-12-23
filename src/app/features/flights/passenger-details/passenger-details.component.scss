@@ -7,10 +7,10 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   color: #1e293b;
 
-  // MakeMyTrip Stepper with Prev & Next Controls (Sticky on top below navigation on scroll)
+  // MakeMyTrip Stepper with Prev & Next Controls (Sticky on top on scroll)
   .mmt-stepper-wrapper {
     position: sticky;
-    top: 56px;
+    top: 0;
     z-index: 500;
     display: flex;
     align-items: center;
@@ -618,7 +618,7 @@
       }
 
       .btn-trigger-seatmap {
-        background: linear-gradient(93deg, #53b2fe, #065af3);
+        background: var(--highlight-gradient, var(--primary-gradient));
         color: #ffffff;
         border: none;
         padding: 0.85rem 1.6rem;
@@ -682,7 +682,7 @@
 
       .btn-proceed-seats,
       .btn-proceed-to-seats {
-        background: linear-gradient(93deg, #53b2fe, #065af3);
+        background: var(--highlight-gradient, var(--primary-gradient));
         color: #ffffff;
         font-weight: 800;
         font-size: 0.95rem;
@@ -918,7 +918,7 @@
       }
 
       .btn-confirm-seats {
-        background: linear-gradient(93deg, #53b2fe, #065af3);
+        background: var(--highlight-gradient, var(--primary-gradient));
         color: #ffffff;
         font-weight: 800;
         font-size: 0.95rem;
@@ -1304,7 +1304,7 @@
             font-size: 0.88rem;
             font-weight: 800;
             color: #ffffff;
-            background: linear-gradient(93deg, #53b2fe, #065af3);
+            background: var(--highlight-gradient, var(--primary-gradient));
             border: none;
             border-radius: 8px;
             cursor: pointer;
@@ -1333,7 +1333,7 @@
 
         .btn-proceed-booking {
           width: 100%;
-          background: linear-gradient(93deg, #53b2fe, #065af3);
+          background: var(--highlight-gradient, var(--primary-gradient));
           color: #ffffff;
           border: none;
           padding: 0.95rem 1rem;

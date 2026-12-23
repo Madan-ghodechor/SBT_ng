@@ -64,7 +64,7 @@
       text-align: center;
 
       .btn-submit-search {
-        background: linear-gradient(93deg, #53b2fe, #065af3);
+        background: var(--highlight-gradient, var(--primary-gradient));
         color: #ffffff;
         font-size: 1.1rem;
         font-weight: 700;

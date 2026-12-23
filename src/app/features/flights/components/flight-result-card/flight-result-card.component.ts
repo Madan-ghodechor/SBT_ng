@@ -1,8 +1,9 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FlightOffer, FlightSegment, FlightPolicyDto } from '../../models/flight.model';
 import { CurrencyFormatPipe } from '../../../../shared/pipes/currency-format.pipe';
 import { DurationPipe } from '../../../../shared/pipes/duration.pipe';
+import { EnvironmentService } from '../../../../core/services/environment.service';
 
 export type FlightDrawerTab = 'flight' | 'baggage' | 'cancellation' | 'fare';
 
@@ -14,6 +15,9 @@ export type FlightDrawerTab = 'flight' | 'baggage' | 'cancellation' | 'fare';
   styleUrl: './flight-result-card.component.scss'
 })
 export class FlightResultCardComponent {
+  private readonly environmentService = inject(EnvironmentService);
+  readonly showTestButtons = this.environmentService.showTestButtons;
+
   readonly flight = input.required<FlightOffer>();
   readonly isRoundTrip = input<boolean>(false);
   readonly isSelected = input<boolean>(false);

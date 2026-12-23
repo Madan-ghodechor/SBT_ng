@@ -481,45 +481,47 @@
             }
           </div>
 
-          <!-- 2. Price Breakdown & Trace ID Bar -->
-          <div class="prices-summary-strip">
-            <div class="summary-col">
-              <span class="lbl">TOTAL PRICE:</span>
-              <strong class="val highlight">{{ pd.prices?.TotalPrice | currencyFormat }}</strong>
-            </div>
-            <div class="summary-col">
-              <span class="lbl">BASE FARE:</span>
-              <strong class="val">{{ pd.prices?.BaseFare | currencyFormat }}</strong>
-            </div>
-            <div class="summary-col">
-              <span class="lbl">TAXES &amp; CHARGES:</span>
-              <strong class="val">{{ pd.prices?.Taxes | currencyFormat }}</strong>
-            </div>
-            <div class="summary-col">
-              <span class="lbl">CURRENCY:</span>
-              <strong class="val">{{ pd.prices?.Currency || 'INR' }}</strong>
-            </div>
-            <div class="summary-col trace-col">
-              <button
-                type="button"
-                class="btn-toggle-json"
-                (click)="onToggleJsonClick($event)"
-              >
-                <span>&lbrace;&rbrace; {{ showRawJson() ? 'Hide' : 'View' }} API Response JSON</span>
-                <span class="arr">{{ showRawJson() ? '▲' : '▼' }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 3. Collapsible Raw API Response JSON Viewer -->
-          @if (showRawJson()) {
-            <div class="raw-api-json-viewer">
-              <div class="json-header">
-                <span>HTTP 200 OK &bull; Response from API <code>/searchPrices</code></span>
-                <span class="json-note">Live API Response Payload</span>
+          <!-- 2. Price Breakdown & Trace ID Bar (Test Mode Only) -->
+          @if (showTestButtons()) {
+            <div class="prices-summary-strip">
+              <div class="summary-col">
+                <span class="lbl">TOTAL PRICE:</span>
+                <strong class="val highlight">{{ pd.prices?.TotalPrice | currencyFormat }}</strong>
               </div>
-              <pre class="json-pre"><code>{{ pd | json }}</code></pre>
+              <div class="summary-col">
+                <span class="lbl">BASE FARE:</span>
+                <strong class="val">{{ pd.prices?.BaseFare | currencyFormat }}</strong>
+              </div>
+              <div class="summary-col">
+                <span class="lbl">TAXES &amp; CHARGES:</span>
+                <strong class="val">{{ pd.prices?.Taxes | currencyFormat }}</strong>
+              </div>
+              <div class="summary-col">
+                <span class="lbl">CURRENCY:</span>
+                <strong class="val">{{ pd.prices?.Currency || 'INR' }}</strong>
+              </div>
+              <div class="summary-col trace-col">
+                <button
+                  type="button"
+                  class="btn-toggle-json"
+                  (click)="onToggleJsonClick($event)"
+                >
+                  <span>&lbrace;&rbrace; {{ showRawJson() ? 'Hide' : 'View' }} API Response JSON</span>
+                  <span class="arr">{{ showRawJson() ? '▲' : '▼' }}</span>
+                </button>
+              </div>
             </div>
+
+            <!-- 3. Collapsible Raw API Response JSON Viewer -->
+            @if (showRawJson()) {
+              <div class="raw-api-json-viewer">
+                <div class="json-header">
+                  <span>HTTP 200 OK &bull; Response from API <code>/searchPrices</code></span>
+                  <span class="json-note">Live API Response Payload</span>
+                </div>
+                <pre class="json-pre"><code>{{ pd | json }}</code></pre>
+              </div>
+            }
           }
         }
       }

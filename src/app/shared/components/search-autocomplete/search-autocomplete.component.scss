@@ -36,7 +36,7 @@
     .search-icon {
       font-size: 15px;
       margin-right: 10px;
-      color: $primary;
+      color: $highlight-color;
       user-select: none;
     }
 
@@ -113,12 +113,12 @@
 
       &:hover,
       &.item-highlighted {
-        background: $primary-subtle;
+        background: $highlight-subtle;
       }
 
       &.item-selected {
-        background: $primary-light;
-        border-left: 3px solid $primary;
+        background: $highlight-light;
+        border-left: 3px solid $highlight-color;
       }
 
       .item-left {
@@ -156,8 +156,8 @@
         flex-shrink: 0;
 
         .airport-badge {
-          background: $bg-tabs;
-          color: $primary-dark;
+          background: $highlight-light;
+          color: $highlight-color;
           font-weight: 800;
           font-size: 12px;
           padding: 3px 8px;
